@@ -4,11 +4,25 @@ dist/
 coverage/
 .DS_Store
 *.log
+*.pid
+*.db
+*.sqlite
 .env*
 !.env.example
 .aistudio/
 .cache/
 tmp/
+logs/
+data/
+android-build/
 release-artifacts/
+public/assets/aistudio/Screenshot_*
+public/assets/channel-logos/captured/
 firebase-applet-config.json
+*firebase-adminsdk*.json
+*service-account*.json
+.firebase/
+*.pem
+*.key
+*.p12
 

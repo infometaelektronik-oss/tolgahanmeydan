@@ -38,7 +38,7 @@ import {
   suggestMissingChannelLogos,
   type AgentId,
 } from "./src/lib/admin-agents.server.ts";
-import { safeFetchPublicUrl, validatePublicHttpUrl } from "./src/lib/url-security.server.ts";
+import { isBlockedSensitiveHttpPath, safeFetchPublicUrl, validatePublicHttpUrl } from "./src/lib/url-security.server.ts";
 import { closePool, isSqlConfigured } from "./src/db/index.ts";
 import { detectGpuAcceleration } from "./src/lib/gpu-accel.server.ts";
 import {
@@ -4428,6 +4428,15 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   // Terminal JSON 404 fallback for unmatched /api/* routes (prevents Vite/SPA HTML leakage)
   app.use("/api", (_req, res) => {
     res.status(404).json({ ok: false, error: "API uç noktası bulunamadı." });
+  });
+
+  // Never serve workspace secrets, local DB JSON, server modules, or Firebase config over HTTP
+  app.use((req, res, next) => {
+    if (isBlockedSensitiveHttpPath(req.path) || isBlockedSensitiveHttpPath(req.originalUrl.split("?")[0] || "")) {
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(404).send("Not found");
+    }
+    return next();
   });
 
   // Mount Vite development middlewares or production compressed static files

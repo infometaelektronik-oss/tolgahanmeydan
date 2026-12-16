@@ -289,11 +289,12 @@ const IGNORED_BASENAMES = new Set([
 function shouldExcludeRelPath(rel: string): boolean {
   const clean = rel.replace(/\\/g, "/");
   if (!clean) return true;
-  const base = path.posix.basename(clean);
+  const base = path.posix.basename(clean).toLowerCase();
   if (base.startsWith(".env") && base !== ".env.example") return true;
+  if (base.includes("firebase-adminsdk") || base.includes("service-account")) return true;
   if (clean.startsWith("public/assets/aistudio/Screenshot_")) return true;
   if (clean.startsWith("public/assets/channel-logos/captured/")) return true;
-  if (clean.endsWith(".log") || clean.endsWith(".pid") || clean.endsWith(".db")) return true;
+  if (/\.(?:log|pid|db|sqlite|pem|key|p12|pfx)$/i.test(clean)) return true;
   return false;
 }
 
@@ -310,8 +311,15 @@ export function findRemoteSensitivePathsToPrune(remotePaths: Iterable<string>): 
   for (const raw of remotePaths) {
     const clean = String(raw || "").replace(/\\/g, "/");
     if (!clean) continue;
-    const base = path.posix.basename(clean);
-    if (SENSITIVE_REMOTE_BASENAMES.has(base) || (base.startsWith(".env") && base !== ".env.example")) {
+    const base = path.posix.basename(clean).toLowerCase();
+    if (
+      clean.startsWith("data/") ||
+      SENSITIVE_REMOTE_BASENAMES.has(base) ||
+      (base.startsWith(".env") && base !== ".env.example") ||
+      base.includes("firebase-adminsdk") ||
+      base.includes("service-account") ||
+      /\.(?:pem|key|p12|pfx)$/i.test(base)
+    ) {
       out.push(clean);
     }
   }

@@ -1,3 +1,5 @@
+import path from "node:path";
+
 // SERVER-ONLY URL guard shared by scrapers, health checks and stream proxies.
 
 const BLOCKED_HOST_RE = /^(?:localhost|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|0\.|::1$|\[::1\]$|\[?::ffff:|fc00:|fd[0-9a-f]{2}:|fe80:|metadata\.google\.internal$|metadata$)/i;
@@ -82,3 +84,69 @@ export function verifyCronRequest(request: Request): Response | null {
   }
   return null;
 }
+
+const BLOCKED_ROOT_SEGMENTS = new Set([
+  "data",
+  "scripts",
+  "packaging",
+  "skills",
+  "release-artifacts",
+  "android-build",
+  "logs",
+  "tmp",
+]);
+
+const BLOCKED_EXACT_BASENAMES = new Set([
+  "firebase-applet-config.json",
+  "firebase-blueprint.json",
+  "firestore.rules",
+  "server.ts",
+  "drizzle.config.ts",
+  "vite.config.ts",
+  "package.json",
+  "package-lock.json",
+  "tsconfig.json",
+  "metadata.json",
+]);
+
+const BLOCKED_EXTENSIONS_RE = /\.(?:server\.ts|server\.js|test\.ts|sql|sqlite|db|log|pem|key|p12|pfx|crt)$/i;
+
+export function isBlockedSensitiveHttpPath(rawPath: string): boolean {
+  let decoded = String(rawPath || "");
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    return true;
+  }
+  const clean = path.posix.normalize(decoded.replace(/\\/g, "/"));
+  if (!clean || clean.includes("\0")) return true;
+
+  const trimmed = clean.replace(/^\/+/, "");
+  const withoutFsPrefix = trimmed.startsWith("@fs/")
+    ? trimmed.slice(4)
+    : trimmed;
+
+  const segments = withoutFsPrefix.split("/").filter(Boolean);
+  if (segments.length === 0) return false;
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    const lower = seg.toLowerCase();
+    const isVitePrebundle = i === 1 && segments[0] === "node_modules" && lower === ".vite";
+    if (lower.startsWith(".") && lower !== ".well-known" && !isVitePrebundle) return true;
+    if (lower.includes("firebase-adminsdk") || lower.includes("service-account")) return true;
+  }
+
+  // Block workspace top-level sensitive folders (note: /src/data/* is allowed client data, root /data/* is blocked)
+  const firstLower = segments[0].toLowerCase();
+  if (BLOCKED_ROOT_SEGMENTS.has(firstLower)) return true;
+  if (trimmed.startsWith("@fs/") && segments.includes("data") && !segments.includes("src")) return true;
+  if (segments[0] === "src" && segments[1] === "db") return true;
+
+  const baseLower = segments[segments.length - 1].toLowerCase();
+  if (BLOCKED_EXACT_BASENAMES.has(baseLower)) return true;
+  if (BLOCKED_EXTENSIONS_RE.test(baseLower)) return true;
+
+  return false;
+}
+

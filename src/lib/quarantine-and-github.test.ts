@@ -21,7 +21,7 @@ import {
   resolveVerifiedGithubAsset,
   validateSafeExternalHttpsUrl,
 } from "./releases.server.ts";
-import { validatePublicHttpUrl } from "./url-security.server.ts";
+import { isBlockedSensitiveHttpPath, validatePublicHttpUrl } from "./url-security.server.ts";
 import { maskCustomerCode, sanitizeCustomerForClient } from "./customers.server.ts";
 
 test("deleted-blocklist blocks permanently deleted stream URLs/titles and unblocks on restore", async () => {
@@ -154,16 +154,37 @@ test("security: package-lock resolves vite >= 8.3.7 and github-sync prunes leake
     ".env.example",
     ".env",
     ".env.local",
+    "data/database.json",
     "firebase-applet-config.json",
     "nested/firebase-applet-config.json",
+    "vernal-song-firebase-adminsdk-abc.json",
     "package-lock.json",
   ]);
   assert.deepEqual(toPrune, [
     ".env",
     ".env.local",
+    "data/database.json",
     "firebase-applet-config.json",
     "nested/firebase-applet-config.json",
+    "vernal-song-firebase-adminsdk-abc.json",
   ]);
+
+  const gitignore = fs.readFileSync(path.resolve(process.cwd(), ".gitignore"), "utf8");
+  assert.equal(gitignore.includes("firebase-applet-config.json"), true);
+  assert.equal(gitignore.includes("data/"), true);
+  assert.equal(gitignore.includes(".env*"), true);
+
+  assert.equal(isBlockedSensitiveHttpPath("/firebase-applet-config.json"), true);
+  assert.equal(isBlockedSensitiveHttpPath("/@fs/app/applet/firebase-applet-config.json"), true);
+  assert.equal(isBlockedSensitiveHttpPath("/data/database.json"), true);
+  assert.equal(isBlockedSensitiveHttpPath("/@fs/app/applet/data/database.json"), true);
+  assert.equal(isBlockedSensitiveHttpPath("/server.ts"), true);
+  assert.equal(isBlockedSensitiveHttpPath("/src/lib/customers.server.ts"), true);
+  assert.equal(isBlockedSensitiveHttpPath("/.env"), true);
+  assert.equal(isBlockedSensitiveHttpPath("/node_modules/.vite/deps/react.js"), false);
+  assert.equal(isBlockedSensitiveHttpPath("/src/data/live-tv-channels.ts"), false);
+  assert.equal(isBlockedSensitiveHttpPath("/@id/__x00__virtual:tg-firebase-config"), false);
 });
+
 
 

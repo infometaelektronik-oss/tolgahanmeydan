@@ -1,14 +1,8 @@
 import { initializeApp, type FirebaseOptions } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import virtualConfig from "virtual:tg-firebase-config";
 
-const optionalConfigs = import.meta.glob<FirebaseOptions>("/firebase-applet-config.json", {
-  eager: true,
-  import: "default",
-});
-
-const fileConfig = optionalConfigs["/firebase-applet-config.json"];
-
-const firebaseConfig: FirebaseOptions = fileConfig || {
+const firebaseConfig: FirebaseOptions = virtualConfig || {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "",
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "",
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "",

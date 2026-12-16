@@ -1,8 +1,44 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'node:fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+const VIRTUAL_FIREBASE_MODULE_ID = 'virtual:tg-firebase-config';
+const RESOLVED_VIRTUAL_FIREBASE_ID = `\0${VIRTUAL_FIREBASE_MODULE_ID}`;
+
+function tgPrivateFirebaseConfigPlugin(): Plugin {
+  return {
+    name: 'tg-private-firebase-config',
+    resolveId(id) {
+      if (id === VIRTUAL_FIREBASE_MODULE_ID) return RESOLVED_VIRTUAL_FIREBASE_ID;
+      return null;
+    },
+    load(id) {
+      if (id !== RESOLVED_VIRTUAL_FIREBASE_ID) return null;
+      const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+      if (!fs.existsSync(cfgPath)) {
+        return 'export default null;';
+      }
+      try {
+        const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        const publicSubset =
+          raw && raw.apiKey && raw.projectId
+            ? {
+                apiKey: String(raw.apiKey),
+                authDomain: String(raw.authDomain || ''),
+                projectId: String(raw.projectId),
+                ...(raw.appId ? {appId: String(raw.appId)} : {}),
+              }
+            : null;
+        return `export default ${JSON.stringify(publicSubset)};`;
+      } catch {
+        return 'export default null;';
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
@@ -10,6 +46,7 @@ export default defineConfig(() => {
       "process.env": {},
     },
     plugins: [
+      tgPrivateFirebaseConfigPlugin(),
       react(),
       tailwindcss(),
       VitePWA({
@@ -96,6 +133,22 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       fs: {
         strict: true,
+        deny: [
+          '.env',
+          '.env.*',
+          '*.pem',
+          '*.key',
+          'firebase-applet-config.json',
+          '**/firebase-adminsdk*.json',
+          '**/service-account*.json',
+          'data/**',
+          'packaging/**',
+          'scripts/**',
+          'server.ts',
+          'package.json',
+          'package-lock.json',
+          '**/*.server.ts',
+        ],
       },
     },
   };
