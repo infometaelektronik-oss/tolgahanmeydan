@@ -297,6 +297,28 @@ function shouldExcludeRelPath(rel: string): boolean {
   return false;
 }
 
+const SENSITIVE_REMOTE_BASENAMES = new Set([
+  ".env",
+  ".env.local",
+  ".env.production",
+  ".env.development",
+  "firebase-applet-config.json",
+]);
+
+export function findRemoteSensitivePathsToPrune(remotePaths: Iterable<string>): string[] {
+  const out: string[] = [];
+  for (const raw of remotePaths) {
+    const clean = String(raw || "").replace(/\\/g, "/");
+    if (!clean) continue;
+    const base = path.posix.basename(clean);
+    if (SENSITIVE_REMOTE_BASENAMES.has(base) || (base.startsWith(".env") && base !== ".env.example")) {
+      out.push(clean);
+    }
+  }
+  out.sort((a, b) => a.localeCompare(b));
+  return out;
+}
+
 export type SyncableWorkspaceFile = {
   relPath: string;
   absPath: string;
@@ -397,10 +419,20 @@ async function commitChunkToBranch(params: {
   headCommitSha: string;
   baseTreeSha: string;
   files: SyncableWorkspaceFile[];
+  deletePaths?: string[];
   commitMessage: string;
 }): Promise<{ commitSha: string; treeSha: string }> {
-  const { repo, branch, headers, headCommitSha, baseTreeSha, files, commitMessage } = params;
-  const treeEntries: Array<{ path: string; mode: string; type: "blob"; sha: string }> = [];
+  const { repo, branch, headers, headCommitSha, baseTreeSha, files, deletePaths, commitMessage } = params;
+  const treeEntries: Array<{ path: string; mode: string; type: "blob"; sha: string | null }> = [];
+
+  for (const delPath of deletePaths || []) {
+    treeEntries.push({
+      path: delPath,
+      mode: "100644",
+      type: "blob",
+      sha: null,
+    });
+  }
 
   // Serial upload with pacing prevents GitHub secondary rate limit (HTTP 403)
   for (let i = 0; i < files.length; i++) {
@@ -551,11 +583,12 @@ export async function pushWorkspaceToGithub(opts: {
         }
       }
 
-      // 2. Compare workspace files via exact Git SHA-1
+      // 2. Compare workspace files via exact Git SHA-1 and detect sensitive remote files to prune
       const localFiles = collectSyncableWorkspaceFiles();
       const changed = localFiles.filter((f) => remoteShas.get(f.relPath) !== f.sha1);
+      const prunePaths = findRemoteSensitivePathsToPrune(remoteShas.keys());
 
-      if (changed.length === 0) {
+      if (changed.length === 0 && prunePaths.length === 0) {
         let workflowTriggered = false;
         if (opts.dispatchWorkflow) {
           const dispRes = await fetch(
@@ -601,13 +634,14 @@ export async function pushWorkspaceToGithub(opts: {
 
       const CODE_CHUNK_SIZE = 40;
       const ASSET_CHUNK_SIZE = 35;
-      const mainChunks: Array<{ files: SyncableWorkspaceFile[]; label: string; skipCi: boolean }> = [];
+      const mainChunks: Array<{ files: SyncableWorkspaceFile[]; deletePaths?: string[]; label: string; skipCi: boolean }> = [];
 
       for (let i = 0; i < codeFiles.length; i += CODE_CHUNK_SIZE) {
         const slice = codeFiles.slice(i, i + CODE_CHUNK_SIZE);
         const isLastCodeChunk = i + CODE_CHUNK_SIZE >= codeFiles.length;
         mainChunks.push({
           files: slice,
+          deletePaths: i === 0 && prunePaths.length > 0 ? prunePaths : undefined,
           label: `kod/derleme (${slice.length} dosya)`,
           skipCi: !isLastCodeChunk,
         });
@@ -617,8 +651,18 @@ export async function pushWorkspaceToGithub(opts: {
         const slice = assetFiles.slice(i, i + ASSET_CHUNK_SIZE);
         mainChunks.push({
           files: slice,
+          deletePaths: mainChunks.length === 0 && i === 0 && prunePaths.length > 0 ? prunePaths : undefined,
           label: `medya varlıkları (${slice.length} dosya)`,
           skipCi: codeFiles.length > 0, // skip duplicate CI run if code commit already triggered CI
+        });
+      }
+
+      if (mainChunks.length === 0 && prunePaths.length > 0) {
+        mainChunks.push({
+          files: [],
+          deletePaths: prunePaths,
+          label: `gizli/hassas dosya temizliği (${prunePaths.length} dosya)`,
+          skipCi: true,
         });
       }
 
@@ -646,12 +690,13 @@ export async function pushWorkspaceToGithub(opts: {
           headCommitSha,
           baseTreeSha,
           files: chunk.files,
+          deletePaths: chunk.deletePaths,
           commitMessage: commitMsg,
         });
 
         headCommitSha = resCommit.commitSha;
         baseTreeSha = resCommit.treeSha;
-        uploadedTotal += chunk.files.length;
+        uploadedTotal += chunk.files.length + (chunk.deletePaths?.length || 0);
 
         // Checkpoint progress immediately onto DB after every chunk
         await putSetting(GITHUB_SYNC_CONFIG_KEY, {

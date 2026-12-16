@@ -11,6 +11,7 @@ import {
 } from "./deleted-blocklist.server.ts";
 import {
   collectSyncableWorkspaceFiles,
+  findRemoteSensitivePathsToPrune,
   maskToken,
   readBuildWorkflowYaml,
 } from "./github-sync.server.ts";
@@ -135,4 +136,34 @@ test("security: excludes firebase-applet-config.json from github sync, blocks SS
   assert.ok(electronPkg.build?.linux?.maintainer);
   assert.ok(electronPkg.build?.linux?.synopsis);
 });
+
+test("security: package-lock resolves vite >= 8.3.7 and github-sync prunes leaked firebase config & env files", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8"));
+  const lock = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "package-lock.json"), "utf8"));
+  const lockViteVer = String(lock.packages?.["node_modules/vite"]?.version || "");
+  const [maj, min, patch] = lockViteVer.split(".").map(Number);
+
+  assert.ok(pkg.devDependencies?.vite === "^8.4.4" || pkg.devDependencies?.vite === "^8.3.7");
+  assert.ok(
+    maj > 8 || (maj === 8 && (min > 3 || (min === 3 && patch >= 7))),
+    `Expected vite >= 8.3.7 in package-lock.json, got ${lockViteVer}`,
+  );
+
+  const toPrune = findRemoteSensitivePathsToPrune([
+    "src/App.tsx",
+    ".env.example",
+    ".env",
+    ".env.local",
+    "firebase-applet-config.json",
+    "nested/firebase-applet-config.json",
+    "package-lock.json",
+  ]);
+  assert.deepEqual(toPrune, [
+    ".env",
+    ".env.local",
+    "firebase-applet-config.json",
+    "nested/firebase-applet-config.json",
+  ]);
+});
+
 
