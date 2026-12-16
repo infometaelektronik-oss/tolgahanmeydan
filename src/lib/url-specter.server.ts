@@ -1,6 +1,6 @@
 // SERVER-ONLY integration of url-specter-probe extraction ideas.
 
-import { validatePublicHttpUrl } from "./url-security.server.ts";
+import { safeFetchPublicUrl, validatePublicHttpUrl } from "./url-security.server.ts";
 
 const UA_PRIMARY =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
@@ -42,7 +42,11 @@ async function doFetch(url: string, ua: string) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 15000);
   try {
-    const res = await fetch(url, { headers: buildHeaders(url, ua), redirect: "follow", signal: ctrl.signal });
+    const res = await safeFetchPublicUrl(url, {
+      headers: buildHeaders(url, ua),
+      maxRedirects: 5,
+      signal: ctrl.signal,
+    });
     const html = await res.text();
     return { status: res.status, html, finalUrl: res.url || url };
   } finally {

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -18,6 +20,8 @@ import {
   resolveVerifiedGithubAsset,
   validateSafeExternalHttpsUrl,
 } from "./releases.server.ts";
+import { validatePublicHttpUrl } from "./url-security.server.ts";
+import { maskCustomerCode, sanitizeCustomerForClient } from "./customers.server.ts";
 
 test("deleted-blocklist blocks permanently deleted stream URLs/titles and unblocks on restore", async () => {
   const testItem = {
@@ -89,5 +93,46 @@ test("colab cell snippet configures unbuffered live output and omits localhost c
   assert.equal(localCell.cellCode.includes("!python -u colab_gpu_worker.py"), true);
   assert.equal(localCell.callbackUrl, "");
   assert.equal(localCell.cellCode.includes("TG_PANEL_CALLBACK_URL"), false);
+});
+
+test("security: excludes firebase-applet-config.json from github sync, blocks SSRF variants, and masks customer PII", () => {
+  const files = collectSyncableWorkspaceFiles();
+  const paths = new Set(files.map((f) => f.relPath));
+  assert.equal(paths.has("firebase-applet-config.json"), false);
+  assert.equal(paths.has("packaging/electron/package-lock.json"), true);
+
+  assert.throws(() => validatePublicHttpUrl("http://[::ffff:127.0.0.1]/secret"));
+  assert.throws(() => validatePublicHttpUrl("http://100.64.0.1/internal"));
+  assert.throws(() => validatePublicHttpUrl("http://metadata.google.internal/computeMetadata/v1/"));
+  assert.doesNotThrow(() => validatePublicHttpUrl("https://cdn.example.com/live/channel.m3u8"));
+
+  assert.equal(maskCustomerCode("NX-A1B2-C3D4"), "NX-••••-C3D4");
+  const sanitized = sanitizeCustomerForClient({
+    id: 1,
+    customerCode: "NX-A1B2-C3D4",
+    fullName: "Test Müşteri",
+    packageName: "VIP",
+    status: "active",
+    startsAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 86400_000).toISOString(),
+    allowedCategories: ["Live TV"],
+    allowedSubCategories: ["Ulusal"],
+    allowedFeatures: ["live-tv"],
+    maxDevices: 2,
+    notes: "OWNER_VIP_SEED",
+    createdAt: new Date().toISOString(),
+    remainingMs: 86400_000,
+    isExpiredNow: false,
+    isUnlimited: false,
+  });
+  assert.equal(sanitized.notes, null);
+
+  const electronPkg = JSON.parse(
+    fs.readFileSync(path.resolve(process.cwd(), "packaging/electron/package.json"), "utf8"),
+  );
+  assert.ok(electronPkg.homepage);
+  assert.ok(electronPkg.author?.email);
+  assert.ok(electronPkg.build?.linux?.maintainer);
+  assert.ok(electronPkg.build?.linux?.synopsis);
 });
 

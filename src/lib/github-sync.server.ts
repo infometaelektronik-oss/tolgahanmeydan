@@ -283,6 +283,7 @@ const IGNORED_BASENAMES = new Set([
   ".env.development",
   ".DS_Store",
   "Thumbs.db",
+  "firebase-applet-config.json",
 ]);
 
 function shouldExcludeRelPath(rel: string): boolean {

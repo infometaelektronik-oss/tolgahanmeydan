@@ -270,6 +270,57 @@ function computeCustomerDto(raw: any): CustomerDto {
   };
 }
 
+export function maskCustomerCode(code: string | null | undefined): string {
+  const c = String(code || "").trim();
+  if (c.length <= 4) return "NX-••••";
+  return `${c.slice(0, 3)}••••-${c.slice(-4)}`;
+}
+
+export function sanitizeCustomerForClient(dto: CustomerDto): CustomerDto {
+  const { notes: _omitNotes, ...safe } = dto;
+  return { ...safe, notes: null };
+}
+
+const CUST_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const CUST_LOCKOUT_MS = 15 * 60 * 1000;
+const CUST_MAX_FAILED = 8;
+const customerLoginAttempts = new Map<string, { count: number; firstAt: number; lockedUntil: number }>();
+
+export function checkCustomerLoginLockout(ip: string): { locked: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  for (const [k, rec] of customerLoginAttempts) {
+    if (rec.lockedUntil <= now && now - rec.firstAt > CUST_LOGIN_WINDOW_MS) {
+      customerLoginAttempts.delete(k);
+    }
+  }
+  const rec = customerLoginAttempts.get(ip);
+  if (rec && rec.lockedUntil > now) {
+    return { locked: true, retryAfterSec: Math.max(1, Math.ceil((rec.lockedUntil - now) / 1000)) };
+  }
+  return { locked: false, retryAfterSec: 0 };
+}
+
+export function recordFailedCustomerLogin(ip: string): { locked: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const existing = customerLoginAttempts.get(ip);
+  let count = 1;
+  let firstAt = now;
+  if (existing && now - existing.firstAt <= CUST_LOGIN_WINDOW_MS) {
+    count = existing.count + 1;
+    firstAt = existing.firstAt;
+  }
+  const lockedUntil = count >= CUST_MAX_FAILED ? now + CUST_LOCKOUT_MS : 0;
+  customerLoginAttempts.set(ip, { count, firstAt, lockedUntil });
+  return {
+    locked: lockedUntil > 0,
+    retryAfterSec: lockedUntil > 0 ? Math.ceil(CUST_LOCKOUT_MS / 1000) : 0,
+  };
+}
+
+export function clearCustomerLoginFailures(ip: string): void {
+  customerLoginAttempts.delete(ip);
+}
+
 export async function getCustomerGateConfig(): Promise<CustomerGateConfig> {
   const cfg = await getKvSetting<Partial<CustomerGateConfig>>(GATE_CONFIG_KEY, {});
   return {
@@ -495,17 +546,39 @@ export async function createCustomer(input: {
   notes?: string;
 }): Promise<CustomerDto> {
   const now = new Date();
-  const days = Math.max(1, Number(input.durationDays) || 30);
+  const days = Math.min(36500, Math.max(1, Number(input.durationDays) || 30));
   const isUnlimited = Boolean(input.unlimited) || days >= 36500;
-  const expires = isUnlimited
-    ? new Date("2099-12-31T23:59:59.000Z")
-    : input.expiresAt
-      ? new Date(input.expiresAt)
-      : new Date(now.getTime() + days * 86400_000);
+  let expires: Date;
+  if (isUnlimited) {
+    expires = new Date("2099-12-31T23:59:59.000Z");
+  } else if (input.expiresAt) {
+    const parsed = new Date(input.expiresAt);
+    if (!Number.isFinite(parsed.getTime())) {
+      throw new Error("Geçersiz bitiş tarihi formatı.");
+    }
+    expires = parsed;
+  } else {
+    expires = new Date(now.getTime() + days * 86400_000);
+  }
   const code = generateCustomerCode();
-  const cleanUser = input.username?.trim().toLowerCase() || null;
-  const pwHash = input.password?.trim() ? hashCustomerPassword(input.password.trim()) : null;
+  const cleanUser =
+    typeof input.username === "string" && input.username.trim()
+      ? input.username.trim().toLowerCase().slice(0, 64)
+      : null;
+  if (cleanUser && !/^[a-z0-9._-]{3,64}$/.test(cleanUser)) {
+    throw new Error("Müşteri kullanıcı adı 3-64 karakter arasında harf, rakam veya . _ - olmalıdır.");
+  }
+  const cleanPass = typeof input.password === "string" ? input.password.trim() : "";
+  if (cleanPass && cleanPass.length < 6) {
+    throw new Error("Müşteri şifresi en az 6 karakter olmalıdır.");
+  }
+  const pwHash = cleanPass ? hashCustomerPassword(cleanPass) : null;
   const normFeatures = normalizeFeatureList(input.allowedFeatures);
+  const cleanFullName = String(input.fullName || "").trim().slice(0, 120);
+  const cleanEmail = typeof input.email === "string" && input.email.trim() ? input.email.trim().slice(0, 160) : null;
+  const cleanPhone = typeof input.phone === "string" && input.phone.trim() ? input.phone.trim().slice(0, 40) : null;
+  const cleanNotes = typeof input.notes === "string" && input.notes.trim() ? input.notes.trim().slice(0, 500) : null;
+  const boundedDevices = Math.min(25, Math.max(1, Number(input.maxDevices) || 2));
 
   if (isSqlConfigured()) {
     try {
@@ -516,25 +589,25 @@ export async function createCustomer(input: {
           customerCode: code,
           username: cleanUser,
           passwordHash: pwHash,
-          fullName: input.fullName.trim(),
-          email: input.email?.trim() || null,
-          phone: input.phone?.trim() || null,
-          packageName: input.packageName.trim() || "Standart",
+          fullName: cleanFullName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          packageName: String(input.packageName || "Standart").trim().slice(0, 80) || "Standart",
           status: expires.getTime() <= now.getTime() ? "expired" : "active",
           startsAt: now,
           expiresAt: expires,
-          allowedCategories: input.allowedCategories,
-          allowedSubCategories: input.allowedSubCategories,
+          allowedCategories: Array.isArray(input.allowedCategories) ? input.allowedCategories.map(String) : [],
+          allowedSubCategories: Array.isArray(input.allowedSubCategories) ? input.allowedSubCategories.map(String) : [],
           allowedFeatures: normFeatures,
-          maxDevices: Math.max(1, Number(input.maxDevices) || 2),
-          notes: input.notes?.trim() || null,
+          maxDevices: boundedDevices,
+          notes: cleanNotes,
         })
         .returning();
       await logAudit({
         action: "customer.create",
         source: "admin",
         level: "success",
-        message: `Yeni müşteri oluşturuldu: ${inserted.fullName} (${inserted.customerCode} · ${inserted.packageName})`,
+        message: `Yeni müşteri oluşturuldu: ${inserted.fullName} (${maskCustomerCode(inserted.customerCode)} · ${inserted.packageName})`,
       });
       return computeCustomerDto(inserted);
     } catch (err) {
@@ -549,18 +622,18 @@ export async function createCustomer(input: {
     customerCode: code,
     username: cleanUser,
     passwordHash: pwHash,
-    fullName: input.fullName.trim(),
-    email: input.email?.trim() || null,
-    phone: input.phone?.trim() || null,
-    packageName: input.packageName.trim() || "Standart",
+    fullName: cleanFullName,
+    email: cleanEmail,
+    phone: cleanPhone,
+    packageName: String(input.packageName || "Standart").trim().slice(0, 80) || "Standart",
     status: expires.getTime() <= now.getTime() ? "expired" : "active",
     startsAt: now.toISOString(),
     expiresAt: expires.toISOString(),
-    allowedCategories: input.allowedCategories,
-    allowedSubCategories: input.allowedSubCategories,
+    allowedCategories: Array.isArray(input.allowedCategories) ? input.allowedCategories.map(String) : [],
+    allowedSubCategories: Array.isArray(input.allowedSubCategories) ? input.allowedSubCategories.map(String) : [],
     allowedFeatures: normFeatures,
-    maxDevices: Math.max(1, Number(input.maxDevices) || 2),
-    notes: input.notes?.trim() || null,
+    maxDevices: boundedDevices,
+    notes: cleanNotes,
     lastSeenAt: null,
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
@@ -589,27 +662,54 @@ export async function updateCustomer(
     notes: string | null;
   }>,
 ): Promise<CustomerDto | null> {
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error("Geçersiz müşteri kimliği.");
+  }
   const resolvedExpiresIso = patch.unlimited
     ? "2099-12-31T23:59:59.000Z"
     : patch.expiresAt;
-  const resolvedStatus = patch.unlimited ? "active" : patch.status;
+  if (resolvedExpiresIso !== undefined) {
+    const parsedExp = new Date(resolvedExpiresIso);
+    if (!Number.isFinite(parsedExp.getTime())) {
+      throw new Error("Geçersiz bitiş tarihi formatı.");
+    }
+  }
+  const resolvedStatus = patch.unlimited
+    ? "active"
+    : patch.status === "active" || patch.status === "suspended" || patch.status === "expired"
+      ? patch.status
+      : undefined;
+  const nextPw = typeof patch.password === "string" ? patch.password.trim() : "";
+  if (nextPw && nextPw.length < 6) {
+    throw new Error("Müşteri şifresi en az 6 karakter olmalıdır.");
+  }
 
   if (isSqlConfigured()) {
     try {
       const updateSet: Record<string, unknown> = { updatedAt: new Date() };
-      if (patch.fullName !== undefined) updateSet.fullName = patch.fullName.trim();
-      if (patch.username !== undefined) updateSet.username = patch.username ? patch.username.trim().toLowerCase() : null;
-      if (patch.password?.trim()) updateSet.passwordHash = hashCustomerPassword(patch.password.trim());
-      if (patch.email !== undefined) updateSet.email = patch.email;
-      if (patch.phone !== undefined) updateSet.phone = patch.phone;
-      if (patch.packageName !== undefined) updateSet.packageName = patch.packageName;
+      if (typeof patch.fullName === "string" && patch.fullName.trim()) {
+        updateSet.fullName = patch.fullName.trim().slice(0, 120);
+      }
+      if (patch.username !== undefined) {
+        const cleanU = patch.username ? String(patch.username).trim().toLowerCase().slice(0, 64) : null;
+        if (cleanU && !/^[a-z0-9._-]{3,64}$/.test(cleanU)) {
+          throw new Error("Müşteri kullanıcı adı geçersiz.");
+        }
+        updateSet.username = cleanU;
+      }
+      if (nextPw) updateSet.passwordHash = hashCustomerPassword(nextPw);
+      if (patch.email !== undefined) updateSet.email = patch.email ? String(patch.email).trim().slice(0, 160) : null;
+      if (patch.phone !== undefined) updateSet.phone = patch.phone ? String(patch.phone).trim().slice(0, 40) : null;
+      if (typeof patch.packageName === "string" && patch.packageName.trim()) {
+        updateSet.packageName = patch.packageName.trim().slice(0, 80);
+      }
       if (resolvedStatus !== undefined) updateSet.status = resolvedStatus;
       if (resolvedExpiresIso !== undefined) updateSet.expiresAt = new Date(resolvedExpiresIso);
-      if (patch.allowedCategories !== undefined) updateSet.allowedCategories = patch.allowedCategories;
-      if (patch.allowedSubCategories !== undefined) updateSet.allowedSubCategories = patch.allowedSubCategories;
-      if (patch.allowedFeatures !== undefined) updateSet.allowedFeatures = normalizeFeatureList(patch.allowedFeatures);
-      if (patch.maxDevices !== undefined) updateSet.maxDevices = Math.max(1, Number(patch.maxDevices) || 2);
-      if (patch.notes !== undefined) updateSet.notes = patch.notes;
+      if (Array.isArray(patch.allowedCategories)) updateSet.allowedCategories = patch.allowedCategories.map(String);
+      if (Array.isArray(patch.allowedSubCategories)) updateSet.allowedSubCategories = patch.allowedSubCategories.map(String);
+      if (Array.isArray(patch.allowedFeatures)) updateSet.allowedFeatures = normalizeFeatureList(patch.allowedFeatures);
+      if (patch.maxDevices !== undefined) updateSet.maxDevices = Math.min(25, Math.max(1, Number(patch.maxDevices) || 2));
+      if (patch.notes !== undefined) updateSet.notes = patch.notes ? String(patch.notes).trim().slice(0, 500) : null;
 
       const [updated] = await db.update(customers).set(updateSet).where(eq(customers.id, id)).returning();
       if (updated) {
@@ -619,6 +719,9 @@ export async function updateCustomer(
         return computeCustomerDto(updated);
       }
     } catch (err) {
+      if ((err as Error)?.message?.includes("geçersiz") || (err as Error)?.message?.includes("Geçersiz") || (err as Error)?.message?.includes("en az")) {
+        throw err;
+      }
       console.warn("[CloudSQL] updateCustomer fallback:", (err as Error)?.message || err);
     }
   }
@@ -626,17 +729,20 @@ export async function updateCustomer(
   const list = await getKvSetting<any[]>(FALLBACK_CUSTOMERS_KEY, []);
   const idx = list.findIndex((c) => Number(c.id) === Number(id));
   if (idx === -1) return null;
-  const cur = {
-    ...list[idx],
-    ...patch,
-    ...(patch.allowedFeatures !== undefined ? { allowedFeatures: normalizeFeatureList(patch.allowedFeatures) } : {}),
-    updatedAt: new Date().toISOString(),
-  };
+  const cur = { ...list[idx], updatedAt: new Date().toISOString() };
+  if (typeof patch.fullName === "string" && patch.fullName.trim()) cur.fullName = patch.fullName.trim().slice(0, 120);
+  if (patch.username !== undefined) cur.username = patch.username ? String(patch.username).trim().toLowerCase().slice(0, 64) : null;
+  if (patch.email !== undefined) cur.email = patch.email ? String(patch.email).trim().slice(0, 160) : null;
+  if (patch.phone !== undefined) cur.phone = patch.phone ? String(patch.phone).trim().slice(0, 40) : null;
+  if (typeof patch.packageName === "string" && patch.packageName.trim()) cur.packageName = patch.packageName.trim().slice(0, 80);
+  if (Array.isArray(patch.allowedCategories)) cur.allowedCategories = patch.allowedCategories.map(String);
+  if (Array.isArray(patch.allowedSubCategories)) cur.allowedSubCategories = patch.allowedSubCategories.map(String);
+  if (Array.isArray(patch.allowedFeatures)) cur.allowedFeatures = normalizeFeatureList(patch.allowedFeatures);
+  if (patch.maxDevices !== undefined) cur.maxDevices = Math.min(25, Math.max(1, Number(patch.maxDevices) || 2));
+  if (patch.notes !== undefined) cur.notes = patch.notes ? String(patch.notes).trim().slice(0, 500) : null;
   if (resolvedExpiresIso !== undefined) cur.expiresAt = resolvedExpiresIso;
   if (resolvedStatus !== undefined) cur.status = resolvedStatus;
-  if (patch.password?.trim()) cur.passwordHash = hashCustomerPassword(patch.password.trim());
-  delete cur.password;
-  delete cur.unlimited;
+  if (nextPw) cur.passwordHash = hashCustomerPassword(nextPw);
   list[idx] = cur;
   await setKvSetting(FALLBACK_CUSTOMERS_KEY, list);
   return computeCustomerDto(cur);

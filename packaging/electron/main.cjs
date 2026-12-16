@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, globalShortcut } = require("electron");
+const { app, BrowserWindow, session, shell, globalShortcut } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -8,7 +8,19 @@ app.commandLine.appendSwitch("enable-zero-copy");
 app.commandLine.appendSwitch("ignore-gpu-blocklist");
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
-const APP_URL = process.env.TG_NEXORA_SERVER_URL || "";
+function resolveSafeServerUrl(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" ? parsed.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+const APP_URL = resolveSafeServerUrl(process.env.TG_NEXORA_SERVER_URL);
+const ALLOWED_ORIGIN = APP_URL ? new URL(APP_URL).origin : "https://tgnexora.tv";
 
 function createMainWindow() {
   const win = new BrowserWindow({
@@ -24,15 +36,33 @@ function createMainWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
       backgroundThrottling: false,
     },
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) {
-      shell.openExternal(url);
-    }
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:") {
+        shell.openExternal(parsed.toString());
+      }
+    } catch {}
     return { action: "deny" };
+  });
+
+  win.webContents.on("will-navigate", (event, targetUrl) => {
+    try {
+      const parsed = new URL(targetUrl);
+      const isLocalFile = parsed.protocol === "file:";
+      const isAllowedHttps = parsed.protocol === "https:" && parsed.origin === ALLOWED_ORIGIN;
+      if (!isLocalFile && !isAllowedHttps) {
+        event.preventDefault();
+      }
+    } catch {
+      event.preventDefault();
+    }
   });
 
   const localIndex = path.join(__dirname, "web-dist", "index.html");
@@ -48,6 +78,10 @@ function createMainWindow() {
 }
 
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(false);
+  });
+
   const win = createMainWindow();
   globalShortcut.register("F11", () => {
     if (win && !win.isDestroyed()) {

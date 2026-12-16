@@ -3,7 +3,11 @@
   "version": "2.0.0",
   "description": "TG NexoRA TV Masaustu Istemcisi (Windows, macOS, Linux)",
   "main": "main.cjs",
-  "author": "TG NexoRA TV",
+  "homepage": "https://github.com/infometaelektronik-oss/tolgahan-meydan",
+  "author": {
+    "name": "TG NexoRA TV",
+    "email": "support@tgnexora.tv"
+  },
   "license": "PROPRIETARY",
   "build": {
     "appId": "com.tgnexora.desktop",
@@ -39,13 +43,22 @@
     },
     "linux": {
       "category": "AudioVideo",
+      "maintainer": "TG NexoRA TV <support@tgnexora.tv>",
+      "synopsis": "TG NexoRA TV Masaustu Yayin Istemcisi",
       "target": ["AppImage", "deb"],
       "artifactName": "TG-NexoRA-TV-Linux-${version}-${arch}.${ext}",
       "icon": "web-dist/pwa-512x512.png"
     }
   },
   "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "tar": "^8.1.9",
+    "minimatch": "^11.0.13",
+    "glob": "^15.0.5",
+    "rimraf": "^6.1.5",
+    "semver": "^7.8.6"
   }
 }

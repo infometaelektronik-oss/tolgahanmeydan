@@ -257,7 +257,11 @@ function getNodeModule(name: string) {
       const mod = p.getBuiltinModule(name);
       if (mod) return mod;
     }
-    return new Function("return typeof require !== 'undefined' ? require('" + name + "') : null")();
+    const gReq = (globalThis as any).require;
+    if (typeof gReq === "function") {
+      return gReq(name);
+    }
+    return null;
   } catch {
     return null;
   }
@@ -269,6 +273,16 @@ const SENSITIVE_SETTING_KEYS = new Set([
   "core_stream_engine_api_key",
   "colab_gpu_bridge_token",
   "colab_gpu_config",
+  "colab_gpu_last_report",
+  "colab_gpu_jobs",
+  "deleted_stream_blocklist",
+  "github_sync_config",
+  "github_sync_token",
+  "release_distribution_config",
+  "customers_fallback",
+  "customer_sessions_fallback",
+  "customer_packages_fallback",
+  "customer_gate_config",
 ]);
 
 export function memoryDbSync(partial: Partial<DbData>, notify = false): DbData {

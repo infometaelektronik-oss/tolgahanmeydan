@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Crown, KeyRound, Lock, LogOut, Phone, ShieldAlert, UserCheck } from "lucide-react";
 import { signInWithPopup } from "firebase/auth";
 import { auth, googleAuthProvider } from "@/lib/firebase";
-import { setCustomerToken, type CustomerGateState } from "@/lib/customer-session.client";
+import { notifyCustomerSessionChanged, setCustomerToken, type CustomerGateState } from "@/lib/customer-session.client";
 
 type Props = {
   gateState: CustomerGateState;
@@ -37,7 +37,8 @@ export function CustomerGateModal({ gateState, blocking, onSuccess, onClose }: P
             };
       const res = await fetch("/api/customer/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
         body: JSON.stringify(payload),
       });
       const json = await res.json();
@@ -45,7 +46,7 @@ export function CustomerGateModal({ gateState, blocking, onSuccess, onClose }: P
         setError(json.error || "Üyelik doğrulanamadı.");
         return;
       }
-      setCustomerToken(json.token);
+      notifyCustomerSessionChanged();
       setCode("");
       setPassword("");
       onSuccess();
@@ -58,7 +59,11 @@ export function CustomerGateModal({ gateState, blocking, onSuccess, onClose }: P
 
   const handleLogout = async () => {
     try {
-      await fetch("/api/customer/logout", { method: "POST" });
+      await fetch("/api/customer/logout", {
+        method: "POST",
+        credentials: "include",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
     } catch {}
     setCustomerToken(null);
     onSuccess();
@@ -72,7 +77,8 @@ export function CustomerGateModal({ gateState, blocking, onSuccess, onClose }: P
       const idToken = await cred.user.getIdToken();
       const res = await fetch("/api/customer/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
         body: JSON.stringify({
           firebaseIdToken: idToken,
           deviceLabel: navigator.userAgent.slice(0, 60),
@@ -83,7 +89,7 @@ export function CustomerGateModal({ gateState, blocking, onSuccess, onClose }: P
         setError(json.error || "Bu Google hesabı ile tanımlı aktif müşteri üyeliği bulunamadı.");
         return;
       }
-      setCustomerToken(json.token);
+      notifyCustomerSessionChanged();
       onSuccess();
     } catch (err: any) {
       const codeStr = String(err?.code || "");

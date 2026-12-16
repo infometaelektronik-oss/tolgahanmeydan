@@ -41,13 +41,14 @@ export function subscribeAdminSession(fn: () => void): () => void {
 
 export async function adminFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
+  headers.set("X-Requested-With", "XMLHttpRequest");
   if (inMemoryToken && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${inMemoryToken}`);
   }
   if (typeof init.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const res = await fetch(input, { ...init, headers });
+  const res = await fetch(input, { ...init, credentials: "include", headers });
   if (res.status === 401 && inMemoryToken) {
     // Token expired or invalidated on server
     clearAdminSession();

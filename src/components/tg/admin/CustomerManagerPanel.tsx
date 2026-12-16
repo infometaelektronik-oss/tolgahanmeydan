@@ -24,7 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { adminJson } from "@/lib/admin-session.client";
-import { setCustomerToken } from "@/lib/customer-session.client";
+import { notifyCustomerSessionChanged } from "@/lib/customer-session.client";
 
 type CustomerRecord = {
   id: number;
@@ -398,11 +398,11 @@ export function CustomerManagerPanel() {
     setBusyId(`launch-${c.id}`);
     try {
       const json = await adminJson(`/api/admin/customers/${c.id}/impersonate`, { method: "POST" });
-      if (!json.token) {
+      if (!json.ok) {
         notify(json.error || "Test oturumu açılamadı.", "err");
         return;
       }
-      setCustomerToken(json.token);
+      notifyCustomerSessionChanged();
       navigate({ to: "/" });
     } catch (err: any) {
       notify(err?.message || "Test oturumu açılırken bağlantı hatası oluştu.", "err");

@@ -38,7 +38,7 @@ import {
   suggestMissingChannelLogos,
   type AgentId,
 } from "./src/lib/admin-agents.server.ts";
-import { validatePublicHttpUrl } from "./src/lib/url-security.server.ts";
+import { safeFetchPublicUrl, validatePublicHttpUrl } from "./src/lib/url-security.server.ts";
 import { closePool, isSqlConfigured } from "./src/db/index.ts";
 import { detectGpuAcceleration } from "./src/lib/gpu-accel.server.ts";
 import {
@@ -52,6 +52,8 @@ import {
   upsertStreamsBatchToSql,
 } from "./src/lib/cloudsql-sync.server.ts";
 import {
+  checkCustomerLoginLockout,
+  clearCustomerLoginFailures,
   createCustomer,
   deleteCustomer,
   ensureDefaultPackages,
@@ -66,6 +68,8 @@ import {
   listCustomers,
   loginCustomer,
   logoutCustomerToken,
+  recordFailedCustomerLogin,
+  sanitizeCustomerForClient,
   savePackage,
   setCustomerGateConfig,
   updateCustomer,
@@ -141,6 +145,11 @@ const SENSITIVE_SETTING_KEYS = new Set([
   "deleted_stream_blocklist",
   "github_sync_config",
   "github_sync_token",
+  "release_distribution_config",
+  "customers_fallback",
+  "customer_sessions_fallback",
+  "customer_packages_fallback",
+  "customer_gate_config",
 ]);
 
 function sanitizePublicSettings(settings: any[] | undefined): any[] {
@@ -305,11 +314,144 @@ async function startServer() {
     bootstrapCache = null;
   };
 
+  const CUSTOMER_COOKIE_NAME = "tg_customer_session";
+
+  function parseCookieMap(req: express.Request): Map<string, string> {
+    const out = new Map<string, string>();
+    const raw = req.headers.cookie;
+    if (!raw || typeof raw !== "string") return out;
+    for (const part of raw.split(";")) {
+      const eqIdx = part.indexOf("=");
+      if (eqIdx <= 0) continue;
+      const k = part.slice(0, eqIdx).trim();
+      const v = part.slice(eqIdx + 1).trim();
+      if (!k) continue;
+      try {
+        out.set(k, decodeURIComponent(v));
+      } catch {
+        out.set(k, v);
+      }
+    }
+    return out;
+  }
+
+  function extractCustomerToken(req: express.Request): string | null {
+    const headerTok = req.headers["x-customer-token"];
+    if (typeof headerTok === "string" && headerTok.trim()) {
+      return headerTok.trim();
+    }
+    const bearer = extractBearerToken(req);
+    if (bearer && bearer.startsWith("nxc_")) {
+      return bearer;
+    }
+    const cookieTok = parseCookieMap(req).get(CUSTOMER_COOKIE_NAME);
+    return cookieTok && cookieTok.trim() ? cookieTok.trim() : null;
+  }
+
+  function isHttpsRequest(req: express.Request): boolean {
+    if (req.secure) return true;
+    const fwdProto = String(req.headers["x-forwarded-proto"] || "").toLowerCase();
+    return fwdProto.split(",").some((p) => p.trim() === "https");
+  }
+
+  function setCustomerSessionCookie(
+    req: express.Request,
+    res: express.Response,
+    token: string,
+    expiresAtIso: string,
+  ): void {
+    const expMs = new Date(expiresAtIso).getTime();
+    const diffSec = Number.isFinite(expMs) ? Math.floor((expMs - Date.now()) / 1000) : 30 * 86400;
+    const maxAgeSec = Math.max(60, Math.min(30 * 86400, diffSec));
+    const parts = [
+      `${CUSTOMER_COOKIE_NAME}=${encodeURIComponent(token)}`,
+      "Path=/",
+      `Max-Age=${maxAgeSec}`,
+      "HttpOnly",
+    ];
+    if (isHttpsRequest(req)) {
+      parts.push("Secure", "SameSite=None", "Partitioned");
+    } else {
+      parts.push("SameSite=Lax");
+    }
+    res.setHeader("Set-Cookie", parts.join("; "));
+  }
+
+  function clearCustomerSessionCookie(req: express.Request, res: express.Response): void {
+    const parts = [`${CUSTOMER_COOKIE_NAME}=`, "Path=/", "Max-Age=0", "HttpOnly"];
+    if (isHttpsRequest(req)) {
+      parts.push("Secure", "SameSite=None", "Partitioned");
+    } else {
+      parts.push("SameSite=Lax");
+    }
+    res.setHeader("Set-Cookie", parts.join("; "));
+  }
+
+  function verifySameOriginMutation(req: express.Request): boolean {
+    if (
+      req.headers["x-requested-with"] ||
+      req.headers["x-customer-token"] ||
+      req.headers.authorization
+    ) {
+      const origin = req.headers.origin;
+      if (!origin) return true;
+      const hostHeader = String(req.headers["x-forwarded-host"] || req.headers.host || "")
+        .split(",")[0]
+        .trim();
+      try {
+        return ALLOWED_ADMIN_ORIGINS.has(origin) || (Boolean(hostHeader) && new URL(origin).host === hostHeader);
+      } catch {
+        return false;
+      }
+    }
+    const sourceOrigin = req.headers.origin || req.headers.referer;
+    if (!sourceOrigin) {
+      // Block cross-site cookie-carrying form posts that lack explicit Origin/Referer/custom header
+      return !req.headers.cookie;
+    }
+    const hostHeader = String(req.headers["x-forwarded-host"] || req.headers.host || "")
+      .split(",")[0]
+      .trim();
+    try {
+      const parsed = new URL(sourceOrigin);
+      return ALLOWED_ADMIN_ORIGINS.has(parsed.origin) || (Boolean(hostHeader) && parsed.host === hostHeader);
+    } catch {
+      return false;
+    }
+  }
+
+  const ipRateBuckets = new Map<string, { count: number; resetAt: number }>();
+  function checkIpRateLimit(
+    scope: string,
+    ip: string,
+    maxRequests: number,
+    windowMs: number,
+  ): { allowed: boolean; retryAfterSec: number } {
+    const now = Date.now();
+    if (ipRateBuckets.size > 2000) {
+      for (const [k, rec] of ipRateBuckets) {
+        if (rec.resetAt <= now) ipRateBuckets.delete(k);
+      }
+    }
+    const key = `${scope}:${ip}`;
+    const existing = ipRateBuckets.get(key);
+    if (!existing || existing.resetAt <= now) {
+      ipRateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+      return { allowed: true, retryAfterSec: 0 };
+    }
+    if (existing.count >= maxRequests) {
+      return {
+        allowed: false,
+        retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+      };
+    }
+    existing.count += 1;
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
   // Public Lightweight Bootstrap API (active catalog only, honors customer subscription & gate mode)
   app.get("/api/db/bootstrap", async (req, res) => {
-    const custToken =
-      (req.headers["x-customer-token"] as string | undefined) ||
-      extractBearerToken(req);
+    const custToken = extractCustomerToken(req);
     const gateConfig = await getCustomerGateConfig().catch(() => ({
       gateEnabled: false,
       contactMessage: "",
@@ -318,6 +460,7 @@ async function startServer() {
     const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
 
     if (gateConfig.gateEnabled && !adminPayload && (!custCheck || !custCheck.valid)) {
+      res.setHeader("Cache-Control", "private, no-store");
       return res.json({
         gateRequired: true,
         expired: Boolean(custCheck?.expired),
@@ -377,20 +520,20 @@ async function startServer() {
         ? fullPayload.tg_tv_schedule || []
         : [];
       res.setHeader("Cache-Control", "private, no-store");
-      res.setHeader("Vary", "Accept-Encoding, Authorization, X-Customer-Token");
+      res.setHeader("Vary", "Accept-Encoding, Authorization, X-Customer-Token, Cookie");
       return sendJsonGzip(req, res, {
         ...fullPayload,
         user_streams: filteredStreams,
         home_rows: filteredHomeRows,
         home_row_items: filteredRowItems,
         tg_tv_schedule: tgSchedule,
-        customer: cust,
+        customer: sanitizeCustomerForClient(cust),
       });
     }
 
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=15, stale-while-revalidate=45");
-    res.setHeader("Vary", "Accept-Encoding, Authorization, X-Customer-Token");
+    res.setHeader("Vary", "Accept-Encoding, Authorization, X-Customer-Token, Cookie");
     const enc = String(req.headers["accept-encoding"] || "");
     if (enc.includes("gzip")) {
       res.setHeader("Content-Encoding", "gzip");
@@ -406,7 +549,7 @@ async function startServer() {
       ...store,
       app_settings: sanitizePublicSettings(store.app_settings),
     };
-    return sendJsonGzip(req, res, sanitized);
+    return sendJsonGzip(req, res, sanitized, "no-store");
   });
 
   // Admin Auth API
@@ -504,16 +647,20 @@ async function startServer() {
   });
 
   app.post("/api/admin/auth/recovery-reset", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const { username, recoveryCode, newPassword } = req.body || {};
       const result = await resetAdminPasswordWithRecovery({
         username: String(username || ""),
         recoveryCode: String(recoveryCode || ""),
         newPassword: String(newPassword || ""),
+        ip: getClientIp(req),
       });
       res.json(result);
     } catch (e: any) {
-      res.status(400).json({ ok: false, error: e?.message || "Kurtarma kodu ile şifre yenilenemedi." });
+      const msg = e?.message || "Kurtarma kodu ile şifre yenilenemedi.";
+      const status = msg.includes("Çok fazla") ? 429 : 400;
+      res.status(status).json({ ok: false, error: msg });
     }
   });
 
@@ -743,9 +890,8 @@ async function startServer() {
   // Live XMLTV EPG Schedule & Sync API (enforces customer EPG & foreign-channel entitlements)
   app.get("/api/epg/schedule", async (req, res) => {
     try {
-      const custToken =
-        (req.headers["x-customer-token"] as string | undefined) ||
-        extractBearerToken(req);
+      res.setHeader("Cache-Control", "private, no-store");
+      const custToken = extractCustomerToken(req);
       const gateConfig = await getCustomerGateConfig().catch(() => ({ gateEnabled: false }));
       const adminPayload = verifyAdminTokenSync(extractBearerToken(req));
       const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
@@ -825,6 +971,17 @@ async function startServer() {
     return res.status(404).send("Image not available");
   };
 
+  const ALLOWED_PROXY_IMAGE_TYPES = new Set([
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "image/webp",
+    "image/gif",
+    "image/avif",
+    "image/apng",
+  ]);
+  const MAX_PROXY_IMAGE_BYTES = 4 * 1024 * 1024;
+
   app.get("/api/image-proxy", async (req, res) => {
     const rawUrl = req.query.url as string;
     if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return sendFallbackImage(res);
@@ -850,9 +1007,10 @@ async function startServer() {
       if (fs.existsSync(diskImgPath) && fs.existsSync(diskMetaPath)) {
         const meta = JSON.parse(fs.readFileSync(diskMetaPath, "utf8"));
         const data = fs.readFileSync(diskImgPath);
-        if (data.length > 500) {
-          putImageMemCache(cacheKey, { contentType: meta.contentType || "image/jpeg", data });
-          res.setHeader("Content-Type", meta.contentType || "image/jpeg");
+        const diskType = String(meta.contentType || "image/jpeg").split(";")[0].trim().toLowerCase();
+        if (data.length > 500 && data.length <= MAX_PROXY_IMAGE_BYTES && ALLOWED_PROXY_IMAGE_TYPES.has(diskType)) {
+          putImageMemCache(cacheKey, { contentType: diskType, data });
+          res.setHeader("Content-Type", diskType);
           res.setHeader("Cache-Control", "public, max-age=604800, immutable");
           return res.send(data);
         }
@@ -868,31 +1026,40 @@ async function startServer() {
           }
         : {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-            Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+            Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
             Referer: "https://www.google.com/",
           };
 
-      const response = await fetch(rawUrl, {
+      const response = await safeFetchPublicUrl(rawUrl, {
         headers,
-        redirect: "follow",
-        signal: AbortSignal.timeout(10_000),
+        maxRedirects: 5,
+        timeoutMs: 10_000,
       });
       if (!response.ok) {
         return sendFallbackImage(res);
       }
-      const contentType = response.headers.get("content-type") || "image/jpeg";
+      const rawType = (response.headers.get("content-type") || "image/jpeg").split(";")[0].trim().toLowerCase();
+      if (!ALLOWED_PROXY_IMAGE_TYPES.has(rawType)) {
+        await response.body?.cancel?.().catch(() => {});
+        return sendFallbackImage(res);
+      }
+      const contentLen = Number(response.headers.get("content-length") || "0");
+      if (contentLen > MAX_PROXY_IMAGE_BYTES) {
+        await response.body?.cancel?.().catch(() => {});
+        return sendFallbackImage(res);
+      }
       const buffer = Buffer.from(await response.arrayBuffer());
-      if (buffer.length < 500 || contentType.includes("text/html")) {
+      if (buffer.length < 500 || buffer.length > MAX_PROXY_IMAGE_BYTES) {
         return sendFallbackImage(res);
       }
 
-      putImageMemCache(cacheKey, { contentType, data: buffer });
+      putImageMemCache(cacheKey, { contentType: rawType, data: buffer });
       try {
         fs.writeFileSync(diskImgPath, buffer);
-        fs.writeFileSync(diskMetaPath, JSON.stringify({ contentType, url: rawUrl }));
+        fs.writeFileSync(diskMetaPath, JSON.stringify({ contentType: rawType, url: rawUrl }));
       } catch {}
 
-      res.setHeader("Content-Type", contentType);
+      res.setHeader("Content-Type", rawType);
       res.setHeader("Cache-Control", "public, max-age=604800, immutable");
       return res.send(buffer);
     } catch {
@@ -900,8 +1067,8 @@ async function startServer() {
     }
   });
 
-  // Client state sync: user_favorites allowed publicly; settings/admin state strictly requires admin bearer token
-  app.post("/api/db/sync", (req, res) => {
+  // Client state sync: user_favorites allowed for authenticated customers (or open preview); settings/admin state strictly requires admin bearer token
+  app.post("/api/db/sync", async (req, res) => {
     try {
       if (!req.body || typeof req.body !== "object") {
         return res.status(400).json({ error: "Invalid payload" });
@@ -913,7 +1080,24 @@ async function startServer() {
       const current = loadStore(true);
 
       if (Array.isArray(incoming.user_favorites)) {
-        current.user_favorites = incoming.user_favorites.slice(0, 500);
+        if (!adminPayload) {
+          const gateConfig = await getCustomerGateConfig().catch(() => ({ gateEnabled: false }));
+          if (gateConfig.gateEnabled) {
+            const custToken = extractCustomerToken(req);
+            const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
+            if (!custCheck || !custCheck.valid) {
+              return res.status(401).json({ ok: false, error: "Favori kaydı için giriş gerekli." });
+            }
+          }
+        }
+        current.user_favorites = incoming.user_favorites
+          .slice(0, 200)
+          .filter((item: any) => item && typeof item === "object")
+          .map((item: any) => ({
+            id: String(item.id || "").slice(0, 128),
+            title: String(item.title || "").slice(0, 160),
+          }))
+          .filter((item: { id: string }) => Boolean(item.id));
       }
 
       if (adminPayload) {
@@ -1265,8 +1449,27 @@ async function startServer() {
     }
   });
 
-  // Multi-AI Flagship Text Generation Proxy (OpenRouter task-routed + Gemini fallback)
+  // Multi-AI Flagship Text Generation Proxy (OpenRouter task-routed + Gemini fallback, gated & rate-limited)
   app.post("/api/gemini", async (req, res) => {
+    const ip = getClientIp(req);
+    const rl = checkIpRateLimit("gemini", ip, 30, 60_000);
+    if (!rl.allowed) {
+      res.setHeader("Retry-After", String(rl.retryAfterSec));
+      return res.status(429).json({ error: "Çok fazla istek. Lütfen biraz bekleyin.", text: null });
+    }
+
+    const custToken = extractCustomerToken(req);
+    const gateConfig = await getCustomerGateConfig().catch(() => ({ gateEnabled: false }));
+    const adminPayload = verifyAdminTokenSync(extractBearerToken(req));
+    const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
+
+    if (gateConfig.gateEnabled && !adminPayload && (!custCheck || !custCheck.valid)) {
+      return res.status(401).json({ error: "Yapay Zeka servisini kullanmak için giriş yapın.", text: null });
+    }
+    if (!adminPayload && custCheck?.valid && custCheck.customer && !isFeatureAllowedForCustomer(custCheck.customer, "ai-assistant")) {
+      return res.status(403).json({ error: "Yapay Zeka özelliği paketinizde yer almıyor.", text: null });
+    }
+
     const { prompt, systemInstruction, task } = req.body || {};
     if (!prompt || typeof prompt !== "string") {
       return res.status(400).json({ error: "prompt is required", text: null });
@@ -1279,8 +1482,8 @@ async function startServer() {
     try {
       const result = await callOpenRouterTask({
         task: resolvedTask,
-        prompt,
-        systemInstruction: typeof systemInstruction === "string" ? systemInstruction : undefined,
+        prompt: prompt.slice(0, 6000),
+        systemInstruction: typeof systemInstruction === "string" ? systemInstruction.slice(0, 2000) : undefined,
       });
       return res.json({
         text: result.text ?? null,
@@ -1295,21 +1498,40 @@ async function startServer() {
     }
   });
 
-  // Google Gemini Real-Time Turkish Dubbing & Scene Analysis Endpoint
+  // Google Gemini Real-Time Turkish Dubbing & Scene Analysis Endpoint (gated & rate-limited)
   app.post("/api/ai/live-dubbing", async (req, res) => {
     try {
+      const ip = getClientIp(req);
+      const rl = checkIpRateLimit("dubbing", ip, 30, 60_000);
+      if (!rl.allowed) {
+        res.setHeader("Retry-After", String(rl.retryAfterSec));
+        return res.status(429).json({ ok: false, error: "Çok fazla dublaj isteği. Lütfen bekleyin." });
+      }
+
+      const custToken = extractCustomerToken(req);
+      const gateConfig = await getCustomerGateConfig().catch(() => ({ gateEnabled: false }));
+      const adminPayload = verifyAdminTokenSync(extractBearerToken(req));
+      const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
+
+      if (gateConfig.gateEnabled && !adminPayload && (!custCheck || !custCheck.valid)) {
+        return res.status(401).json({ ok: false, error: "Canlı dublaj özelliğini kullanmak için giriş yapın." });
+      }
+      if (!adminPayload && custCheck?.valid && custCheck.customer && !isFeatureAllowedForCustomer(custCheck.customer, "ai-assistant")) {
+        return res.status(403).json({ ok: false, error: "Canlı dublaj özelliği paketinizde yer almıyor." });
+      }
+
       const { title, category, genre, description, currentTime, history } = req.body || {};
       if (!title) {
         return res.status(400).json({ ok: false, error: "title parametresi zorunludur" });
       }
       const { generateLiveDubbingDialogue } = await import("./src/lib/gemini-dubbing.server.ts");
       const result = await generateLiveDubbingDialogue({
-        title,
-        category,
-        genre,
-        description,
+        title: String(title).slice(0, 160),
+        category: category ? String(category).slice(0, 80) : undefined,
+        genre: genre ? String(genre).slice(0, 80) : undefined,
+        description: description ? String(description).slice(0, 1200) : undefined,
         currentTime: Number(currentTime) || 0,
-        history: Array.isArray(history) ? history : [],
+        history: Array.isArray(history) ? history.slice(-12) : [],
       });
       res.json(result);
     } catch (e: any) {
@@ -1320,9 +1542,13 @@ async function startServer() {
 
   // AI Assistant Chat API using Live Catalog + Google Cloud Gemini (honors customer AI entitlement)
   app.post("/api/chat", async (req, res) => {
-    const custToken =
-      (req.headers["x-customer-token"] as string | undefined) ||
-      extractBearerToken(req);
+    const ip = getClientIp(req);
+    const rl = checkIpRateLimit("chat", ip, 40, 60_000);
+    if (!rl.allowed) {
+      res.setHeader("Retry-After", String(rl.retryAfterSec));
+      return res.status(429).json({ ok: false, error: "Çok fazla sohbet isteği. Lütfen biraz bekleyin." });
+    }
+    const custToken = extractCustomerToken(req);
     const gateConfig = await getCustomerGateConfig().catch(() => ({ gateEnabled: false }));
     const adminPayload = verifyAdminTokenSync(extractBearerToken(req));
     const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
@@ -1685,9 +1911,23 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
     }
   });
 
-  // Stream Speed Test & Autonomous Server Failover Endpoint (with SSRF guard)
+  // Stream Speed Test & Autonomous Server Failover Endpoint (with SSRF guard, gate & rate limit)
   app.post("/api/diagnostics/speed-test", async (req, res) => {
     try {
+      const ip = getClientIp(req);
+      const rl = checkIpRateLimit("speedtest", ip, 30, 60_000);
+      if (!rl.allowed) {
+        res.setHeader("Retry-After", String(rl.retryAfterSec));
+        return res.status(429).json({ ok: false, error: "Çok fazla hız testi isteği." });
+      }
+      const gateConfig = await getCustomerGateConfig().catch(() => ({ gateEnabled: false }));
+      const adminPayload = verifyAdminTokenSync(extractBearerToken(req));
+      const custToken = extractCustomerToken(req);
+      const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
+      if (gateConfig.gateEnabled && !adminPayload && (!custCheck || !custCheck.valid)) {
+        return res.status(401).json({ ok: false, error: "Hız testi için giriş yapın." });
+      }
+
       const { streamUrl, streamId, title, forceFailover, excludedUrls, category } = req.body || {};
       if (!streamUrl) {
         return res.status(400).json({ ok: false, error: "streamUrl zorunludur." });
@@ -2286,10 +2526,10 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   // CUSTOMER SUBSCRIPTION & REAL-TIME EXPIRATION CUTOFF ENDPOINTS
   // =========================================================================
   app.get("/api/customer/me", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const gateConfig = await getCustomerGateConfig();
-      const token =
-        (req.headers["x-customer-token"] as string | undefined) || extractBearerToken(req);
+      const token = extractCustomerToken(req);
       if (!token) {
         return res.json({
           gateEnabled: gateConfig.gateEnabled,
@@ -2312,7 +2552,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         contactMessage: gateConfig.contactMessage,
         renewalUrl: gateConfig.renewalUrl,
         renewalPhone: gateConfig.renewalPhone,
-        customer: checked.customer || null,
+        customer: checked.customer ? sanitizeCustomerForClient(checked.customer) : null,
       });
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || String(e) });
@@ -2320,20 +2560,46 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.post("/api/customer/login", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
+      if (!verifySameOriginMutation(req)) {
+        return res.status(403).json({ ok: false, error: "Geçersiz istek kaynağı." });
+      }
+      const ip = getClientIp(req);
+      const lock = checkCustomerLoginLockout(ip);
+      if (lock.locked) {
+        res.setHeader("Retry-After", String(lock.retryAfterSec));
+        return res.status(429).json({
+          ok: false,
+          error: `Çok fazla başarısız giriş denemesi. ${Math.ceil(lock.retryAfterSec / 60)} dakika sonra tekrar deneyin.`,
+        });
+      }
+
       const { code, username, password, firebaseIdToken, deviceLabel } = req.body || {};
+      const hasCode = typeof code === "string" && code.trim().length > 0;
+      const hasCreds = typeof username === "string" && username.trim().length > 0 && typeof password === "string" && password.length > 0;
+      const hasFirebase = typeof firebaseIdToken === "string" && firebaseIdToken.trim().length > 0;
+      if (!hasCode && !hasCreds && !hasFirebase) {
+        return res.status(400).json({ ok: false, error: "Giriş kodu, kullanıcı adı/şifre veya Google doğrulaması gereklidir." });
+      }
+
       let verifiedUid: string | undefined;
       let verifiedEmail: string | undefined;
 
-      if (typeof firebaseIdToken === "string" && firebaseIdToken.trim()) {
+      if (hasFirebase) {
         const { adminAuth } = await import("./src/lib/firebase-admin.ts");
         const { getOrCreateUser } = await import("./src/db/users.ts");
-        const decoded = await adminAuth.verifyIdToken(firebaseIdToken.trim());
-        verifiedUid = decoded.uid;
-        verifiedEmail = decoded.email_verified !== false ? decoded.email : undefined;
-        if (verifiedUid && verifiedEmail) {
-          await getOrCreateUser(verifiedUid, verifiedEmail, decoded.name).catch(() => {});
+        const decoded = await adminAuth.verifyIdToken(String(firebaseIdToken).trim());
+        if (!decoded.email_verified || !decoded.email) {
+          recordFailedCustomerLogin(ip);
+          return res.status(401).json({
+            ok: false,
+            error: "Google hesabınızın e-posta adresi doğrulanmış olmalıdır.",
+          });
         }
+        verifiedUid = decoded.uid;
+        verifiedEmail = decoded.email;
+        await getOrCreateUser(verifiedUid, verifiedEmail, decoded.name).catch(() => {});
       }
 
       const result = await loginCustomer({
@@ -2342,31 +2608,48 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         password,
         firebaseUid: verifiedUid,
         firebaseEmail: verifiedEmail,
-        deviceLabel,
-        ipAddress: getClientIp(req),
+        deviceLabel: typeof deviceLabel === "string" ? deviceLabel.slice(0, 80) : undefined,
+        ipAddress: ip,
       });
       if (!result.ok) {
+        const fail = recordFailedCustomerLogin(ip);
+        if (fail.locked) {
+          res.setHeader("Retry-After", String(fail.retryAfterSec));
+          return res.status(429).json({
+            ok: false,
+            error: `Çok fazla başarısız giriş denemesi. ${Math.ceil(fail.retryAfterSec / 60)} dakika sonra tekrar deneyin.`,
+          });
+        }
         return res.status(result.status).json(result);
       }
-      res.json(result);
+
+      clearCustomerLoginFailures(ip);
+      setCustomerSessionCookie(req, res, result.token, result.customer.expiresAt);
+      res.json({ ok: true, customer: sanitizeCustomerForClient(result.customer) });
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || "Müşteri girişi başarısız." });
     }
   });
 
   app.post("/api/customer/logout", async (req, res) => {
-    const token = (req.headers["x-customer-token"] as string | undefined) || extractBearerToken(req);
+    res.setHeader("Cache-Control", "no-store");
+    if (!verifySameOriginMutation(req)) {
+      return res.status(403).json({ ok: false, error: "Geçersiz istek kaynağı." });
+    }
+    const token = extractCustomerToken(req);
     await logoutCustomerToken(token);
+    clearCustomerSessionCookie(req, res);
     res.json({ ok: true });
   });
 
   app.post("/api/customer/authorize-play", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const gateConfig = await getCustomerGateConfig();
       const adminPayload = verifyAdminTokenSync(extractBearerToken(req));
       if (adminPayload) return res.json({ allowed: true });
 
-      const token = (req.headers["x-customer-token"] as string | undefined) || extractBearerToken(req);
+      const token = extractCustomerToken(req);
       if (!token) {
         if (!gateConfig.gateEnabled) return res.json({ allowed: true });
         return res.status(401).json({
@@ -2456,13 +2739,14 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
           });
         }
       }
-      return res.json({ allowed: true, customer: checked.customer });
+      return res.json({ allowed: true, customer: sanitizeCustomerForClient(checked.customer) });
     } catch (e: any) {
       res.status(500).json({ allowed: false, error: e?.message || String(e) });
     }
   });
 
   app.get("/api/admin/customers", requireAdminMiddleware, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const [custs, pkgs, gateConfig] = await Promise.all([
         listCustomers(),
@@ -2482,6 +2766,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.post("/api/admin/customers", requireAdminMiddleware, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const body = req.body || {};
       if (!body.fullName || String(body.fullName).trim().length < 2) {
@@ -2511,9 +2796,29 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.patch("/api/admin/customers/:id", requireAdminMiddleware, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const id = Number(req.params.id);
-      const updated = await updateCustomer(id, req.body || {});
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ ok: false, error: "Geçersiz müşteri kimliği." });
+      }
+      const body = req.body || {};
+      const patch: Record<string, unknown> = {};
+      if (body.fullName !== undefined) patch.fullName = body.fullName;
+      if (body.username !== undefined) patch.username = body.username;
+      if (body.password !== undefined) patch.password = body.password;
+      if (body.email !== undefined) patch.email = body.email;
+      if (body.phone !== undefined) patch.phone = body.phone;
+      if (body.packageName !== undefined) patch.packageName = body.packageName;
+      if (body.status !== undefined) patch.status = body.status;
+      if (body.unlimited !== undefined) patch.unlimited = Boolean(body.unlimited);
+      if (body.expiresAt !== undefined) patch.expiresAt = body.expiresAt;
+      if (body.allowedCategories !== undefined) patch.allowedCategories = body.allowedCategories;
+      if (body.allowedSubCategories !== undefined) patch.allowedSubCategories = body.allowedSubCategories;
+      if (body.allowedFeatures !== undefined) patch.allowedFeatures = body.allowedFeatures;
+      if (body.maxDevices !== undefined) patch.maxDevices = body.maxDevices;
+      if (body.notes !== undefined) patch.notes = body.notes;
+      const updated = await updateCustomer(id, patch as any);
       if (!updated) return res.status(404).json({ ok: false, error: "Müşteri bulunamadı." });
       res.json({ ok: true, customer: updated });
     } catch (e: any) {
@@ -2522,9 +2827,13 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.post("/api/admin/customers/:id/extend", requireAdminMiddleware, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const id = Number(req.params.id);
-      const days = Math.max(1, Number(req.body?.days || 30));
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ ok: false, error: "Geçersiz müşteri kimliği." });
+      }
+      const days = Math.min(36500, Math.max(1, Number(req.body?.days || 30)));
       const updated = await extendCustomerSubscription(id, days);
       if (!updated) return res.status(404).json({ ok: false, error: "Müşteri bulunamadı." });
       res.json({ ok: true, customer: updated });
@@ -2534,8 +2843,12 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.post("/api/admin/customers/:id/expire-now", requireAdminMiddleware, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ ok: false, error: "Geçersiz müşteri kimliği." });
+      }
       const updated = await expireCustomerNow(id);
       if (!updated) return res.status(404).json({ ok: false, error: "Müşteri bulunamadı." });
       res.json({ ok: true, customer: updated });
@@ -2545,8 +2858,13 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.delete("/api/admin/customers/:id", requireAdminMiddleware, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
-      const ok = await deleteCustomer(Number(req.params.id));
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ ok: false, error: "Geçersiz müşteri kimliği." });
+      }
+      const ok = await deleteCustomer(id);
       res.json({ ok });
     } catch (e: any) {
       res.status(400).json({ ok: false, error: e?.message || String(e) });
@@ -2554,19 +2872,25 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.post("/api/admin/customers/:id/impersonate", requireAdminMiddleware, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ ok: false, error: "Geçersiz müşteri kimliği." });
+      }
       const issued = await issueCustomerSessionById(id, "Yönetici Test Oturumu", getClientIp(req));
       if (!issued.ok) {
         return res.status(issued.status).json({ ok: false, error: issued.error });
       }
-      res.json(issued);
+      setCustomerSessionCookie(req, res, issued.token, issued.customer.expiresAt);
+      res.json({ ok: true, customer: sanitizeCustomerForClient(issued.customer) });
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || String(e) });
     }
   });
 
   app.post("/api/admin/packages", requireAdminMiddleware, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const pkg = await savePackage(req.body || {});
       res.json({ ok: true, package: pkg });
@@ -2576,6 +2900,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.post("/api/admin/customer-gate-config", requireAdminMiddleware, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
       const config = await setCustomerGateConfig(req.body || {});
       invalidateBootstrapCache();
@@ -3834,9 +4159,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.get("/api/public/home-layout", async (req, res) => {
-    const custToken =
-      (req.headers["x-customer-token"] as string | undefined) ||
-      extractBearerToken(req);
+    const custToken = extractCustomerToken(req);
     const gateConfig = await getCustomerGateConfig().catch(() => ({
       gateEnabled: true,
       contactMessage: "",
@@ -3845,6 +4168,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
     const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
 
     if (gateConfig.gateEnabled && !adminPayload && (!custCheck || !custCheck.valid)) {
+      res.setHeader("Cache-Control", "private, no-store");
       return res.json({ gateRequired: true, rows: [] });
     }
 
@@ -3958,14 +4282,12 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
       })
       .filter(Boolean);
     res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("Vary", "Authorization, X-Customer-Token");
+    res.setHeader("Vary", "Authorization, X-Customer-Token, Cookie");
     res.json({ ok: true, rows: resolved });
   });
 
   const enforceTgtvEntitlement = async (req: express.Request, res: express.Response): Promise<boolean> => {
-    const custToken =
-      (req.headers["x-customer-token"] as string | undefined) ||
-      extractBearerToken(req);
+    const custToken = extractCustomerToken(req);
     const gateConfig = await getCustomerGateConfig().catch(() => ({ gateEnabled: false }));
     const adminPayload = verifyAdminTokenSync(extractBearerToken(req));
     const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
@@ -4029,6 +4351,20 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/public/report-broken-yt", async (req, res) => {
     try {
+      if (!verifySameOriginMutation(req)) {
+        return res.status(403).json({ ok: false, error: "Geçersiz istek kaynağı." });
+      }
+      const adminPayload = verifyAdminTokenSync(extractBearerToken(req));
+      const custToken = extractCustomerToken(req);
+      const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
+      if (!adminPayload && (!custCheck || !custCheck.valid)) {
+        return res.status(401).json({ ok: false, error: "Yetkisiz bildirim." });
+      }
+      const rl = checkIpRateLimit("yt-report", getClientIp(req), 12, 60_000);
+      if (!rl.allowed) {
+        return res.status(429).json({ ok: false, error: "Çok fazla bildirim." });
+      }
+
       const { streamId, url, code } = req.body || {};
       if (!streamId && !url) return res.status(400).json({ ok: false });
       const { probeYouTubeOembed } = await import("./src/lib/turksat-expand.server.ts");
@@ -4041,7 +4377,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         return res.json({ ok: true, skipped: true });
       }
       const probe = await probeYouTubeOembed(row.source_url);
-      if (probe.ok && Number(code) !== 101 && Number(code) !== 150) {
+      if (probe.ok) {
         return res.json({ ok: true, verifiedHealthy: true });
       }
       row.is_active = false;

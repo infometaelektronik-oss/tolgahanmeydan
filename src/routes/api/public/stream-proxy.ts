@@ -34,9 +34,11 @@ async function proxy(request: Request, method: "GET" | "HEAD"): Promise<Response
   const origin = inUrl.searchParams.get("origin") || undefined;
 
   let upstreamUrl: URL;
+  let safeFetchPublicUrl: typeof import("@/lib/url-security.server")["safeFetchPublicUrl"];
   try {
-    const { validatePublicHttpUrl } = await import("@/lib/url-security.server");
-    upstreamUrl = validatePublicHttpUrl(target);
+    const mod = await import("@/lib/url-security.server");
+    safeFetchPublicUrl = mod.safeFetchPublicUrl;
+    upstreamUrl = mod.validatePublicHttpUrl(target);
   } catch {
     return new Response("Bad url", { status: 400, headers: CORS });
   }
@@ -58,7 +60,7 @@ async function proxy(request: Request, method: "GET" | "HEAD"): Promise<Response
 
   let upstream: Response;
   try {
-    upstream = await fetch(target, { method, headers, redirect: "follow" });
+    upstream = await safeFetchPublicUrl(target, { method, headers, maxRedirects: 5, timeoutMs: 25_000 });
   } catch (e) {
     return new Response("Upstream fetch failed: " + (e instanceof Error ? e.message : "?"), {
       status: 502,

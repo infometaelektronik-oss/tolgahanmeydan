@@ -361,13 +361,20 @@ export async function resetAdminPasswordWithRecovery(input: {
   username: string;
   recoveryCode: string;
   newPassword: string;
+  ip?: string;
 }) {
+  const ip = input.ip || "recovery";
+  const lock = checkLoginLockout(ip);
+  if (lock.locked) {
+    throw new Error(`Çok fazla başarısız deneme. ${Math.ceil(lock.retryAfterSec / 60)} dakika sonra tekrar deneyin.`);
+  }
   const creds = getStoredAdminCredentials();
   if (!creds) {
     throw new Error("Kayıtlı yönetici hesabı bulunamadı. Lütfen ilk kurulum adımını tamamlayın.");
   }
   const normUser = normalizeAdminUsername(input.username);
   if (normUser !== normalizeAdminUsername(creds.username)) {
+    await recordFailedLogin(ip, normUser, "Kurtarma sıfırlama: kullanıcı eşleşmedi");
     throw new Error("Kullanıcı adı eşleşmiyor.");
   }
   const newPass = String(input.newPassword || "");
@@ -379,9 +386,11 @@ export async function resetAdminPasswordWithRecovery(input: {
     ? creds.recoveryCodeHashes.findIndex((h) => verifyPassword(codeUpper, h))
     : -1;
   if (idx < 0) {
+    await recordFailedLogin(ip, normUser, "Kurtarma sıfırlama: geçersiz kurtarma kodu");
     throw new Error("Kurtarma kodu geçersiz veya daha önce kullanılmış.");
   }
 
+  clearLoginFailures(ip);
   creds.recoveryCodeHashes.splice(idx, 1);
   creds.passwordHash = hashPassword(newPass);
   creds.updatedAt = new Date().toISOString();
@@ -861,7 +870,10 @@ export function saveVerifiedChannelLogo(input: {
   const outDir = path.resolve(process.cwd(), "public/assets/channel-logos/uploads");
   fs.mkdirSync(outDir, { recursive: true });
   const outName = `${safeSlug}-${Date.now()}.${ext}`;
-  const outPath = path.join(outDir, outName);
+  const outPath = path.resolve(outDir, outName);
+  if (!outPath.startsWith(outDir + path.sep)) {
+    throw new Error("Geçersiz hedef dosya yolu.");
+  }
   fs.writeFileSync(outPath, buf);
 
   return {

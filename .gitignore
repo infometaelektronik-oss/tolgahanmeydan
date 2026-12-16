@@ -10,4 +10,5 @@ coverage/
 .cache/
 tmp/
 release-artifacts/
+firebase-applet-config.json
 

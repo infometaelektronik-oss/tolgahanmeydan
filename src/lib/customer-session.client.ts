@@ -1,4 +1,5 @@
-const CUSTOMER_TOKEN_KEY = "tg_nexora_customer_token";
+const LEGACY_CUSTOMER_TOKEN_KEY = "tg_nexora_customer_token";
+let inMemoryCustomerToken: string | null = null;
 
 export type CustomerEntitlement = {
   id: number;
@@ -31,24 +32,35 @@ export type CustomerGateState = {
   customer: CustomerEntitlement | null;
 };
 
-export function getCustomerToken(): string | null {
+function clearLegacyStoredToken(): void {
   try {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem(CUSTOMER_TOKEN_KEY);
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(LEGACY_CUSTOMER_TOKEN_KEY);
+    }
   } catch {
-    return null;
+    // ignore storage access errors
+  }
+}
+
+export function getCustomerToken(): string | null {
+  clearLegacyStoredToken();
+  return inMemoryCustomerToken;
+}
+
+export function notifyCustomerSessionChanged(): void {
+  clearLegacyStoredToken();
+  try {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("tg-customer-session-changed"));
+    }
+  } catch {
+    // ignore
   }
 }
 
 export function setCustomerToken(token: string | null): void {
-  try {
-    if (typeof window === "undefined") return;
-    if (token) localStorage.setItem(CUSTOMER_TOKEN_KEY, token);
-    else localStorage.removeItem(CUSTOMER_TOKEN_KEY);
-    window.dispatchEvent(new CustomEvent("tg-customer-session-changed"));
-  } catch {
-    // ignore storage failures
-  }
+  inMemoryCustomerToken = token && token.trim() ? token.trim() : null;
+  notifyCustomerSessionChanged();
 }
 
 export function subscribeCustomerSession(cb: () => void): () => void {
@@ -60,11 +72,12 @@ export function subscribeCustomerSession(cb: () => void): () => void {
 export async function customerFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const token = getCustomerToken();
   const headers = new Headers(init.headers || {});
+  headers.set("X-Requested-With", "XMLHttpRequest");
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
     headers.set("x-customer-token", token);
   }
-  return fetch(input, { ...init, headers });
+  return fetch(input, { ...init, credentials: "include", headers });
 }
 
 export async function fetchCustomerStatus(): Promise<CustomerGateState> {
