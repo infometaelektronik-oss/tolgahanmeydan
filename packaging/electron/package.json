@@ -1,0 +1,51 @@
+{
+  "name": "tg-nexora-tv-desktop",
+  "version": "2.0.0",
+  "description": "TG NexoRA TV Masaustu Istemcisi (Windows, macOS, Linux)",
+  "main": "main.cjs",
+  "author": "TG NexoRA TV",
+  "license": "PROPRIETARY",
+  "build": {
+    "appId": "com.tgnexora.desktop",
+    "productName": "TG NexoRA TV",
+    "directories": {
+      "output": "../../release-artifacts/desktop"
+    },
+    "files": [
+      "main.cjs",
+      "web-dist/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "artifactName": "TG-NexoRA-TV-Windows-${version}-${arch}.${ext}",
+      "icon": "web-dist/pwa-512x512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "mac": {
+      "category": "public.app-category.entertainment",
+      "target": [
+        { "target": "dmg", "arch": ["universal"] },
+        { "target": "zip", "arch": ["universal"] }
+      ],
+      "artifactName": "TG-NexoRA-TV-macOS-${version}-${arch}.${ext}",
+      "icon": "web-dist/pwa-512x512.png"
+    },
+    "linux": {
+      "category": "AudioVideo",
+      "target": ["AppImage", "deb"],
+      "artifactName": "TG-NexoRA-TV-Linux-${version}-${arch}.${ext}",
+      "icon": "web-dist/pwa-512x512.png"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}

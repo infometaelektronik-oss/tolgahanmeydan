@@ -1,0 +1,223 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-neon: var(--neon);
+  --color-neon-glow: var(--neon-glow);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--neon);
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+}
+
+:root {
+  --background: oklch(0 0 0);
+  --foreground: oklch(0.98 0 0);
+  --surface: oklch(0.16 0 0);
+  --surface-2: oklch(0.22 0 0);
+  --muted: oklch(0.25 0 0);
+  --muted-foreground: oklch(0.7 0 0);
+  --border: oklch(0.28 0 0);
+  --neon: oklch(0.62 0.28 305);
+  --neon-glow: oklch(0.72 0.32 305);
+}
+
+@layer base {
+  * { border-color: var(--color-border); }
+  body {
+    background: #000;
+    color: var(--color-foreground);
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+}
+
+@layer utilities {
+  .font-orbitron { font-family: "Orbitron", ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.02em; }
+  .font-bebas { font-family: "Bebas Neue", ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.06em; }
+  .font-audiowide { font-family: "Audiowide", ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.04em; }
+
+  .neon-text {
+    font-family: "Orbitron", ui-sans-serif, system-ui, sans-serif;
+    color: #d8b4ff;
+    text-shadow:
+      0 0 4px #c084fc,
+      0 0 12px #a855f7,
+      0 0 24px #7e22ce,
+      0 0 48px #6b21a8;
+    letter-spacing: 0.08em;
+  }
+  .neon-ring {
+    box-shadow:
+      0 0 0 4px rgba(168, 85, 247, 0.9),
+      0 0 24px 6px rgba(168, 85, 247, 0.6),
+      0 0 60px 10px rgba(126, 34, 206, 0.45);
+  }
+  .neon-soft {
+    box-shadow: 0 0 24px rgba(168, 85, 247, 0.35);
+  }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  .cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 260px;
+  }
+
+  /* Sistem durumu rozeti — yeşil pulse */
+  .status-dot-live {
+    animation: status-pulse 2s ease-in-out infinite;
+    box-shadow: 0 0 6px rgba(34, 197, 94, 0.9), 0 0 14px rgba(34, 197, 94, 0.55);
+  }
+  @keyframes status-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(0.8); }
+  }
+
+  .badge-new-pulse {
+    background: linear-gradient(90deg, #a855f7, #ec4899, #a855f7);
+    background-size: 200% 100%;
+    animation: badge-pulse-glow 1.8s ease-in-out infinite, badge-shimmer 2.4s linear infinite;
+    box-shadow:
+      0 0 8px rgba(236, 72, 153, 0.7),
+      0 0 18px rgba(168, 85, 247, 0.6),
+      0 0 32px rgba(168, 85, 247, 0.4);
+  }
+  @keyframes badge-pulse-glow {
+    0%, 100% {
+      box-shadow:
+        0 0 8px rgba(236, 72, 153, 0.7),
+        0 0 18px rgba(168, 85, 247, 0.6),
+        0 0 32px rgba(168, 85, 247, 0.4);
+    }
+    50% {
+      box-shadow:
+        0 0 14px rgba(236, 72, 153, 1),
+        0 0 28px rgba(168, 85, 247, 0.95),
+        0 0 56px rgba(168, 85, 247, 0.7);
+    }
+  }
+  @keyframes badge-shimmer {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 200% 50%; }
+  }
+
+  /* Referans animasyon (Pippit_TGLogoSilent_34ad8d59.mp4): Tamamen sabit konumda (sıfır zıplama/kutu), dairesel halka enerji akışı + üst köşe parlama + Play üçgeni + film şeridi ışık dalgası */
+  .tgtv-anim-hd { --tg-neon: #e879f9; --tg-glow: #a855f7; }
+  .tgtv-anim-sinema { --tg-neon: #ff6b4a; --tg-glow: #ef4444; }
+  .tgtv-anim-sinema2 { --tg-neon: #fde047; --tg-glow: #f59e0b; }
+  .tgtv-anim-yesilcam { --tg-neon: #4ade80; --tg-glow: #22c55e; }
+  .tgtv-anim-yerli { --tg-neon: #38bdf8; --tg-glow: #0284c7; }
+  .tgtv-anim-spor { --tg-neon: #fbbf24; --tg-glow: #f97316; }
+  .tgtv-anim-eglence { --tg-neon: #f472b6; --tg-glow: #db2777; }
+  .tgtv-anim-cocuk { --tg-neon: #fb923c; --tg-glow: #ea580c; }
+  .tgtv-anim-belgesel { --tg-neon: #4ade80; --tg-glow: #16a34a; }
+  .tgtv-anim-muzik { --tg-neon: #f472b6; --tg-glow: #c026d3; }
+  .tgtv-anim-haber { --tg-neon: #60a5fa; --tg-glow: #2563eb; }
+  .tgtv-anim-dini { --tg-neon: #2dd4bf; --tg-glow: #0891b2; }
+  .tgtv-anim-yasam { --tg-neon: #f472b6; --tg-glow: #e11d48; }
+  .tgtv-anim-yemek { --tg-neon: #fb923c; --tg-glow: #f59e0b; }
+  .tgtv-anim-oyun { --tg-neon: #38bdf8; --tg-glow: #2563eb; }
+
+  .tgtv-ring-breathe {
+    animation: tgtv-ring-breathe 6s ease-in-out infinite;
+  }
+  .tgtv-ring-sweep {
+    animation: tgtv-ring-sweep 6s linear infinite;
+  }
+  .tgtv-filmstrip-wave {
+    animation: tgtv-filmstrip-wave 6s ease-in-out infinite;
+  }
+  .tgtv-play-trace {
+    animation: tgtv-play-trace 6s linear infinite;
+  }
+  .tgtv-sparkle-glint {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: tgtv-sparkle-glint 6s ease-in-out infinite;
+  }
+
+  @keyframes tgtv-ring-breathe {
+    0%, 100% { opacity: 0.18; }
+    50% { opacity: 0.72; }
+  }
+  @keyframes tgtv-ring-sweep {
+    0% { stroke-dashoffset: 742; opacity: 0.25; }
+    15% { opacity: 0.92; }
+    85% { opacity: 0.92; }
+    100% { stroke-dashoffset: 0; opacity: 0.25; }
+  }
+  @keyframes tgtv-filmstrip-wave {
+    0% { stroke-dashoffset: 370; opacity: 0.15; }
+    20% { opacity: 0.88; }
+    75% { opacity: 0.88; }
+    100% { stroke-dashoffset: -370; opacity: 0.15; }
+  }
+  @keyframes tgtv-play-trace {
+    0% { stroke-dashoffset: 243; opacity: 0.35; }
+    50% { opacity: 0.95; }
+    100% { stroke-dashoffset: 0; opacity: 0.35; }
+  }
+  @keyframes tgtv-sparkle-glint {
+    0%, 12%, 52%, 100% { opacity: 0; transform: scale(0.35) rotate(0deg); }
+    25% { opacity: 0.95; transform: scale(1.1) rotate(22deg); }
+    38% { opacity: 0.3; transform: scale(0.7) rotate(45deg); }
+  }
+}
+
+/* Force YouTube API iframes to fill full container width & height */
+iframe {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0;
+}
+
+
+/* ============================================================
+   TV BOX MODU — Android TV / Google TV / Tizen / webOS
+   UA-based; __root.tsx setliyor: <html data-tv="1">
+   Amaç: GPU/CPU zayıf chipsetlerde donmayı bitirmek + D-Pad odağı
+   ============================================================ */
+html[data-tv="1"] * {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0.001ms !important;
+  transition-duration: 60ms !important;
+}
+html[data-tv="1"] .backdrop-blur,
+html[data-tv="1"] [class*="backdrop-blur"],
+html[data-tv="1"] [class*="blur-"] {
+  backdrop-filter: none !important;
+  filter: none !important;
+}
+html[data-tv="1"] [style*="will-change"] { will-change: auto !important; }
+html[data-tv="1"] .badge-new-pulse,
+html[data-tv="1"] .status-dot-live,
+html[data-tv="1"] [class*="tgtv-anim-"] { animation: none !important; box-shadow: none !important; filter: none !important; }
+html[data-tv="1"] .tgtv-anim-overlay { display: none !important; }
+html[data-tv="1"] .neon-text { text-shadow: 0 0 4px #a855f7 !important; }
+html[data-tv="1"] body { font-size: 18px; }
+html[data-tv="1"] :focus-visible,
+html[data-tv="1"] [data-focused="true"] {
+  outline: 4px solid #c084fc !important;
+  outline-offset: 3px !important;
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-new-pulse,
+  .status-dot-live,
+  [class*="tgtv-anim-"] {
+    animation: none !important;
+  }
+}
+
+

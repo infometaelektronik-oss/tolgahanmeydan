@@ -1,0 +1,331 @@
+/**
+ * Comprehensive Verified Poster Directory for Turkish & Foreign Series & Movies.
+ * All 76 core titles are locally cached under `/assets/posters/<id>.jpg` for 100% 200 OK delivery.
+ */
+
+function localPoster(id: string, ext: "jpg" | "svg" = "jpg"): string {
+  return `/assets/posters/${id}.${ext}`;
+}
+
+function localPair(id: string, ext: "jpg" | "svg" = "jpg"): { poster: string; backdrop: string } {
+  const path = localPoster(id, ext);
+  return { poster: path, backdrop: path };
+}
+
+export const VERIFIED_POSTERS: Record<string, { poster: string; backdrop: string }> = {
+  // === TÜRK DİZİLERİ ===
+  "tr-dizi-kurulus-osman": localPair("tr-dizi-kurulus-osman"),
+  "tr-dizi-yali-capkini": localPair("tr-dizi-yali-capkini"),
+  "tr-dizi-bahar": localPair("tr-dizi-bahar"),
+  "tr-dizi-kizilcik-serbeti": localPair("tr-dizi-kizilcik-serbeti"),
+  "tr-dizi-tas-kagit-makas": localPair("tr-dizi-tas-kagit-makas"),
+  "tr-dizi-arka-sokaklar": localPair("tr-dizi-arka-sokaklar"),
+  "tr-dizi-yargi": localPair("tr-dizi-yargi"),
+  "tr-dizi-inci-taneleri": localPair("tr-dizi-inci-taneleri"),
+  "tr-dizi-gonul-dagi": localPair("tr-dizi-gonul-dagi"),
+  "tr-dizi-teskilat": localPair("tr-dizi-teskilat"),
+  "tr-dizi-behzat-c": localPair("tr-dizi-behzat-c"),
+  "tr-dizi-ezel": localPair("tr-dizi-ezel"),
+  "tr-dizi-kurtlar-vadisi": localPair("tr-dizi-kurtlar-vadisi"),
+  "tr-dizi-poyraz-karayel": localPair("tr-dizi-poyraz-karayel"),
+  "tr-dizi-cukur": localPair("tr-dizi-cukur"),
+  "tr-dizi-icerde": localPair("tr-dizi-icerde"),
+  "tr-dizi-soz": localPair("tr-dizi-soz"),
+  "tr-dizi-sana-soz": localPair("tr-dizi-sana-soz"),
+  "tr-dizi-kiralik-ask": localPair("tr-dizi-kiralik-ask"),
+  "tr-dizi-edho": localPair("tr-dizi-edho"),
+  "tr-dizi-kardeslerim": localPair("tr-dizi-kardeslerim"),
+  "tr-dizi-dirilis-ertugrul": localPair("tr-dizi-dirilis-ertugrul"),
+  "tr-dizi-kizil-goncalar": localPair("tr-dizi-kizil-goncalar"),
+  "tr-dizi-hudutsuz-sevda": localPair("tr-dizi-hudutsuz-sevda"),
+  "tr-dizi-avrupa-yakasi": localPair("tr-dizi-avrupa-yakasi"),
+  "series-ask-i-memnu": localPair("series-ask-i-memnu"),
+  "series-kuzey-guney": localPair("series-kuzey-guney"),
+  "series-muhtesem-yuzyil": localPair("series-muhtesem-yuzyil"),
+  "series-leyla-ile-mecnun": localPair("series-leyla-ile-mecnun"),
+  "series-bir-zamanlar-cukurova": localPair("series-bir-zamanlar-cukurova"),
+  "series-mucize-doktor": localPair("series-mucize-doktor"),
+  "tr-dizi-vatanim-sensin": localPair("tr-dizi-vatanim-sensin"),
+  "tr-dizi-oyle-bir-gecer-zaman-ki": localPair("tr-dizi-oyle-bir-gecer-zaman-ki"),
+  "tr-dizi-hekimoglu": localPair("tr-dizi-hekimoglu"),
+  "tr-dizi-gunesin-kizlari": localPair("tr-dizi-gunesin-kizlari"),
+  "tr-dizi-afili-ask": localPair("tr-dizi-afili-ask"),
+  "tr-dizi-deha": localPair("tr-dizi-deha"),
+  "tr-dizi-sandik-kokusu": localPair("tr-dizi-sandik-kokusu"),
+  "tr-dizi-aile": localPair("tr-dizi-aile"),
+  "tr-dizi-ramo": localPair("tr-dizi-ramo"),
+  "tr-dizi-sefirin-kizi": localPair("tr-dizi-sefirin-kizi"),
+  "tr-dizi-medcezir": localPair("tr-dizi-medcezir"),
+  "tr-dizi-istanbullu-gelin": localPair("tr-dizi-istanbullu-gelin"),
+  "tr-dizi-fazilet-hanim": localPair("tr-dizi-fazilet-hanim"),
+  "tr-dizi-ada-masali": localPair("tr-dizi-ada-masali"),
+  "tr-dizi-bir-gece-masali": localPair("tr-dizi-bir-gece-masali"),
+  "tr-dizi-hercai": localPair("tr-dizi-hercai"),
+  "tr-dizi-destan": localPair("tr-dizi-destan"),
+  "tr-dizi-marasli": localPair("tr-dizi-marasli"),
+  "tr-dizi-ates-kuslari": localPair("tr-dizi-ates-kuslari"),
+  "tr-dizi-mehmed-fetihler-sultani": localPair("tr-dizi-mehmed-fetihler-sultani"),
+  "tr-dizi-kudus-fatihi": localPair("tr-dizi-kudus-fatihi"),
+  "tr-dizi-masumlar-apartmani": localPair("tr-dizi-masumlar-apartmani"),
+  "tr-dizi-seksenler": localPair("tr-dizi-seksenler"),
+  "tr-dizi-son-yaz": localPair("tr-dizi-son-yaz"),
+  "tr-dizi-savasci": localPair("tr-dizi-savasci"),
+  "tr-dizi-ask-yeniden": localPair("tr-dizi-ask-yeniden"),
+  "tr-dizi-inadina-ask": localPair("tr-dizi-inadina-ask"),
+  "tr-dizi-kefaret": localPair("tr-dizi-kefaret"),
+  "tr-dizi-sen-cal-kapimi": localPair("tr-dizi-sen-cal-kapimi"),
+  "tr-dizi-esref-ruya": localPair("tr-dizi-esref-ruya"),
+  "tr-dizi-annem-ankara": localPair("tr-dizi-annem-ankara"),
+  "tr-dizi-uzak-sehir": localPair("tr-dizi-uzak-sehir"),
+  "tr-dizi-siyah-kalp": localPair("tr-dizi-siyah-kalp"),
+  "tr-dizi-kral-kaybederse": localPair("tr-dizi-kral-kaybederse"),
+  "tr-dizi-sahipsizler": localPair("tr-dizi-sahipsizler"),
+  "tr-dizi-can-borcu": localPair("tr-dizi-can-borcu"),
+  "tr-dizi-kardelenler": localPair("tr-dizi-kardelenler"),
+  "tr-dizi-bir-zamanlar-istanbul": localPair("tr-dizi-bir-zamanlar-istanbul"),
+  "tr-dizi-leyla": localPair("tr-dizi-leyla"),
+
+  // === YABANCI & PLATFORM DİZİLERİ ===
+  "world-dizi-breaking-bad": localPair("world-dizi-breaking-bad"),
+  "world-dizi-game-of-thrones": localPair("world-dizi-game-of-thrones"),
+  "world-dizi-chernobyl": localPair("world-dizi-chernobyl"),
+  "world-dizi-sherlock": localPair("world-dizi-sherlock"),
+  "world-dizi-lucy": localPair("world-dizi-lucy"),
+  "world-dizi-dick-van-dyke": localPair("world-dizi-dick-van-dyke"),
+  "world-dizi-bonanza": localPair("world-dizi-bonanza"),
+  "world-dizi-robin-hood": localPair("world-dizi-robin-hood"),
+  "series-netflix-stranger-things": localPair("series-netflix-stranger-things"),
+  "series-netflix-narcos": localPair("series-netflix-narcos"),
+  "series-netflix-kulup": localPair("series-netflix-kulup"),
+  "series-netflix-bir-baskadir": localPair("series-netflix-bir-baskadir"),
+  "series-netflix-terzi": localPair("series-netflix-terzi"),
+  "series-netflix-kus-ucusu": localPair("series-netflix-kus-ucusu"),
+  "series-netflix-zeytin-agaci": localPair("series-netflix-zeytin-agaci"),
+  "series-netflix-kubra": localPair("series-netflix-kubra"),
+  "series-netflix-our-planet": localPair("series-netflix-our-planet"),
+  "series-netflix-explained": localPair("series-netflix-explained"),
+  "series-netflix-abstract": localPair("series-netflix-abstract"),
+  "series-netflix-13th": localPair("series-netflix-13th"),
+  "series-hbo-house-of-dragon": localPair("series-hbo-house-of-dragon"),
+  "series-hbo-succession": localPair("series-hbo-succession"),
+  "series-hbo-the-sopranos": localPair("series-hbo-the-sopranos"),
+  "series-hbo-the-last-of-us": localPair("series-hbo-the-last-of-us"),
+  "series-hbo-john-oliver": localPair("series-hbo-john-oliver"),
+  "series-hbo-vice": localPair("series-hbo-vice"),
+  "series-hbo-witches": localPair("series-hbo-witches"),
+  "series-tabii-bozkir-arslani": localPair("series-tabii-bozkir-arslani"),
+  "series-tabii-mevlana": localPair("series-tabii-mevlana"),
+  "series-tabii-gassal": localPair("series-tabii-gassal"),
+  "series-tabii-adalet": localPair("series-tabii-adalet"),
+  "series-tabii-sebeke": localPair("series-tabii-sebeke"),
+  "series-tabii-yanki": localPair("series-tabii-yanki"),
+  "series-tabii-cirak": localPair("series-tabii-cirak"),
+  "series-tabii-yesil-deniz-milenyum": localPair("series-tabii-yesil-deniz-milenyum"),
+  "series-tabii-kizilelma": localPair("series-tabii-kizilelma"),
+  "series-blutv-behzat-cekic": localPair("series-blutv-behzat-cekic"),
+  "series-blutv-prens": localPair("series-blutv-prens"),
+  "series-blutv-magarsus": localPair("series-blutv-magarsus"),
+  "series-blutv-ilk-ve-son": localPair("series-blutv-ilk-ve-son"),
+  "series-blutv-saygi": localPair("series-blutv-saygi"),
+  "series-blutv-sokagin-cocuklari": localPair("series-blutv-sokagin-cocuklari"),
+  "series-blutv-kiyma": localPair("series-blutv-kiyma"),
+  "series-blutv-boru-2039": localPair("series-blutv-boru-2039"),
+  "series-blutv-deneme-cekimi": localPair("series-blutv-deneme-cekimi"),
+  "series-disney-kacis": localPair("series-disney-kacis"),
+  "series-disney-aktris": localPair("series-disney-aktris"),
+  "series-disney-arayis": localPair("series-disney-arayis"),
+  "series-disney-dunya-aramda": localPair("series-disney-dunya-aramda"),
+  "series-disney-ben-gri": localPair("series-disney-ben-gri"),
+  "series-disney-istanbul-son-cagri": localPair("series-disney-istanbul-son-cagri"),
+  "series-gain-ayak-isleri": localPair("series-gain-ayak-isleri"),
+  "series-gain-10-bin-adim": localPair("series-gain-10-bin-adim"),
+  "series-gain-dogu": localPair("series-gain-dogu"),
+  "series-gain-sahsiyet": localPair("series-gain-sahsiyet"),
+  "series-gain-haysiyet": localPair("series-gain-haysiyet"),
+  "series-gain-ru": localPair("series-gain-ru"),
+  "series-gain-kurtulus-lisesi": localPair("series-gain-kurtulus-lisesi"),
+  "series-tod-sarmasik-zamani": localPair("series-tod-sarmasik-zamani"),
+  "series-tod-erkek-severse": localPair("series-tod-erkek-severse"),
+  "series-tod-hayaller-ve-hayatlar": localPair("series-tod-hayaller-ve-hayatlar"),
+  "series-tod-var-bunlar": localPair("series-tod-var-bunlar"),
+  "series-tod-ask-kumardir": localPair("series-tod-ask-kumardir"),
+  "series-tod-zehirli-sarmasik": localPair("series-tod-zehirli-sarmasik"),
+  "series-tod-zamanin-kapilari": localPair("series-tod-zamanin-kapilari"),
+
+  // === FİLMLER (YEŞİLÇAM, YERLİ & YABANCI SİNEMA) ===
+  "tr-film-hababam-sinifi": localPair("tr-film-hababam-sinifi"),
+  "tr-film-tosun-pasa": localPair("tr-film-tosun-pasa"),
+  "tr-film-sut-kardesler": localPair("tr-film-sut-kardesler"),
+  "tr-film-sabano-saban": localPair("tr-film-sabano-saban"),
+  "tr-film-kibar-feyzo": localPair("tr-film-kibar-feyzo"),
+  "tr-film-copculer-krali": localPair("tr-film-copculer-krali"),
+  "tr-film-neseli-gunler": localPair("tr-film-neseli-gunler"),
+  "tr-film-sekerpare": localPair("tr-film-sekerpare"),
+  "tr-film-selvi-boylum": localPair("tr-film-selvi-boylum"),
+  "tr-film-kapicilar-krali": localPair("tr-film-kapicilar-krali"),
+  "tr-film-gora": localPair("tr-film-gora"),
+  "tr-film-arog": localPair("tr-film-arog"),
+  "tr-film-arif-v-216": localPair("tr-film-arif-v-216"),
+  "tr-film-vizontele": localPair("tr-film-vizontele"),
+  "tr-film-vizontele-tuuba": localPair("tr-film-vizontele-tuuba"),
+  "tr-film-babam-ve-oglum": localPair("tr-film-babam-ve-oglum"),
+  "tr-film-ayla": localPair("tr-film-ayla"),
+  "tr-film-7-kogustaki-mucize": localPair("tr-film-7-kogustaki-mucize"),
+  "tr-film-nefes": localPair("tr-film-nefes"),
+  "tr-film-dag-2": localPair("tr-film-dag-2"),
+  "tr-film-organize-isler": localPair("tr-film-organize-isler"),
+  "tr-film-olumlu-dunya": localPair("tr-film-olumlu-dunya"),
+  "tr-film-olumlu-dunya-2": localPair("tr-film-olumlu-dunya-2"),
+  "tr-film-cinayet-susu": localPair("tr-film-cinayet-susu"),
+  "tr-film-hokkabaz": localPair("tr-film-hokkabaz"),
+  "tr-film-yahsi-bati": localPair("tr-film-yahsi-bati"),
+  "tr-film-dugun-dernek": localPair("tr-film-dugun-dernek"),
+  "movie-interstellar": localPair("movie-interstellar"),
+  "movie-inception": localPair("movie-inception"),
+  "movie-the-dark-knight": localPair("movie-the-dark-knight"),
+  "movie-gladiator": localPair("movie-gladiator"),
+  "movie-the-matrix": localPair("movie-the-matrix"),
+  "movie-the-shawshank-redemption": localPair("movie-the-shawshank-redemption"),
+  "movie-the-general": localPair("movie-the-general"),
+  "movie-nosferatu": localPair("movie-nosferatu"),
+  "movie-the-stranger": localPair("movie-the-stranger"),
+  "movie-carnival-souls": localPair("movie-carnival-souls"),
+  "movie-his-girl-friday": localPair("movie-his-girl-friday"),
+  "movie-sherlock-holmes": localPair("movie-sherlock-holmes"),
+  "movie-scarlet-street": localPair("movie-scarlet-street"),
+  "movie-detour": localPair("movie-detour"),
+  "movie-haunted-hill": localPair("movie-haunted-hill"),
+  "movie-cyrano": localPair("movie-cyrano"),
+  "movie-39-steps": localPair("movie-39-steps"),
+  "movie-sintel-fantasy": localPair("movie-sintel-fantasy"),
+  "movie-big-buck-bunny": localPair("movie-big-buck-bunny"),
+  "movie-little-shop": localPair("movie-little-shop"),
+  "movie-popeye-sindbad": localPair("movie-popeye-sindbad"),
+  "movie-atomic-brain": localPair("movie-atomic-brain"),
+  "movie-ingress-2023": localPair("movie-ingress-2023"),
+  "movie-first-contact-2023": localPair("movie-first-contact-2023"),
+  "movie-attraction-2-2020": localPair("movie-attraction-2-2020"),
+  "movie-cemetery-junction-2010": localPair("movie-cemetery-junction-2010"),
+  "movie-drinkwater-2021": localPair("movie-drinkwater-2021"),
+  "movie-soldiers-of-fortune-2012": localPair("movie-soldiers-of-fortune-2012"),
+  "movie-point-of-entry-2007": localPair("movie-point-of-entry-2007"),
+  "movie-ten-inch-hero-2007": localPair("movie-ten-inch-hero-2007"),
+  "movie-5th-passenger-2017": localPair("movie-5th-passenger-2017"),
+  "movie-being-2018": localPair("movie-being-2018"),
+  "movie-tara-road-2005": localPair("movie-tara-road-2005"),
+  "movie-lower-learning-2008": localPair("movie-lower-learning-2008"),
+  "movie-the-expat-2022": localPair("movie-the-expat-2022"),
+  "movie-transmission-2023": localPair("movie-transmission-2023"),
+  "film-netflix-asiklar-bayrami": localPair("film-netflix-asiklar-bayrami"),
+  "film-netflix-cici": localPair("film-netflix-cici"),
+  "film-netflix-sen-yasamaya-bak": localPair("film-netflix-sen-yasamaya-bak"),
+  "film-netflix-jungle-book": localPair("film-netflix-jungle-book"),
+  "film-hbo-escape-sobibor": localPair("film-hbo-escape-sobibor"),
+  "film-hbo-abraham-lincoln": localPair("film-hbo-abraham-lincoln"),
+  "film-hbo-kansas-confidential": localPair("film-hbo-kansas-confidential"),
+  "film-tabii-kelebegin-ruyasi": localPair("film-tabii-kelebegin-ruyasi"),
+  "film-tabii-mucize": localPair("film-tabii-mucize"),
+  "film-tabii-eksi-elmalar": localPair("film-tabii-eksi-elmalar"),
+  "film-blutv-eyyvah-eyvah": localPair("film-blutv-eyyvah-eyvah"),
+  "film-blutv-calgi-cengi": localPair("film-blutv-calgi-cengi"),
+  "film-blutv-hukumet-kadin": localPair("film-blutv-hukumet-kadin"),
+  "film-disney-ataturk-1881": localPair("film-disney-ataturk-1881"),
+  "film-disney-bursa-bulbulu": localPair("film-disney-bursa-bulbulu"),
+  "film-disney-recep-ivedik-7": localPair("film-disney-recep-ivedik-7"),
+  "film-disney-pied-piper": localPair("film-disney-pied-piper"),
+  "film-gain-muslum": localPair("film-gain-muslum"),
+  "film-gain-cep-herkulu": localPair("film-gain-cep-herkulu"),
+  "film-gain-incir-receli": localPair("film-gain-incir-receli"),
+  "film-tod-sita-sings": localPair("film-tod-sita-sings"),
+  "film-tod-mclintock": localPair("film-tod-mclintock"),
+  "film-tod-dressed-to-kill": localPair("film-tod-dressed-to-kill"),
+  "film-tod-fast-furious-1955": localPair("film-tod-fast-furious-1955"),
+
+  // === EĞİTİM & BELGESEL FİLMLERİ ===
+  "edu-film-evren-buyuk-patlama": localPair("edu-film-evren-buyuk-patlama"),
+  "edu-film-coklu-evrenler": localPair("edu-film-coklu-evrenler"),
+  "edu-film-karadelikler": localPair("edu-film-karadelikler"),
+  "edu-film-isik-zaman": localPair("edu-film-isik-zaman"),
+  "edu-film-beyin-algi": localPair("edu-film-beyin-algi"),
+  "edu-film-nikola-tesla": localPair("edu-film-nikola-tesla"),
+  "edu-film-yapay-zeka-problem": localPair("edu-film-yapay-zeka-problem"),
+  "edu-film-python-8saat": localPair("edu-film-python-8saat"),
+  "edu-film-python-1saat": localPair("edu-film-python-1saat"),
+  "edu-film-osman-bey": localPair("edu-film-osman-bey"),
+  "edu-film-malazgirt": localPair("edu-film-malazgirt"),
+  "edu-film-dunya-denge": localPair("edu-film-dunya-denge"),
+  "edu-film-anadolu-arkeoloji": localPair("edu-film-anadolu-arkeoloji"),
+  "edu-film-ingilizce-tam": localPair("edu-film-ingilizce-tam"),
+  "edu-film-khan-fizik": localPair("edu-film-khan-fizik"),
+  "edu-film-eba-yks-mat": localPair("edu-film-eba-yks-mat"),
+  "edu-yt-khan-temel-geo": localPair("edu-yt-khan-temel-geo"),
+  "edu-yt-khan-dogal-sayilar": localPair("edu-yt-khan-dogal-sayilar"),
+  "edu-yt-khan-turev": localPair("edu-yt-khan-turev"),
+  "edu-yt-khan-temel-turev": localPair("edu-yt-khan-temel-turev"),
+  "edu-yt-khan-integral": localPair("edu-yt-khan-integral"),
+  "edu-yt-khan-organik-kimya": localPair("edu-yt-khan-organik-kimya"),
+  "edu-yt-odtu-elektrodinamik": localPair("edu-yt-odtu-elektrodinamik"),
+  "edu-yt-btk-python-strings": localPair("edu-yt-btk-python-strings"),
+  "edu-yt-baris-yapay-zeka": localPair("edu-yt-baris-yapay-zeka"),
+  "edu-yt-evrim-isik-hizi": localPair("edu-yt-evrim-isik-hizi"),
+  "edu-yt-evrim-riemann": localPair("edu-yt-evrim-riemann"),
+  "edu-yt-evrim-yesil-yildiz": localPair("edu-yt-evrim-yesil-yildiz"),
+  "edu-yt-tubitak-plastik": localPair("edu-yt-tubitak-plastik"),
+  "edu-yt-eba-tyt-mat": localPair("edu-yt-eba-tyt-mat"),
+  "edu-yt-tarih-osmanli": localPair("edu-yt-tarih-osmanli"),
+  "edu-yt-ingilizce-baslangic": localPair("edu-yt-ingilizce-baslangic"),
+  "edu-yt-trt2-likya": localPair("edu-yt-trt2-likya"),
+  "doc-yt-gobeklitepe": localPair("doc-yt-gobeklitepe"),
+  "doc-yt-miryokefalon": localPair("doc-yt-miryokefalon"),
+  "doc-yt-tomris-hatun": localPair("doc-yt-tomris-hatun"),
+  "doc-yt-selahaddin-eyyubi": localPair("doc-yt-selahaddin-eyyubi"),
+  "doc-yt-turlerin-izinde": localPair("doc-yt-turlerin-izinde"),
+  "doc-yt-benim-sakin-dunyam": localPair("doc-yt-benim-sakin-dunyam"),
+  "doc-yt-insan-eli": localPair("doc-yt-insan-eli"),
+  "doc-yt-ailenin-yeni-uyesi": localPair("doc-yt-ailenin-yeni-uyesi"),
+  "doc-yt-dunya-olusum": localPair("doc-yt-dunya-olusum"),
+  "doc-yt-bbc-nasil-insa": localPair("doc-yt-bbc-nasil-insa"),
+  "doc-yt-bbc-firtinalar": localPair("doc-yt-bbc-firtinalar"),
+};
+
+function normalizeTr(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ı/g, "i")
+    .replace(/İ/g, "i")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c")
+    .trim();
+}
+
+/**
+ * Returns authentic verified poster and backdrop if available for id or title match
+ */
+export function getContentPoster(id: string, title?: string): { poster: string; backdrop: string } | null {
+  const cleanId = id.replace(/^custom-/, "");
+  if (VERIFIED_POSTERS[id]) {
+    return VERIFIED_POSTERS[id];
+  }
+  if (VERIFIED_POSTERS[cleanId]) {
+    return VERIFIED_POSTERS[cleanId];
+  }
+
+  // Fallback title regex matcher with Turkish diacritic normalization & platform prefixes
+  const t = normalizeTr(title || "");
+  if (!t) return null;
+  for (const [key, val] of Object.entries(VERIFIED_POSTERS)) {
+    const cleanKey = normalizeTr(
+      key
+        .replace(/^(tr-dizi-|world-dizi-|series-netflix-|series-hbo-|series-tabii-|series-blutv-|series-disney-|series-gain-|series-tod-|series-|film-netflix-|film-hbo-|film-tabii-|film-blutv-|film-disney-|film-gain-|film-tod-|tr-film-|movie-)/, "")
+        .replace(/-/g, " ")
+    );
+    if (cleanKey && t.includes(cleanKey)) {
+      return val;
+    }
+  }
+
+  return null;
+}

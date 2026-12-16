@@ -1,0 +1,55 @@
+# TG NexoRA TV — Zero-Touch Cloud Build -> Cloud Run Deployment Pipeline
+# Mevcut Cloud Run servisindeki env değişkenlerini (SQL_DB_NAME, ADMIN_USERNAME,
+# ADMIN_PASSCODE, SQL_HOST, SQL_PASSWORD, SQL_USER, GEMINI_API_KEY) korur;
+# scratch imajı, komut/port hatalarını ve 8 vCPU sınırını otomatik düzeltir.
+
+substitutions:
+  _SERVICE_NAME: tgdizifilm
+  _REGION: europe-west2
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    id: Build-Image
+    args:
+      - build
+      - -t
+      - gcr.io/$PROJECT_ID/tg-nexora-tv:$BUILD_ID
+      - -t
+      - gcr.io/$PROJECT_ID/tg-nexora-tv:latest
+      - .
+
+  - name: gcr.io/cloud-builders/docker
+    id: Push-Image
+    args:
+      - push
+      - --all-tags
+      - gcr.io/$PROJECT_ID/tg-nexora-tv
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    id: Deploy-Cloud-Run
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE_NAME}
+      - --image=gcr.io/$PROJECT_ID/tg-nexora-tv:$BUILD_ID
+      - --region=${_REGION}
+      - --platform=managed
+      - --execution-environment=gen2
+      - --startup-cpu-boost
+      - --cpu=7
+      - --memory=16Gi
+      - --port=8080
+      - --concurrency=80
+      - --timeout=300
+      - --min-instances=1
+      - --max-instances=20
+      - --allow-unauthenticated
+      - --update-env-vars=NODE_ENV=production,HOSTNAME=0.0.0.0,DISABLE_HMR=true,GPU_ACCEL_MODE=auto
+
+images:
+  - gcr.io/$PROJECT_ID/tg-nexora-tv:$BUILD_ID
+  - gcr.io/$PROJECT_ID/tg-nexora-tv:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY

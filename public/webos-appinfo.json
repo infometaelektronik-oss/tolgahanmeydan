@@ -1,0 +1,18 @@
+{
+  "id": "com.tgnexora.tv",
+  "version": "2.0.0",
+  "vendor": "TG NexoRA TV",
+  "type": "web",
+  "main": "index.html",
+  "title": "TG NexoRA TV",
+  "appDescription": "TG NexoRA TV Canlı TV, Radyo, Diziler, Filmler ve 7/24 Otonom Yayın Platformu",
+  "icon": "pwa-192x192.png",
+  "largeIcon": "pwa-512x512.png",
+  "bgColor": "#050508",
+  "iconColor": "#7e22ce",
+  "resolution": "1920x1080",
+  "transparent": false,
+  "disableBackHistoryAPI": true,
+  "supportsAudioGuidance": true,
+  "handlesRelaunch": true
+}

@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+/* Xiaomi Mi Pad 6 (Snapdragon 870, 120Hz) Tablet & Touch Optimization */
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Eliminate 300ms touch delay and optimize touch responsiveness */
+button,
+a,
+input,
+select,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* 120Hz smooth GPU compositing */
+.smooth-120hz {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* Scrollbar hide utility */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Force YouTube API iframes to fill full container width & height */
+iframe {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0;
+}
+
+/* TG TV Logo Motion: Physical 3D floating and tilting animation */
+@keyframes logo-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg) scale(1);
+  }
+  25% {
+    transform: translateY(-4px) rotate(-1.5deg) scale(1.02);
+  }
+  50% {
+    transform: translateY(2px) rotate(1deg) scale(0.99);
+  }
+  75% {
+    transform: translateY(-3px) rotate(1.5deg) scale(1.01);
+  }
+}
+
+.animate-logo-float {
+  animation: logo-float 4s ease-in-out infinite;
+  will-change: transform;
+}
