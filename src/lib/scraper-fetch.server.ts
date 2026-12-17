@@ -95,7 +95,7 @@ export async function smartFetch(
   init: RequestInit = {},
   opts: { jitter?: boolean } = {},
 ): Promise<Response> {
-  const { validatePublicHttpUrl } = await import("./url-security.server.ts");
+  const { safeFetchPublicUrl, validatePublicHttpUrl } = await import("./url-security.server.ts");
   validatePublicHttpUrl(url);
   if (opts.jitter) await sleep(jitterMs());
   const proxy = pickProxy();
@@ -104,5 +104,6 @@ export async function smartFetch(
     ...(init.headers as Record<string, string> | undefined),
   };
   const target = proxy ? `${proxy}${encodeURIComponent(url)}` : url;
-  return fetch(target, { ...init, headers });
+  if (proxy) validatePublicHttpUrl(proxy);
+  return safeFetchPublicUrl(target, { ...init, headers });
 }

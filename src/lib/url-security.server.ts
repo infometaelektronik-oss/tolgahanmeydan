@@ -150,3 +150,17 @@ export function isBlockedSensitiveHttpPath(rawPath: string): boolean {
   return false;
 }
 
+export function sanitizeHttpHeaderUrl(raw: unknown, originOnly = false): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.replace(/[\r\n\0\t]+/g, "").trim();
+  if (!trimmed || trimmed.length > 512) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
+    return originOnly ? parsed.origin : parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+

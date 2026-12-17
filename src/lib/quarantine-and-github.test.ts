@@ -21,7 +21,7 @@ import {
   resolveVerifiedGithubAsset,
   validateSafeExternalHttpsUrl,
 } from "./releases.server.ts";
-import { isBlockedSensitiveHttpPath, validatePublicHttpUrl } from "./url-security.server.ts";
+import { isBlockedSensitiveHttpPath, sanitizeHttpHeaderUrl, validatePublicHttpUrl } from "./url-security.server.ts";
 import { maskCustomerCode, sanitizeCustomerForClient } from "./customers.server.ts";
 
 test("deleted-blocklist blocks permanently deleted stream URLs/titles and unblocks on restore", async () => {
@@ -184,6 +184,11 @@ test("security: package-lock resolves vite >= 8.3.7 and github-sync prunes leake
   assert.equal(isBlockedSensitiveHttpPath("/node_modules/.vite/deps/react.js"), false);
   assert.equal(isBlockedSensitiveHttpPath("/src/data/live-tv-channels.ts"), false);
   assert.equal(isBlockedSensitiveHttpPath("/@id/__x00__virtual:tg-firebase-config"), false);
+
+  assert.equal(sanitizeHttpHeaderUrl("https://cdn.example.com/live/stream.m3u8\r\nX-Evil: 1"), "https://cdn.example.com/live/stream.m3u8X-Evil:%201");
+  assert.equal(sanitizeHttpHeaderUrl("https://cdn.example.com/live/stream.m3u8", true), "https://cdn.example.com");
+  assert.equal(sanitizeHttpHeaderUrl("javascript:alert(1)"), undefined);
+  assert.equal(sanitizeHttpHeaderUrl("not-a-url"), undefined);
 });
 
 

@@ -30,15 +30,16 @@ async function proxy(request: Request, method: "GET" | "HEAD"): Promise<Response
   if (!target || !/^https?:\/\//i.test(target)) {
     return new Response("Missing or invalid url param", { status: 400, headers: CORS });
   }
-  const referer = inUrl.searchParams.get("referer") || undefined;
-  const origin = inUrl.searchParams.get("origin") || undefined;
-
   let upstreamUrl: URL;
   let safeFetchPublicUrl: typeof import("@/lib/url-security.server")["safeFetchPublicUrl"];
+  let referer: string | undefined;
+  let origin: string | undefined;
   try {
     const mod = await import("@/lib/url-security.server");
     safeFetchPublicUrl = mod.safeFetchPublicUrl;
     upstreamUrl = mod.validatePublicHttpUrl(target);
+    referer = mod.sanitizeHttpHeaderUrl(inUrl.searchParams.get("referer"), false);
+    origin = mod.sanitizeHttpHeaderUrl(inUrl.searchParams.get("origin"), true);
   } catch {
     return new Response("Bad url", { status: 400, headers: CORS });
   }

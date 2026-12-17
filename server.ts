@@ -38,7 +38,12 @@ import {
   suggestMissingChannelLogos,
   type AgentId,
 } from "./src/lib/admin-agents.server.ts";
-import { isBlockedSensitiveHttpPath, safeFetchPublicUrl, validatePublicHttpUrl } from "./src/lib/url-security.server.ts";
+import {
+  isBlockedSensitiveHttpPath,
+  safeFetchPublicUrl,
+  sanitizeHttpHeaderUrl,
+  validatePublicHttpUrl,
+} from "./src/lib/url-security.server.ts";
 import { closePool, isSqlConfigured } from "./src/db/index.ts";
 import { detectGpuAcceleration } from "./src/lib/gpu-accel.server.ts";
 import {
@@ -88,6 +93,7 @@ import {
   getReleaseDistributionConfig,
   resolveVerifiedGithubAsset,
   saveReleaseDistributionConfig,
+  validateSafeExternalHttpsUrl,
 } from "./src/lib/releases.server.ts";
 import {
   buildPlatformDownloadBundle,
@@ -249,7 +255,17 @@ async function startServer() {
     res.status(200).json({ ok: true, service: "TG NexoRA TV", warmedUp: warmupDone });
   });
 
-  app.use(express.json({ limit: "64mb" }));
+  const largeJsonParser = express.json({ limit: "64mb" });
+  const standardJsonParser = express.json({ limit: "2mb" });
+  const LARGE_UPLOAD_PATHS = new Set([
+    "/api/admin/backup/import",
+    "/api/import-m3u",
+    "/api/admin/channels/logo-upload",
+  ]);
+  app.use((req, res, next) => {
+    if (LARGE_UPLOAD_PATHS.has(req.path)) return largeJsonParser(req, res, next);
+    return standardJsonParser(req, res, next);
+  });
 
   // Ensure store/SQL warmup finishes before serving protected or catalog APIs
   app.use("/api", async (_req, _res, next) => {
@@ -269,6 +285,9 @@ async function startServer() {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (isHttpsRequest(req)) {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
 
     const origin = req.headers.origin;
     const hostHeader = req.headers["x-forwarded-host"] || req.headers.host;
@@ -1070,6 +1089,9 @@ async function startServer() {
   // Client state sync: user_favorites allowed for authenticated customers (or open preview); settings/admin state strictly requires admin bearer token
   app.post("/api/db/sync", async (req, res) => {
     try {
+      if (!verifySameOriginMutation(req)) {
+        return res.status(403).json({ ok: false, error: "Geçersiz istek kaynağı." });
+      }
       if (!req.body || typeof req.body !== "object") {
         return res.status(400).json({ error: "Invalid payload" });
       }
@@ -1224,6 +1246,11 @@ async function startServer() {
 
   app.all("/api/public/stream-proxy", async (req, res) => {
     res.set(CORS_HEADERS);
+    const rl = checkIpRateLimit("stream_proxy", getClientIp(req), 300, 10_000);
+    if (!rl.allowed) {
+      res.setHeader("Retry-After", String(rl.retryAfterSec));
+      return res.status(429).send("Rate limit exceeded");
+    }
     const target = req.query.url as string;
     if (!target || !/^https?:\/\//i.test(target)) {
       return res.status(400).send("Missing or invalid url param");
@@ -1236,8 +1263,8 @@ async function startServer() {
       return res.status(403).send(err?.message || "Blocked target URL");
     }
 
-    const referer = (req.query.referer as string) || undefined;
-    const origin = (req.query.origin as string) || undefined;
+    const referer = sanitizeHttpHeaderUrl(req.query.referer, false);
+    const origin = sanitizeHttpHeaderUrl(req.query.origin, true);
     const isLikelyPlaylistReq = req.method === "GET" && /\.m3u8(\?|$)/i.test(upstreamUrl.pathname);
     const cacheKey = `${target}::${referer || ""}`;
 
@@ -2080,6 +2107,11 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   // Bearer-authenticated auto-handshake endpoint called by colab_gpu_worker.py when quick tunnel starts
   app.post("/api/public/gpu/colab-register", async (req, res) => {
     try {
+      const rl = checkIpRateLimit("colab_register", getClientIp(req), 15, 60_000);
+      if (!rl.allowed) {
+        res.setHeader("Retry-After", String(rl.retryAfterSec));
+        return res.status(429).json({ ok: false, error: "Çok fazla Colab kayıt denemesi. Lütfen bekleyin." });
+      }
       const token = extractBearerToken(req);
       const workerUrl = typeof req.body?.workerUrl === "string" ? req.body.workerUrl : "";
       const result = await registerColabWorkerFromHandshake(token || "", workerUrl);
@@ -4062,7 +4094,8 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
       const showcase = await getPublicShowcasePayload(false).catch(() => null);
       const matched = showcase?.platforms?.find((p) => p.id === platform);
       if (matched && matched.downloadUrl && (matched.sourceKind === "github" || matched.sourceKind === "override")) {
-        return res.redirect(302, matched.downloadUrl);
+        const safeRedirect = validateSafeExternalHttpsUrl(matched.downloadUrl);
+        if (safeRedirect) return res.redirect(302, safeRedirect);
       }
 
       const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim();
@@ -4122,13 +4155,20 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/public/engagement/category-click", (req, res) => {
     try {
+      if (!verifySameOriginMutation(req)) {
+        return res.status(403).json({ ok: false, error: "Geçersiz istek kaynağı." });
+      }
+      const rl = checkIpRateLimit("engagement", getClientIp(req), 60, 60_000);
+      if (!rl.allowed) return res.status(429).json({ ok: false });
+      const category = typeof req.body?.category === "string" ? req.body.category.trim().slice(0, 80) : "Genel";
+      const rowTitle = typeof req.body?.rowTitle === "string" ? req.body.rowTitle.trim().slice(0, 120) : "";
       const store = loadStore(true);
       if (!Array.isArray(store.watch_events)) store.watch_events = [];
       store.watch_events.unshift({
         id: `evt-${Date.now()}`,
         kind: "category_click",
-        category: req.body?.category || "Genel",
-        row_title: req.body?.rowTitle || "",
+        category: category || "Genel",
+        row_title: rowTitle,
         created_at: new Date().toISOString(),
       });
       if (store.watch_events.length > 400) store.watch_events = store.watch_events.slice(0, 400);
@@ -4141,13 +4181,20 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/public/engagement/view", (req, res) => {
     try {
+      if (!verifySameOriginMutation(req)) {
+        return res.status(403).json({ ok: false, error: "Geçersiz istek kaynağı." });
+      }
+      const rl = checkIpRateLimit("engagement", getClientIp(req), 60, 60_000);
+      if (!rl.allowed) return res.status(429).json({ ok: false });
+      const streamId = typeof req.body?.streamId === "string" ? req.body.streamId.trim().slice(0, 100) : null;
+      const category = typeof req.body?.category === "string" ? req.body.category.trim().slice(0, 80) : null;
       const store = loadStore(true);
       if (!Array.isArray(store.watch_events)) store.watch_events = [];
       store.watch_events.unshift({
         id: `evt-${Date.now()}`,
         kind: "view",
-        stream_id: req.body?.streamId || null,
-        category: req.body?.category || null,
+        stream_id: streamId,
+        category,
         created_at: new Date().toISOString(),
       });
       if (store.watch_events.length > 400) store.watch_events = store.watch_events.slice(0, 400);
@@ -4340,9 +4387,17 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/public/tgtv/regenerate", async (req, res) => {
     try {
+      if (!verifySameOriginMutation(req)) {
+        return res.status(403).json({ ok: false, error: "Geçersiz istek kaynağı." });
+      }
+      const rl = checkIpRateLimit("tgtv_regen", getClientIp(req), 12, 60_000);
+      if (!rl.allowed) {
+        res.setHeader("Retry-After", String(rl.retryAfterSec));
+        return res.status(429).json({ ok: false, error: "Çok fazla yenileme isteği. Lütfen bekleyin." });
+      }
       if (!(await enforceTgtvEntitlement(req, res))) return;
       const { regenerateTGTVScheduleData } = await import("./src/lib/tgtv-schedule.server.ts");
-      const channelId = typeof req.body?.channelId === "string" ? req.body.channelId : undefined;
+      const channelId = typeof req.body?.channelId === "string" ? req.body.channelId.slice(0, 64) : undefined;
       res.json(regenerateTGTVScheduleData(channelId));
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || String(e) });

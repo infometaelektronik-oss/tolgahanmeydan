@@ -257,6 +257,7 @@ export async function checkColabConnection(
   try {
     const res = await fetch(`${rawUrl}/health`, {
       method: "GET",
+      redirect: "manual",
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         "User-Agent": "TG-NexoRA-TV-Cloud-Bridge/1.0",
@@ -329,6 +330,7 @@ export async function detectColabGpuAndNvenc(
   try {
     const res = await fetch(endpoint, {
       method: runSmokeTest ? "POST" : "GET",
+      redirect: "manual",
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         "Content-Type": "application/json",
@@ -486,6 +488,7 @@ export async function dispatchGpuBatchJob(input: {
   try {
     const res = await fetch(`${config.workerUrl.replace(/\/+$/, "")}/jobs/transcode`, {
       method: "POST",
+      redirect: "manual",
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         "Content-Type": "application/json",
@@ -639,6 +642,7 @@ export async function fetchColabWorkerLogs(
   try {
     const res = await fetch(`${rawUrl}/logs?limit=${Math.min(350, Math.max(10, limit))}`, {
       method: "GET",
+      redirect: "manual",
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         "User-Agent": "TG-NexoRA-TV-Cloud-Bridge/1.0",
