@@ -259,15 +259,18 @@ export function readBuildWorkflowYaml(): string {
   return fs.readFileSync(wfPath, "utf8");
 }
 
-const IGNORED_DIRS = new Set([
+const IGNORED_ANY_DEPTH_DIRS = new Set([
   "node_modules",
-  "dist",
-  "build",
-  "coverage",
   ".cache",
   ".git",
   ".aistudio",
   ".vite",
+]);
+
+const IGNORED_ROOT_DIRS = new Set([
+  "dist",
+  "build",
+  "coverage",
   "data",
   "release-artifacts",
   "android-build",
@@ -345,7 +348,8 @@ export function collectSyncableWorkspaceFiles(rootDir = process.cwd()): Syncable
       const rel = path.relative(rootDir, abs).replace(/\\/g, "/");
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) {
-        if (IGNORED_DIRS.has(entry.name)) continue;
+        if (IGNORED_ANY_DEPTH_DIRS.has(entry.name)) continue;
+        if (!rel.includes("/") && IGNORED_ROOT_DIRS.has(entry.name)) continue;
         walk(abs);
         continue;
       }

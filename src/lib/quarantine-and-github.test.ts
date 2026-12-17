@@ -171,8 +171,15 @@ test("security: package-lock resolves vite >= 8.3.7 and github-sync prunes leake
 
   const gitignore = fs.readFileSync(path.resolve(process.cwd(), ".gitignore"), "utf8");
   assert.equal(gitignore.includes("firebase-applet-config.json"), true);
-  assert.equal(gitignore.includes("data/"), true);
+  assert.equal(/^\/data\/$/m.test(gitignore), true, ".gitignore must anchor /data/ so src/data/ is tracked");
   assert.equal(gitignore.includes(".env*"), true);
+
+  const syncedPaths = new Set(collectSyncableWorkspaceFiles(process.cwd()).map((f) => f.relPath));
+  assert.equal(syncedPaths.has("src/data/seriesEpisodes.ts"), true);
+  assert.equal(syncedPaths.has("src/data/seriesEpisodesFull.json"), true);
+  assert.equal(syncedPaths.has("src/data/tvProgramEpisodes.ts"), true);
+  assert.equal(syncedPaths.has("data/database.json"), false);
+  assert.equal(syncedPaths.has("firebase-applet-config.json"), false);
 
   assert.equal(isBlockedSensitiveHttpPath("/firebase-applet-config.json"), true);
   assert.equal(isBlockedSensitiveHttpPath("/@fs/app/applet/firebase-applet-config.json"), true);

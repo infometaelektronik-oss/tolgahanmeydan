@@ -1,7 +1,7 @@
 node_modules/
-build/
-dist/
-coverage/
+/build/
+/dist/
+/coverage/
 .DS_Store
 *.log
 *.pid
@@ -11,11 +11,11 @@ coverage/
 !.env.example
 .aistudio/
 .cache/
-tmp/
-logs/
-data/
-android-build/
-release-artifacts/
+/tmp/
+/logs/
+/data/
+/android-build/
+/release-artifacts/
 public/assets/aistudio/Screenshot_*
 public/assets/channel-logos/captured/
 firebase-applet-config.json
