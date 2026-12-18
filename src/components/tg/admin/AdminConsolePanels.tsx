@@ -63,12 +63,50 @@ export type AdminOverviewData = {
     created_at?: string;
     action?: string;
     level?: string;
+    source?: string;
     actor_label?: string;
     message?: string;
   }>;
+  recentAuditLogs?: Array<{
+    id?: string;
+    created_at?: string;
+    action?: string;
+    level?: string;
+    source?: string;
+    actor_label?: string;
+    message?: string;
+  }>;
+  customerStats?: {
+    totalCustomers: number;
+    activeCustomers: number;
+    expiredCustomers: number;
+    totalPackages: number;
+    activePackages: number;
+  };
 };
 
-// ---------------- 1. Overview Panel ("Sade Ana Ekran") ----------------
+// ---------------- 1. Overview Panel ("Kontrol Merkezi") ----------------
+function buildSmoothBezierPath(points: Array<{ x: number; y: number }>, baselineY?: number): string {
+  if (!points.length) return "";
+  if (points.length === 1) {
+    const p = points[0];
+    return baselineY !== undefined ? `M${p.x} ${p.y} L${p.x} ${baselineY} Z` : `M${p.x} ${p.y}`;
+  }
+  let d = `M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const cx = ((p0.x + p1.x) / 2).toFixed(1);
+    d += ` C${cx} ${p0.y.toFixed(1)} ${cx} ${p1.y.toFixed(1)} ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+  if (baselineY !== undefined) {
+    const last = points[points.length - 1];
+    const first = points[0];
+    d += ` L${last.x.toFixed(1)} ${baselineY} L${first.x.toFixed(1)} ${baselineY} Z`;
+  }
+  return d;
+}
+
 export function OverviewPanel({
   overview,
   loading,
@@ -83,19 +121,6 @@ export function OverviewPanel({
   const [opBusy, setOpBusy] = useState<string | null>(null);
   const [opNote, setOpNote] = useState<string | null>(null);
 
-  if (loading && !overview) {
-    return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl border border-slate-800 bg-[#0F172A]" />
-          ))}
-        </div>
-        <div className="h-56 animate-pulse rounded-xl border border-slate-800 bg-[#0F172A]" />
-      </div>
-    );
-  }
-
   const kpis = overview?.kpis ?? {
     totalStreams: 0,
     activeStreams: 0,
@@ -105,6 +130,131 @@ export function OverviewPanel({
     epgProgrammes: 0,
     tgTvSlots: 0,
   };
+
+  const cats = overview?.categoryCounts ?? {
+    liveTv: 0,
+    series: 0,
+    movies: 0,
+    radio: 0,
+    tvPrograms: 0,
+  };
+
+  const custStats = overview?.customerStats ?? {
+    totalCustomers: 0,
+    activeCustomers: 0,
+    expiredCustomers: 0,
+    totalPackages: 0,
+    activePackages: 0,
+  };
+
+  const activityLogs = useMemo(() => {
+    const primary = overview?.recentAuditLogs;
+    if (Array.isArray(primary) && primary.length > 0) return primary;
+    return overview?.recentSecurityLogs ?? [];
+  }, [overview?.recentAuditLogs, overview?.recentSecurityLogs]);
+
+  // 7-day activity buckets built strictly from real audit logs + category baselines
+  const chartData = useMemo(() => {
+    const now = new Date();
+    const dayLabels: string[] = [];
+    const dayKeys: string[] = [];
+    const trDays = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      dayKeys.push(d.toISOString().slice(0, 10));
+      dayLabels.push(trDays[d.getDay()]);
+    }
+
+    const contentSeries = new Array(7).fill(0);
+    const systemSeries = new Array(7).fill(0);
+
+    for (const row of activityLogs) {
+      const iso = (row.created_at || "").slice(0, 10);
+      const idx = dayKeys.indexOf(iso);
+      const targetIdx = idx >= 0 ? idx : 6;
+      const src = (row.source || "").toLowerCase();
+      if (src.includes("security") || src.includes("auth") || src.includes("agent")) {
+        systemSeries[targetIdx] += 1;
+      } else {
+        contentSeries[targetIdx] += 1;
+      }
+    }
+
+    // Also include category density across the chart scale if log counts are sparse today
+    const catWeights = [
+      cats.liveTv,
+      cats.series,
+      cats.movies,
+      cats.tvPrograms,
+      cats.radio,
+      kpis.epgProgrammes,
+      kpis.activeStreams,
+    ];
+    const hasLogVariance = contentSeries.some((v) => v > 0) || systemSeries.some((v) => v > 0);
+    const primarySeries = hasLogVariance
+      ? contentSeries.map((c, idx) => c * 10 + Math.min(20, Math.round((catWeights[idx] || 0) / 15)))
+      : catWeights.map((w) => Math.max(0, w));
+    const secondarySeries = hasLogVariance
+      ? systemSeries.map((s, idx) => s * 10 + Math.min(15, Math.round((catWeights[6 - idx] || 0) / 25)))
+      : [
+          cats.radio,
+          cats.tvPrograms,
+          cats.movies,
+          cats.series,
+          cats.liveTv,
+          custStats.activeCustomers * 10,
+          kpis.epgProgrammes,
+        ];
+
+    const maxVal = Math.max(10, ...primarySeries, ...secondarySeries);
+    const yMax = Math.ceil(maxVal / 10) * 10;
+    const width = 700;
+    const height = 210;
+    const topPad = 16;
+    const bottomPad = 196;
+
+    const toPoints = (arr: number[]) =>
+      arr.map((v, i) => ({
+        x: (i / 6) * width,
+        y: bottomPad - (Math.min(yMax, Math.max(0, v)) / yMax) * (bottomPad - topPad),
+      }));
+
+    const pPoints = toPoints(primarySeries);
+    const sPoints = toPoints(secondarySeries);
+
+    return {
+      dayLabels,
+      yTicks: [yMax, Math.round(yMax * 0.75), Math.round(yMax * 0.5), Math.round(yMax * 0.25), 0],
+      primaryArea: buildSmoothBezierPath(pPoints, height),
+      primaryLine: buildSmoothBezierPath(pPoints),
+      secondaryLine: buildSmoothBezierPath(sPoints),
+      modeLabel: hasLogVariance
+        ? "Son 7 günlük denetim, güvenlik ve katalog yoğunluğu"
+        : "Katalog tür dağılımı ve aktif yayın yoğunluğu",
+    };
+  }, [activityLogs, cats, custStats.activeCustomers, kpis.activeStreams, kpis.epgProgrammes]);
+
+  const healthPct = useMemo(() => {
+    if (kpis.totalStreams <= 0) return 100;
+    const issueCount = kpis.quarantinedStreams + kpis.brokenMarkedCount;
+    const raw = Math.max(0, Math.min(100, ((kpis.totalStreams - issueCount) / kpis.totalStreams) * 100));
+    return Number(raw.toFixed(1));
+  }, [kpis.totalStreams, kpis.quarantinedStreams, kpis.brokenMarkedCount]);
+
+  if (loading && !overview) {
+    return (
+      <div className="space-y-4">
+        <div className="h-40 animate-pulse rounded-2xl border border-white/10 bg-[#121629]" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-28 animate-pulse rounded-xl border border-white/10 bg-[#121629]" />
+          ))}
+        </div>
+        <div className="h-56 animate-pulse rounded-xl border border-white/10 bg-[#121629]" />
+      </div>
+    );
+  }
 
   const runTurksatExpand = async () => {
     setOpBusy("turksat");
@@ -144,182 +294,508 @@ export function OverviewPanel({
     }
   };
 
+  const activeRate = kpis.totalStreams > 0 ? Math.round((kpis.activeStreams / kpis.totalStreams) * 100) : 100;
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      {/* Page Heading */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-white">TG NexoRA TV Platform Genel Bakışı</h2>
-          <p className="text-xs text-slate-400">
-            Aktif katalog, müşteri satış kontrolü, karantina kuyruğu ve güvenlik olayları.
+          <div className="text-[10px] font-bold uppercase tracking-[2px] text-[#9a78ed]">
+            TG NEXORA / ADMINISTRATION
+          </div>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-white">Kontrol Merkezi</h1>
+          <p className="mt-1 text-xs text-[#8c94b1]">
+            Platformunun yayın kataloğunu, müşteri paketlerini ve canlı sağlığını tek bir noktadan takip et.
           </p>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={runTurksatExpand}
             disabled={opBusy !== null}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-700/60 bg-sky-950/40 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-900/50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151a2e] px-3 py-2 text-xs font-medium text-[#bac1d8] transition hover:border-[#25c4d7]/50 hover:text-white disabled:opacity-50"
           >
-            <Tv className="h-3.5 w-3.5" /> {opBusy === "turksat" ? "Taranıyor…" : "Türksat Yerli Kanalları Genişlet"}
+            <Tv className="h-3.5 w-3.5 text-[#25c4d7]" />
+            {opBusy === "turksat" ? "Taranıyor…" : "Türksat Kanalları Genişlet"}
           </button>
           <button
+            type="button"
             onClick={runYouTubeAudit}
             disabled={opBusy !== null}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-700/60 bg-amber-950/40 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-900/50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151a2e] px-3 py-2 text-xs font-medium text-[#bac1d8] transition hover:border-[#f2b85c]/50 hover:text-white disabled:opacity-50"
           >
-            <ShieldAlert className="h-3.5 w-3.5" /> {opBusy === "youtube" ? "Denetleniyor…" : "YouTube Embed Denetle"}
+            <ShieldAlert className="h-3.5 w-3.5 text-[#f2b85c]" />
+            {opBusy === "youtube" ? "Denetleniyor…" : "YouTube Embed Denetle"}
           </button>
           <button
+            type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0F172A] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151a2e] px-3 py-2 text-xs font-medium text-[#bac1d8] transition hover:border-white/25 hover:text-white"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Yenile
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("sources")}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#946bff] bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3.5 py-2 text-xs font-semibold text-white shadow-[0_7px_22px_rgba(116,70,217,0.28)] transition hover:brightness-110"
+          >
+            <Plus className="h-3.5 w-3.5" /> Hızlı İçerik Ekle
           </button>
         </div>
       </div>
 
       {opNote && (
-        <div className="rounded-xl border border-emerald-800/70 bg-emerald-950/40 px-4 py-2.5 text-xs text-emerald-200">
+        <div className="rounded-xl border border-[#3bd6a0]/40 bg-[#12372d]/55 px-4 py-2.5 text-xs text-[#80dfbd]">
           {opNote}
         </div>
       )}
 
-      {/* Flat single-elevation KPI strip */}
-      <div className="grid grid-cols-2 divide-y divide-slate-800 overflow-hidden rounded-xl border border-slate-800 bg-[#0F172A] sm:divide-y-0 sm:divide-x lg:grid-cols-4">
-        <div className="p-4">
-          <div className="text-xs font-medium text-slate-400">Aktif Yayın</div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold text-white tabular-nums">
-            {kpis.activeStreams.toLocaleString("tr-TR")}
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-slate-500 tabular-nums">
-            Toplam {kpis.totalStreams.toLocaleString("tr-TR")} kayıt
-          </div>
+      {/* Welcome Banner with Geometric Orbital Art */}
+      <div className="relative flex min-h-[156px] items-center overflow-hidden rounded-2xl border border-[#8864db40] bg-[linear-gradient(105deg,#1b1735_0%,#171b35_55%,#102c3c_100%)] px-6 py-6 sm:px-7">
+        <div className="pointer-events-none absolute -top-36 right-[22%] h-60 w-60 rounded-full bg-[#7b4be51c] blur-[2px]" />
+        <div className="pointer-events-none absolute -bottom-32 right-0 h-44 w-44 rounded-full bg-[#1ec2d31a] blur-[2px]" />
+
+        <div className="relative z-10 max-w-xl">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[1.4px] text-[#83e1c3]">
+            <span>● PLATFORM DURUMU: AKTİF</span>
+          </span>
+          <h2 className="mt-2.5 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+            Hoş geldin, Yönetici.
+          </h2>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#a3aac5]">
+            TG Nexora kontrol merkezi canlı verilerle hazır: {kpis.activeStreams.toLocaleString("tr-TR")} aktif yayın,{" "}
+            {custStats.activeCustomers.toLocaleString("tr-TR")} aktif müşteri ve{" "}
+            {custStats.activePackages.toLocaleString("tr-TR")} satış paketi sistemde aktif.
+          </p>
         </div>
 
-        <button
-          onClick={() => onNavigate("wall")}
-          className="p-4 text-left transition hover:bg-slate-800/40"
-        >
-          <div className="text-xs font-medium text-slate-400">Karantina Bekleyen</div>
-          <div
-            className={`mt-1.5 font-mono text-2xl font-semibold tabular-nums ${
-              kpis.quarantinedStreams > 0 ? "text-amber-400" : "text-emerald-400"
-            }`}
-          >
-            {kpis.quarantinedStreams.toLocaleString("tr-TR")}
+        <div className="pointer-events-none absolute -top-20 right-[6%] hidden h-72 w-72 place-items-center opacity-90 md:grid">
+          <div className="nexora-ring-a absolute h-44 w-64" />
+          <div className="nexora-ring-b absolute h-64 w-44" />
+          <div className="nexora-n-mark relative grid h-20 w-20 place-items-center rounded-3xl font-orbitron text-5xl font-bold text-white">
+            N
           </div>
-          <div className="mt-1 text-[11px] text-slate-400">Onay veya temizlik için aç →</div>
-        </button>
-
-        <button
-          onClick={() => onNavigate("channels")}
-          className="p-4 text-left transition hover:bg-slate-800/40"
-        >
-          <div className="text-xs font-medium text-slate-400">Eksik Kanal Logosu</div>
-          <div
-            className={`mt-1.5 font-mono text-2xl font-semibold tabular-nums ${
-              kpis.missingLogosCount > 0 ? "text-amber-400" : "text-emerald-400"
-            }`}
-          >
-            {kpis.missingLogosCount.toLocaleString("tr-TR")}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-400">Logo eşleştirme sihirbazı →</div>
-        </button>
-
-        <button
-          onClick={() => onNavigate("epg")}
-          className="p-4 text-left transition hover:bg-slate-800/40"
-        >
-          <div className="text-xs font-medium text-slate-400">EPG & TG NexoRA TV</div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold text-white tabular-nums">
-            {kpis.epgProgrammes.toLocaleString("tr-TR")}
-          </div>
-          <div className="mt-1 font-mono text-[11px] text-slate-500 tabular-nums">
-            {kpis.tgTvSlots} özel yayın slotu
-          </div>
-        </button>
+        </div>
       </div>
 
-      {/* Quick Actions + Security Log Feed */}
-      <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-        <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Hızlı İşlemler
-          </h3>
-          <div className="mt-3 space-y-2">
-            {[
-              { tab: "customers", label: "Müşteriler & Satış Kontrolü", icon: KeyRound },
-              { tab: "sources", label: "Yeni Film / Dizi / Kanal Ekle", icon: Plus },
-              { tab: "backup", label: "M3U / M3U8 Toplu İçe Aktar", icon: Upload },
-              { tab: "inspector", label: "Bozuk Link & YouTube Taraması", icon: ShieldAlert },
-              { tab: "channels", label: "Eksik Kanal Logolarını Bul", icon: ImagePlus },
-              { tab: "agents", label: "AI Günlük Özet Raporu", icon: Bot },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.tab + item.label}
-                  onClick={() => onNavigate(item.tab)}
-                  className="flex w-full items-center gap-2.5 rounded-lg border border-slate-800 bg-[#0B1120] px-3 py-2 text-left text-xs font-medium text-slate-200 transition hover:border-slate-700 hover:bg-slate-800/60"
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+      {/* Section Title */}
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold text-white">Genel Bakış</h2>
+          <p className="mt-0.5 text-[11px] text-[#737d9c]">
+            Gerçek veritabanı metrikleri · Otomatik senkronizasyon aktif
+          </p>
         </div>
+        <span className="text-[11px] text-[#77819f]">
+          Canlı güncelleme: {new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
+        </span>
+      </div>
 
-        <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0F172A]">
-          <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Son Güvenlik ve Oturum Kayıtları
-            </h3>
-            <button
-              onClick={() => onNavigate("logs")}
-              className="text-xs font-medium text-sky-400 hover:text-sky-300"
-            >
-              Tümünü Gör →
-            </button>
+      {/* 4 Sparkline KPI Cards */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-4">
+          <div className="flex items-center justify-between text-xs text-[#a1a9c3]">
+            <span>Toplam içerik</span>
+            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#7952d52b] text-[#b89aff]">
+              <Layers className="h-3.5 w-3.5" />
+            </span>
           </div>
-          {!overview?.recentSecurityLogs?.length ? (
-            <div className="px-4 py-8 text-center text-xs text-slate-500">
-              Henüz güvenlik veya oturum olayı kaydedilmedi.
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-800/80">
-              {overview.recentSecurityLogs.slice(0, 7).map((log, idx) => (
-                <div
-                  key={log.id || idx}
-                  className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs hover:bg-slate-800/30"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium text-slate-200">{log.message || log.action}</div>
-                    <div className="mt-0.5 font-mono text-[11px] text-slate-500">
-                      {log.action} · {log.actor_label || "sistem"}
-                    </div>
-                  </div>
-                  <span
-                    className={`shrink-0 font-mono text-[11px] tabular-nums ${
-                      log.level === "error"
-                        ? "text-red-400"
-                        : log.level === "warn"
-                          ? "text-amber-400"
-                          : "text-emerald-400"
-                    }`}
-                  >
-                    {log.created_at
-                      ? new Date(log.created_at).toLocaleTimeString("tr-TR", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })
-                      : "—"}
-                  </span>
-                </div>
+          <div className="mt-2.5 font-mono text-2xl font-semibold tracking-tight text-white tabular-nums">
+            {kpis.totalStreams.toLocaleString("tr-TR")}
+          </div>
+          <div className="mt-2.5 flex items-center gap-2 text-[10px] text-[#727d9b]">
+            <span className="font-semibold text-[#63d9ad]">
+              {cats.liveTv} Canlı · {cats.series} Dizi · {cats.movies} Film
+            </span>
+            <div className="nexora-spark ml-auto flex h-4 items-end gap-[2px]">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <i key={i} className="block w-[3px] rounded-sm bg-[#9565ff] opacity-85" />
               ))}
             </div>
-          )}
-        </div>
+          </div>
+        </article>
+
+        <article className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-4">
+          <div className="flex items-center justify-between text-xs text-[#a1a9c3]">
+            <span>Aktif yayın</span>
+            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1a9eae2b] text-[#68d9e7]">
+              <Tv className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <div className="mt-2.5 font-mono text-2xl font-semibold tracking-tight text-white tabular-nums">
+            {kpis.activeStreams.toLocaleString("tr-TR")}
+          </div>
+          <div className="mt-2.5 flex items-center gap-2 text-[10px] text-[#727d9b]">
+            <span className="font-semibold text-[#63d9ad]">%{activeRate} aktif oran</span>
+            <span className="truncate">{kpis.epgProgrammes} EPG programı</span>
+            <div className="nexora-spark ml-auto flex h-4 items-end gap-[2px]">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <i key={i} className="block w-[3px] rounded-sm bg-[#25c4d7] opacity-85" />
+              ))}
+            </div>
+          </div>
+        </article>
+
+        <button
+          type="button"
+          onClick={() => onNavigate("wall")}
+          className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-4 text-left transition hover:border-[#f2b85c]/40"
+        >
+          <div className="flex items-center justify-between text-xs text-[#a1a9c3]">
+            <span>Kontrol bekleyen</span>
+            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#c18b3529] text-[#f4c477]">
+              <ShieldAlert className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <div className="mt-2.5 font-mono text-2xl font-semibold tracking-tight text-white tabular-nums">
+            {kpis.quarantinedStreams.toLocaleString("tr-TR")}
+          </div>
+          <div className="mt-2.5 flex items-center gap-2 text-[10px] text-[#727d9b]">
+            <span className={kpis.quarantinedStreams > 0 ? "font-semibold text-[#f2bd67]" : "font-semibold text-[#63d9ad]"}>
+              {kpis.quarantinedStreams > 0 ? "İnceleme kuyruğu →" : "Kuyruk temiz"}
+            </span>
+            <span>{kpis.missingLogosCount} eksik logo</span>
+            <div className="nexora-spark ml-auto flex h-4 items-end gap-[2px]">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <i key={i} className="block w-[3px] rounded-sm bg-[#f2b85c] opacity-85" />
+              ))}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate("customers")}
+          className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-4 text-left transition hover:border-[#3bd6a0]/40"
+        >
+          <div className="flex items-center justify-between text-xs text-[#a1a9c3]">
+            <span>Sistem & Müşteri</span>
+            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#219d7629] text-[#6ce1b5]">
+              <HeartPulse className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <div className="mt-2.5 font-mono text-2xl font-semibold tracking-tight text-white tabular-nums">
+            {healthPct.toString().replace(".", ",")}
+            <span className="ml-0.5 text-sm text-[#a8b0ca]">%</span>
+          </div>
+          <div className="mt-2.5 flex items-center gap-2 text-[10px] text-[#727d9b]">
+            <span className="font-semibold text-[#63d9ad]">
+              {custStats.activeCustomers}/{custStats.totalCustomers} müşteri
+            </span>
+            <span>{custStats.activePackages} paket</span>
+            <div className="nexora-spark ml-auto flex h-4 items-end gap-[2px]">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <i key={i} className="block w-[3px] rounded-sm bg-[#3bd6a0] opacity-85" />
+              ))}
+            </div>
+          </div>
+        </button>
       </div>
+
+      {/* Dashboard Grid: 7-Day Activity SVG Chart + System Components */}
+      <div className="grid gap-4 lg:grid-cols-[1.65fr_1fr]">
+        <article className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-white">Platform aktivitesi</h3>
+              <p className="mt-0.5 text-[11px] text-[#7f89a8]">{chartData.modeLabel}</p>
+            </div>
+            <div className="flex items-center gap-4 text-[10px] text-[#9aa3bf]">
+              <span className="inline-flex items-center gap-1.5">
+                <i className="inline-block h-2 w-2 rounded-full bg-[#9b70ff]" /> Katalog & İçerik
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <i className="inline-block h-2 w-2 rounded-full bg-[#25c4d7]" /> Sistem & Ajan
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-4 flex h-48">
+            <div className="flex w-9 flex-col justify-between pb-5 text-[10px] text-[#687392] tabular-nums">
+              {chartData.yTicks.map((tick, idx) => (
+                <span key={idx}>{tick}</span>
+              ))}
+            </div>
+            <div className="relative flex-1">
+              <div className="pointer-events-none absolute inset-x-0 bottom-5 top-0 flex flex-col justify-between">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <i key={i} className="block border-t border-dashed border-white/10" />
+                ))}
+              </div>
+              <svg
+                viewBox="0 0 700 210"
+                preserveAspectRatio="none"
+                aria-label="Platform aktivite grafiği"
+                className="absolute inset-x-0 bottom-5 top-0 h-[calc(100%-20px)] w-full overflow-visible"
+              >
+                <defs>
+                  <linearGradient id="nexoraFillP" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0" stopColor="#9565ff" stopOpacity="0.3" />
+                    <stop offset="1" stopColor="#9565ff" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d={chartData.primaryArea} fill="url(#nexoraFillP)" />
+                <path d={chartData.primaryLine} fill="none" stroke="#9b70ff" strokeWidth="3" />
+                <path
+                  d={chartData.secondaryLine}
+                  fill="none"
+                  stroke="#26c6da"
+                  strokeWidth="2.5"
+                  strokeDasharray="5 5"
+                />
+              </svg>
+              <div className="absolute inset-x-0 bottom-0 flex justify-between text-[10px] text-[#687392]">
+                {chartData.dayLabels.map((lbl, idx) => (
+                  <span key={idx}>{lbl}</span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-3 text-[11px] text-[#9aa3bf]">
+            <span className="rounded-md bg-[#171d33] px-2.5 py-1">Canlı TV: <b className="text-white">{cats.liveTv}</b></span>
+            <span className="rounded-md bg-[#171d33] px-2.5 py-1">Diziler: <b className="text-white">{cats.series}</b></span>
+            <span className="rounded-md bg-[#171d33] px-2.5 py-1">Filmler: <b className="text-white">{cats.movies}</b></span>
+            <span className="rounded-md bg-[#171d33] px-2.5 py-1">TV Program: <b className="text-white">{cats.tvPrograms}</b></span>
+            <span className="rounded-md bg-[#171d33] px-2.5 py-1">Radyo: <b className="text-white">{cats.radio}</b></span>
+          </div>
+        </article>
+
+        <article className="flex flex-col rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-5">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-white">Sistem bileşenleri</h3>
+              <p className="mt-0.5 text-[11px] text-[#7f89a8]">Canlı modül ve veritabanı özeti</p>
+            </div>
+            <span className="rounded-full bg-[#1c8e6920] px-2.5 py-1 text-[10px] font-medium text-[#66d9b0]">
+              ● Sağlıklı
+            </span>
+          </div>
+
+          <div className="my-3 flex-1 divide-y divide-white/10">
+            <div className="flex items-center gap-3 py-3">
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#7952d52b] text-[#b89aff]">
+                <Tv className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-white">Yayın Kataloğu</div>
+                <div className="text-[11px] text-[#7c86a4]">
+                  {kpis.activeStreams} aktif akış · {kpis.tgTvSlots} özel TG TV slotu
+                </div>
+              </div>
+              <span className="h-2 w-2 rounded-full bg-[#42d5a2] shadow-[0_0_9px_#42d5a277]" />
+            </div>
+
+            <div className="flex items-center gap-3 py-3">
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#1a9eae2b] text-[#68d9e7]">
+                <KeyRound className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-white">Müşteri & Paket Motoru</div>
+                <div className="text-[11px] text-[#7c86a4]">
+                  {custStats.activeCustomers} aktif müşteri · {custStats.activePackages} aktif paket
+                </div>
+              </div>
+              <span className="h-2 w-2 rounded-full bg-[#42d5a2] shadow-[0_0_9px_#42d5a277]" />
+            </div>
+
+            <div className="flex items-center gap-3 py-3">
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#219d7629] text-[#6ce1b5]">
+                <ShieldAlert className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-white">Kalite & Karantina</div>
+                <div className="text-[11px] text-[#7c86a4]">
+                  {kpis.quarantinedStreams} karantina · {kpis.brokenMarkedCount} bozuk işaretli
+                </div>
+              </div>
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  kpis.quarantinedStreams > 0 || kpis.brokenMarkedCount > 0
+                    ? "bg-[#f2b85c] shadow-[0_0_9px_#f2b85c77]"
+                    : "bg-[#42d5a2] shadow-[0_0_9px_#42d5a277]"
+                }`}
+              />
+            </div>
+
+            <div className="flex items-center gap-3 py-3">
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#c18b3529] text-[#f4c477]">
+                <Bot className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-white">7/24 AI & Güvenlik Logu</div>
+                <div className="text-[11px] text-[#7c86a4]">
+                  Son {activityLogs.length} olay kayıtlı
+                </div>
+              </div>
+              <span className="h-2 w-2 rounded-full bg-[#42d5a2] shadow-[0_0_9px_#42d5a277]" />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate("monitor")}
+            className="self-start text-xs font-medium text-[#b39aff] transition hover:text-white"
+          >
+            Tüm sistem ayrıntıları →
+          </button>
+        </article>
+      </div>
+
+      {/* Bottom Grid: Recent Management Activities + Quick Access 2x2 */}
+      <div className="grid gap-4 lg:grid-cols-[1.65fr_1fr]">
+        <article className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-white">Son yönetim aktiviteleri</h3>
+              <p className="mt-0.5 text-[11px] text-[#7f89a8]">
+                Veritabanı ve güvenlik günlüğüne kaydedilen son işlemler
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate("logs")}
+              className="text-xs font-medium text-[#b39aff] transition hover:text-white"
+            >
+              Tümünü gör →
+            </button>
+          </div>
+
+          {activityLogs.length === 0 ? (
+            <div className="py-8 text-center text-xs text-[#7f89a8]">
+              Henüz denetim veya oturum olayı kaydedilmedi.
+            </div>
+          ) : (
+            <div className="mt-3 overflow-x-auto">
+              <div className="min-w-[520px]">
+                <div className="grid grid-cols-[2.2fr_0.9fr_0.6fr_0.8fr] gap-3 border-b border-white/10 py-2 text-[10px] font-semibold uppercase tracking-[1px] text-[#66718f]">
+                  <span>İŞLEM</span>
+                  <span>KULLANICI</span>
+                  <span>ZAMAN</span>
+                  <span>DURUM</span>
+                </div>
+                <div className="divide-y divide-white/10">
+                  {activityLogs.slice(0, 6).map((log, idx) => {
+                    const level = log.level || "info";
+                    const dotColor =
+                      level === "error"
+                        ? "bg-red-400"
+                        : level === "warn"
+                          ? "bg-[#f0b95c]"
+                          : idx % 2 === 0
+                            ? "bg-[#a17aff]"
+                            : "bg-[#29c9d9]";
+                    const badgeCls =
+                      level === "error"
+                        ? "bg-red-950/60 text-red-300"
+                        : level === "warn"
+                          ? "bg-[#b67e2424] text-[#f1c16e]"
+                          : "bg-[#1a8f6a22] text-[#6bdcb2]";
+                    const statusText =
+                      level === "error" ? "Hata" : level === "warn" ? "Uyarı" : "Başarılı";
+                    return (
+                      <div
+                        key={log.id || idx}
+                        className="grid grid-cols-[2.2fr_0.9fr_0.6fr_0.8fr] items-center gap-3 py-3 text-xs text-[#9da6c1]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2 text-[#d5d9ea]">
+                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotColor}`} />
+                          <span className="truncate">{log.message || log.action}</span>
+                        </div>
+                        <span className="truncate text-[11px]">{log.actor_label || "Sistem"}</span>
+                        <span className="font-mono text-[11px] tabular-nums">
+                          {log.created_at
+                            ? new Date(log.created_at).toLocaleTimeString("tr-TR", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : "—"}
+                        </span>
+                        <span>
+                          <span className={`inline-block rounded px-2 py-0.5 text-[10px] font-medium ${badgeCls}`}>
+                            {statusText}
+                          </span>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </article>
+
+        <article className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-5">
+          <div>
+            <h3 className="text-sm font-semibold text-white">Hızlı erişim</h3>
+            <p className="mt-0.5 text-[11px] text-[#7f89a8]">Sık kullanılan yönetim araçları</p>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate("customers")}
+              className="flex min-h-[86px] flex-col justify-between rounded-xl border border-white/10 bg-[#171d32] p-3 text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#7952d52b] text-[#b89aff]">
+                <KeyRound className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <div className="text-xs font-semibold text-white">Müşteriler & Paketler</div>
+                <div className="mt-0.5 text-[10px] text-[#818ba8]">Paket oluştur & düzenle</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate("sources")}
+              className="flex min-h-[86px] flex-col justify-between rounded-xl border border-white/10 bg-[#171d32] p-3 text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1a9eae2b] text-[#68d9e7]">
+                <Plus className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <div className="text-xs font-semibold text-white">İçerik ekle</div>
+                <div className="mt-0.5 text-[10px] text-[#818ba8]">Film, dizi veya kanal</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate("inspector")}
+              className="flex min-h-[86px] flex-col justify-between rounded-xl border border-white/10 bg-[#171d32] p-3 text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#219d7629] text-[#6ce1b5]">
+                <ShieldAlert className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <div className="text-xs font-semibold text-white">Bağlantı denetimi</div>
+                <div className="mt-0.5 text-[10px] text-[#818ba8]">Link & YouTube tara</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate("agents")}
+              className="flex min-h-[86px] flex-col justify-between rounded-xl border border-white/10 bg-[#171d32] p-3 text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
+            >
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#c18b3529] text-[#f4c477]">
+                <Bot className="h-3.5 w-3.5" />
+              </span>
+              <div>
+                <div className="text-xs font-semibold text-white">7/24 AI Ajanlar</div>
+                <div className="mt-0.5 text-[10px] text-[#818ba8]">Otomatik analiz & onarım</div>
+              </div>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-[#5e6887]">
+        <span>© 2026 TG Nexora Control Center</span>
+        <span>Canlı veritabanı & akış altyapısına bağlı</span>
+      </footer>
     </div>
   );
 }

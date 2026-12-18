@@ -85,6 +85,7 @@ export function buildAdminOverview() {
   const recentSecurityLogs = (store.audit_logs || [])
     .filter((l: any) => l.source === "security" || String(l.action || "").startsWith("auth."))
     .slice(0, 15);
+  const recentAuditLogs = (store.audit_logs || []).slice(0, 15);
 
   const scheduleRows = Array.isArray(store.tg_tv_schedule) ? store.tg_tv_schedule : [];
   const epgCount = Array.isArray(store.epg_programmes) ? store.epg_programmes.length : 0;
@@ -103,6 +104,7 @@ export function buildAdminOverview() {
     platformCoverage,
     weakCategories,
     recentSecurityLogs,
+    recentAuditLogs,
   };
 }
 

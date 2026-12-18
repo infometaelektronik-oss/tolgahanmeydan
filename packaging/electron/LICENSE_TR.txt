@@ -1,0 +1,6 @@
+TG NEXORA TV KULLANIM VE LİSANS KOŞULLARI
+
+1. Bu yazılım ("TG NexoRA TV"), yalnızca yetkili kullanıcı erişim koduna sahip abonelerin kişisel ve ticari olmayan izleme kullanımı için sağlanmaktadır.
+2. Yazılımın tersine mühendislik yapılması, lisans korumasının aşılması veya yetkisiz çoğaltılıp dağıtılması yasaktır.
+3. Uygulama yalnızca hata ayıklama amacıyla yerel günlük dosyalarını cihazınızın kullanıcı günlük klasörüne kaydeder ve hiçbir kişisel parolayı düz metin olarak saklamaz.
+4. Kurulumu devam ettirerek bu koşulları kabul etmiş sayılırsınız.

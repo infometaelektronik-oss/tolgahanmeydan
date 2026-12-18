@@ -12,7 +12,9 @@ import {
   Sun,
   Contrast,
   Zap,
+  Sparkles as GuideIcon,
 } from "lucide-react";
+import { triggerWelcomeOnboarding } from "@/components/tg/WelcomeOnboardingModal";
 
 type Slider = { id: string; label: string; value: number; min?: number; max?: number; icon?: any };
 
@@ -359,8 +361,29 @@ export function SettingsView({
             <Languages className="mr-1 inline h-3 w-3" /> Sistem
           </div>
           <div className="mt-1 text-white/70">
-            TG NexoRA TV v3.0 · Dolby Atmos™ Sertifikalı · 4K HDR10+ Hazır
+            TG NexoRA TV v1.0 · Dolby Atmos™ Sertifikalı · 4K HDR10+ Hazır
           </div>
+          {(() => {
+            const guideKey = key();
+            const isFocus = focusedKey === guideKey;
+            return (
+              <button
+                type="button"
+                ref={(el) => registerRef(guideKey, el)}
+                data-focus-key={guideKey}
+                tabIndex={-1}
+                onClick={() => triggerWelcomeOnboarding()}
+                className={`mt-3 inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                  isFocus
+                    ? "neon-ring border-purple-300 bg-purple-600 text-white"
+                    : "border-purple-400/40 bg-purple-500/20 text-purple-100 hover:bg-purple-500/30"
+                }`}
+              >
+                <GuideIcon className="h-3.5 w-3.5" />
+                Karşılama &amp; iOS Kurulum Rehberi
+              </button>
+            );
+          })()}
         </div>
       </Section>
       </div>

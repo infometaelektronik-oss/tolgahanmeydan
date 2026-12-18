@@ -5,10 +5,15 @@
 // - Replaces vertical YouTube Shorts (#shorts) in TOD / Netflix / Tabii / BluTV with verified 16:9 horizontal videos
 // - Keeps Live TV channels OUT of VOD Education/Belgesel and seeds verified 16:9 YouTube Eğitim & Belgesel VOD items
 
+import fs from "node:fs";
+import path from "node:path";
 import { loadStore, saveStore } from "../db/native-db.ts";
 import { deleteStreamsFromSql, upsertStreamsBatchToSql } from "./cloudsql-sync.server.ts";
 import { isStreamPermanentlyDeleted } from "./deleted-blocklist.server.ts";
 import { getChannelLogo } from "./turkishChannelLogos.ts";
+import { getChannelPool } from "./tgtv-pools.ts";
+import { TV_PROGRAM_EPISODES } from "../data/tvProgramEpisodes.ts";
+import { EPG_CHANNEL_CATALOG } from "./epg.server.ts";
 
 const LINEAR_CINEMA_RE =
   /(^|\b)([şs]aban\s*tv|omaro\s*klam(\s*tv)?|vizon(\s*(action|komedi|dizi|aile|prime|west|gold|4k))?|anadolu\s*sinema|movie\s*(vizyon|yerli|platin|smart|türk|action|pl[au]s|family|comedy|classic)?|klam\s*tv(\s*2)?|sony\s*(türk|sinema|pembe|channel)|cine\s*\d|filmbox|film\s*screen|tabii\s*tv|tv4\b|bbc\s*first|sinema\s*tv|sine\s*tv|fil\s*tv|d[\s-]*smart\s*sinema|be[iı]n\s*movies|tivibu\s*sinema)(\b|$)/i;
@@ -861,6 +866,368 @@ export async function normalizeCatalogAndRepairs(syncSql = false): Promise<{
         ),
     );
     if (store.tg_tv_schedule.length !== prevLen) changed = true;
+  }
+
+  // 12. Restore curated full Movies (Classic Foreign MP4, Modern Yerli Sinema, Yeşilçam Classics) if missing or falsely blocked
+  const moviePools = [
+    ...getChannelPool("tgtv-sinema").map((m, i) => ({
+      ...m,
+      id: `movie-classic-${m.poster_url.split("/").pop()?.replace(/\.[a-z0-9]+$/i, "") || i}`,
+      subCategory: "Klasik Yabancı",
+      country: "ABD",
+      isForeign: true,
+      year: 1940 + i,
+      rating: 8.1,
+    })),
+    ...getChannelPool("tgtv-sinema2").map((m, i) => ({
+      ...m,
+      id: `movie-yerli-${m.poster_url.split("/").pop()?.replace(/\.[a-z0-9]+$/i, "") || i}`,
+      subCategory: "Yerli Sinema",
+      country: "Türkiye",
+      isForeign: false,
+      year: 2005 + (i % 15),
+      rating: 8.4,
+    })),
+    ...getChannelPool("tgtv-yesilcam").map((m, i) => ({
+      ...m,
+      id: `movie-yesilcam-${m.poster_url.split("/").pop()?.replace(/\.[a-z0-9]+$/i, "") || i}`,
+      subCategory: "Yeşilçam Klasikleri",
+      country: "Türkiye",
+      isForeign: false,
+      year: 1975 + i,
+      rating: 8.9,
+    })),
+  ];
+
+  for (const m of moviePools) {
+    if (!m.stream_url) continue;
+    const cleanTitle = m.title.replace(/^Yeşilçam Klasikleri:\s*/i, "").trim();
+    const existing = store.user_streams.find(
+      (x: any) =>
+        x &&
+        !x.deleted_at &&
+        (x.id === m.id ||
+          (x.category === "Movies" &&
+            (x.poster_url === m.poster_url || String(x.title || "").toLowerCase() === cleanTitle.toLowerCase()))),
+    );
+    if (!existing) {
+      if (isStreamPermanentlyDeleted({ id: m.id, title: cleanTitle, source_url: m.stream_url, category: "Movies" })) {
+        continue;
+      }
+      const rec = {
+        id: m.id,
+        title: cleanTitle,
+        category: "Movies",
+        sub_category: m.subCategory,
+        channel_group: m.subCategory,
+        source_url: m.stream_url,
+        poster_url: m.poster_url,
+        backdrop_url: m.poster_url,
+        description: m.description,
+        stream_type: "MP4",
+        country: m.country,
+        is_foreign: m.isForeign,
+        release_year: m.year,
+        imdb_rating: m.rating,
+        is_active: true,
+        status: "active",
+        quarantine_reason: null,
+        failure_count: 0,
+        last_error: null,
+        published_at: now,
+        updated_at: now,
+      };
+      store.user_streams.push(rec);
+      touched.push(rec);
+      repairedChannels++;
+      changed = true;
+    } else if (!existing.manual_lock && (existing.is_active === false || existing.quarantine_reason === "youtube_embed_blocked")) {
+      existing.is_active = true;
+      existing.status = "active";
+      existing.quarantine_reason = null;
+      existing.failure_count = 0;
+      existing.last_error = null;
+      existing.updated_at = now;
+      touched.push(existing);
+      repairedChannels++;
+      changed = true;
+    }
+  }
+
+  // 13. Restore curated Turkish Series catalog from src/data/seriesEpisodesFull.json (62+ series)
+  try {
+    const fullEpisodesPath = path.resolve(process.cwd(), "src/data/seriesEpisodesFull.json");
+    if (fs.existsSync(fullEpisodesPath)) {
+      const fullEpisodes = JSON.parse(fs.readFileSync(fullEpisodesPath, "utf-8")) as Record<
+        string,
+        Array<{ n: number; v: string; t: string; m: number }>
+      >;
+      const SERIES_SUBCAT_BY_ID: Record<string, { title: string; sub: string; year: number }> = {
+        "tr-dizi-arka-sokaklar": { title: "Arka Sokaklar", sub: "Kanal D", year: 2006 },
+        "tr-dizi-yargi": { title: "Yargı", sub: "Kanal D", year: 2021 },
+        "tr-dizi-inci-taneleri": { title: "İnci Taneleri", sub: "Kanal D", year: 2024 },
+        "series-kuzey-guney": { title: "Kuzey Güney", sub: "Kanal D", year: 2011 },
+        "tr-dizi-vatanim-sensin": { title: "Vatanım Sensin", sub: "Kanal D", year: 2016 },
+        "tr-dizi-oyle-bir-gecer-zaman-ki": { title: "Öyle Bir Geçer Zaman Ki", sub: "Kanal D", year: 2010 },
+        "tr-dizi-hekimoglu": { title: "Hekimoğlu", sub: "Kanal D", year: 2019 },
+        "tr-dizi-gunesin-kizlari": { title: "Güneşin Kızları", sub: "Kanal D", year: 2015 },
+        "tr-dizi-afili-ask": { title: "Afili Aşk", sub: "Kanal D", year: 2019 },
+        "tr-dizi-esref-ruya": { title: "Eşref Rüya", sub: "Kanal D", year: 2025 },
+        "tr-dizi-annem-ankara": { title: "Annem Ankara", sub: "Kanal D", year: 2024 },
+        "tr-dizi-uzak-sehir": { title: "Uzak Şehir", sub: "Kanal D", year: 2024 },
+        "tr-dizi-kizilcik-serbeti": { title: "Kızılcık Şerbeti", sub: "Show TV", year: 2022 },
+        "tr-dizi-icerde": { title: "İçerde", sub: "Show TV", year: 2016 },
+        "tr-dizi-cukur": { title: "Çukur", sub: "Show TV", year: 2017 },
+        "tr-dizi-deha": { title: "Deha", sub: "Show TV", year: 2024 },
+        "tr-dizi-sandik-kokusu": { title: "Sandık Kokusu", sub: "Show TV", year: 2023 },
+        "tr-dizi-aile": { title: "Aile", sub: "Show TV", year: 2023 },
+        "tr-dizi-ramo": { title: "Ramo", sub: "Show TV", year: 2020 },
+        "tr-dizi-siyah-kalp": { title: "Siyah Kalp", sub: "Show TV", year: 2024 },
+        "tr-dizi-yali-capkini": { title: "Yalı Çapkını", sub: "Star TV", year: 2022 },
+        "tr-dizi-kiralik-ask": { title: "Kiralık Aşk", sub: "Star TV", year: 2015 },
+        "tr-dizi-sana-soz": { title: "Sana Söz", sub: "Star TV", year: 2021 },
+        "tr-dizi-sefirin-kizi": { title: "Sefirin Kızı", sub: "Star TV", year: 2019 },
+        "tr-dizi-medcezir": { title: "Medcezir", sub: "Star TV", year: 2013 },
+        "tr-dizi-istanbullu-gelin": { title: "İstanbullu Gelin", sub: "Star TV", year: 2017 },
+        "tr-dizi-fazilet-hanim": { title: "Fazilet Hanım ve Kızları", sub: "Star TV", year: 2017 },
+        "tr-dizi-ada-masali": { title: "Ada Masalı", sub: "Star TV", year: 2021 },
+        "tr-dizi-kral-kaybederse": { title: "Kral Kaybederse", sub: "Star TV", year: 2025 },
+        "tr-dizi-sahipsizler": { title: "Sahipsizler", sub: "Star TV", year: 2024 },
+        "tr-dizi-kurulus-osman": { title: "Kuruluş Osman", sub: "ATV", year: 2019 },
+        "tr-dizi-edho": { title: "Eşkıya Dünyaya Hükümdar Olmaz", sub: "ATV", year: 2015 },
+        "tr-dizi-kardeslerim": { title: "Kardeşlerim", sub: "ATV", year: 2021 },
+        "series-bir-zamanlar-cukurova": { title: "Bir Zamanlar Çukurova", sub: "ATV", year: 2018 },
+        "tr-dizi-bir-gece-masali": { title: "Bir Gece Masalı", sub: "ATV", year: 2024 },
+        "tr-dizi-hercai": { title: "Hercai", sub: "ATV", year: 2019 },
+        "tr-dizi-destan": { title: "Destan", sub: "ATV", year: 2021 },
+        "tr-dizi-marasli": { title: "Maraşlı", sub: "ATV", year: 2021 },
+        "tr-dizi-ates-kuslari": { title: "Ateş Kuşları", sub: "ATV", year: 2023 },
+        "tr-dizi-can-borcu": { title: "Can Borcu", sub: "ATV", year: 2024 },
+        "tr-dizi-kardelenler": { title: "Kardelenler", sub: "ATV", year: 2025 },
+        "tr-dizi-gonul-dagi": { title: "Gönül Dağı", sub: "TRT 1", year: 2020 },
+        "tr-dizi-teskilat": { title: "Teşkilat", sub: "TRT 1", year: 2021 },
+        "tr-dizi-dirilis-ertugrul": { title: "Diriliş Ertuğrul", sub: "TRT 1", year: 2014 },
+        "series-leyla-ile-mecnun": { title: "Leyla ile Mecnun", sub: "TRT 1", year: 2011 },
+        "tr-dizi-mehmed-fetihler-sultani": { title: "Mehmed: Fetihler Sultanı", sub: "TRT 1", year: 2024 },
+        "tr-dizi-kudus-fatihi": { title: "Kudüs Fatihi Selahaddin Eyyubi", sub: "TRT 1", year: 2023 },
+        "tr-dizi-masumlar-apartmani": { title: "Masumlar Apartmanı", sub: "TRT 1", year: 2020 },
+        "tr-dizi-seksenler": { title: "Seksenler", sub: "TRT 1", year: 2012 },
+        "tr-dizi-bir-zamanlar-istanbul": { title: "Bir Zamanlar İstanbul", sub: "TRT 1", year: 2025 },
+        "tr-dizi-kizil-goncalar": { title: "Kızıl Goncalar", sub: "NOW", year: 2023 },
+        "tr-dizi-son-yaz": { title: "Son Yaz", sub: "NOW", year: 2021 },
+        "tr-dizi-savasci": { title: "Savaşçı", sub: "NOW", year: 2017 },
+        "tr-dizi-ask-yeniden": { title: "Aşk Yeniden", sub: "NOW", year: 2015 },
+        "tr-dizi-inadina-ask": { title: "İnadına Aşk", sub: "NOW", year: 2015 },
+        "tr-dizi-kefaret": { title: "Kefaret", sub: "NOW", year: 2020 },
+        "tr-dizi-leyla": { title: "Leyla: Hayat… Aşk… Adalet…", sub: "NOW", year: 2024 },
+        "tr-dizi-kurtlar-vadisi": { title: "Kurtlar Vadisi", sub: "Efsaneler", year: 2003 },
+        "tr-dizi-ezel": { title: "Ezel", sub: "Efsaneler", year: 2009 },
+        "tr-dizi-poyraz-karayel": { title: "Poyraz Karayel", sub: "Efsaneler", year: 2015 },
+        "tr-dizi-behzat-c": { title: "Behzat Ç.", sub: "Efsaneler", year: 2010 },
+        "tr-dizi-avrupa-yakasi": { title: "Avrupa Yakası", sub: "Efsaneler", year: 2004 },
+      };
+
+      for (const [seriesId, eps] of Object.entries(fullEpisodes)) {
+        if (!Array.isArray(eps) || eps.length === 0 || !eps[0]?.v) continue;
+        const meta = SERIES_SUBCAT_BY_ID[seriesId];
+        if (!meta) continue;
+        const sourceUrl = `https://www.youtube.com/watch?v=${eps[0].v}`;
+        const posterPath = `/assets/posters/${seriesId}.jpg`;
+        const existing = store.user_streams.find(
+          (x: any) =>
+            x &&
+            !x.deleted_at &&
+            (x.id === seriesId || (x.category === "Series" && String(x.title || "").toLowerCase() === meta.title.toLowerCase())),
+        );
+        if (!existing) {
+          if (isStreamPermanentlyDeleted({ id: seriesId, title: meta.title, source_url: sourceUrl, category: "Series" })) {
+            continue;
+          }
+          const rec = {
+            id: seriesId,
+            title: meta.title,
+            category: "Series",
+            sub_category: meta.sub,
+            channel_group: meta.sub,
+            source_url: sourceUrl,
+            poster_url: posterPath,
+            backdrop_url: posterPath,
+            description: `${meta.sub} · ${eps.length} bölüm tam arşiv — ${eps[0].t}`,
+            stream_type: "MP4",
+            country: "Türkiye",
+            is_foreign: false,
+            release_year: meta.year,
+            imdb_rating: 8.5,
+            is_active: true,
+            status: "active",
+            quarantine_reason: null,
+            failure_count: 0,
+            last_error: null,
+            published_at: now,
+            updated_at: now,
+          };
+          store.user_streams.push(rec);
+          touched.push(rec);
+          repairedChannels++;
+          changed = true;
+        } else if (!existing.manual_lock && (existing.is_active === false || existing.quarantine_reason === "youtube_embed_blocked")) {
+          existing.is_active = true;
+          existing.status = "active";
+          existing.quarantine_reason = null;
+          existing.failure_count = 0;
+          existing.last_error = null;
+          existing.updated_at = now;
+          touched.push(existing);
+          repairedChannels++;
+          changed = true;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("[CatalogRepair] series restore warning:", (err as Error)?.message || err);
+  }
+
+  // 14. Restore curated TV Programs from src/data/tvProgramEpisodes.ts
+  const TV_PROGRAM_META: Record<string, { title: string; sub: string; year: number }> = {
+    "tvprog-masterchef-turkiye": { title: "MasterChef Türkiye", sub: "Yarışma", year: 2024 },
+    "tvprog-survivor-turkiye": { title: "Survivor Türkiye", sub: "Yarışma", year: 2024 },
+    "tvprog-kim-milyoner": { title: "Kim Milyoner Olmak İster?", sub: "Yarışma", year: 2024 },
+    "tvprog-guldur-guldur": { title: "Güldür Güldür Show", sub: "Komedi & Talk Show", year: 2024 },
+    "tvprog-cghb-2": { title: "Çok Güzel Hareketler 2", sub: "Komedi & Talk Show", year: 2024 },
+    "tvprog-konusanlar": { title: "Konuşanlar", sub: "Komedi & Talk Show", year: 2024 },
+    "tvprog-beyaz-show": { title: "Beyaz Show", sub: "Komedi & Talk Show", year: 2018 },
+    "tvprog-ibrahim-selim": { title: "İbrahim Selim ile Bu Gece", sub: "Komedi & Talk Show", year: 2024 },
+    "tvprog-gel-konusalim": { title: "Gel Konuşalım", sub: "Gündüz Kuşağı", year: 2024 },
+    "tvprog-muge-anli": { title: "Müge Anlı ile Tatlı Sert", sub: "Gündüz Kuşağı", year: 2024 },
+    "tvprog-esra-erol": { title: "Esra Erol'da", sub: "Gündüz Kuşağı", year: 2024 },
+    "tvprog-yemekteyiz": { title: "Zuhal Topal'la Yemekteyiz", sub: "Gündüz Kuşağı", year: 2024 },
+    "tvprog-gelinim-mutfakta": { title: "Gelinim Mutfakta", sub: "Gündüz Kuşağı", year: 2024 },
+    "tvprog-arda-mutfagi": { title: "Arda'nın Mutfağı", sub: "Yaşam & Mutfak", year: 2024 },
+    "tvprog-teke-tek": { title: "Teke Tek", sub: "Haber & Tartışma", year: 2024 },
+    "tvprog-tarafsiz-bolge": { title: "Tarafsız Bölge", sub: "Haber & Tartışma", year: 2024 },
+    "tvprog-pelinin-ciftligi": { title: "Pelin Çift ile Gündem Ötesi", sub: "Kültür & Tarih", year: 2024 },
+    "tvprog-o-ses-turkiye": { title: "O Ses Türkiye", sub: "Yarışma", year: 2024 },
+    "tvprog-sarkilar-bizi-soyler": { title: "Şarkılar Bizi Söyler", sub: "Müzik & Eğlence", year: 2024 },
+    "tvprog-acik-ekran": { title: "Açık Ekran", sub: "Haber & Tartışma", year: 2024 },
+  };
+  for (const [progId, eps] of Object.entries(TV_PROGRAM_EPISODES)) {
+    if (!Array.isArray(eps) || eps.length === 0 || !eps[0]?.videoUrl) continue;
+    const ep0 = eps[0];
+    const meta = TV_PROGRAM_META[progId] || {
+      title: ep0.title.split("|")[0]?.trim() || progId,
+      sub: "TV Programları",
+      year: 2024,
+    };
+    const existing = store.user_streams.find((x: any) => x && !x.deleted_at && x.id === progId);
+    if (!existing) {
+      if (isStreamPermanentlyDeleted({ id: progId, title: meta.title, source_url: ep0.videoUrl, category: "TV Programs" })) {
+        continue;
+      }
+      const rec = {
+        id: progId,
+        title: meta.title,
+        category: "TV Programs",
+        sub_category: meta.sub,
+        channel_group: meta.sub,
+        source_url: ep0.videoUrl,
+        poster_url: ep0.thumbnailUrl || "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png",
+        backdrop_url: ep0.thumbnailUrl || "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png",
+        description: `${meta.sub} · ${eps.length} bölüm arşiv`,
+        stream_type: "MP4",
+        country: "Türkiye",
+        is_foreign: false,
+        release_year: meta.year,
+        imdb_rating: 8.2,
+        is_active: true,
+        status: "active",
+        quarantine_reason: null,
+        failure_count: 0,
+        last_error: null,
+        published_at: now,
+        updated_at: now,
+      };
+      store.user_streams.push(rec);
+      touched.push(rec);
+      repairedChannels++;
+      changed = true;
+    } else if (!existing.manual_lock && (existing.is_active === false || existing.quarantine_reason === "youtube_embed_blocked")) {
+      existing.is_active = true;
+      existing.status = "active";
+      existing.quarantine_reason = null;
+      existing.failure_count = 0;
+      existing.last_error = null;
+      existing.updated_at = now;
+      touched.push(existing);
+      repairedChannels++;
+      changed = true;
+    }
+  }
+
+  // 15. Ensure core Turkish & Global Live TV channels from EPG_CHANNEL_CATALOG exist
+  //     (protects clean installs or wiped stores so TRT 1, ATV, Kanal D, Haber, Spor, Belgesel, Çocuk are always available)
+  const inferLiveSubCategory = (ch: { key: string; name: string; badge: string; category: "local" | "foreign" }): string => {
+    const text = `${ch.key} ${ch.name} ${ch.badge}`.toLowerCase();
+    if (ch.category === "foreign") {
+      if (text.includes("news") || text.includes("finance")) return "Yabancı Haber";
+      return "Yabancı TV";
+    }
+    if (text.includes("spor")) return "Spor";
+    if (text.includes("çocuk") || text.includes("cocuk")) return "Çocuk";
+    if (text.includes("belgesel") || text === "tlc" || text === "dmax" || text.includes("tlc ") || text.includes("dmax ")) return "Belgesel";
+    if (text.includes("sinema") || text.includes("film screen")) return "Sinema";
+    if (text.includes("haber") || text.includes("ntv") || text.includes("cnn") || text.includes("halk") || text.includes("24") || text.includes("bloomberg") || text.includes("cnbc")) {
+      return "Haber";
+    }
+    return "Ulusal";
+  };
+
+  for (const ch of EPG_CHANNEL_CATALOG) {
+    if (!ch.fallbackUrl) continue;
+    const isForeign = ch.category === "foreign";
+    const normTarget = ch.name.trim().toLowerCase();
+    const existing = store.user_streams.find((x: any) => {
+      if (!x || x.deleted_at || x.category !== "Live TV") return false;
+      const t = String(x.title || "").trim().toLowerCase();
+      if (t === normTarget || x.id === `epg-live-${ch.key}`) return true;
+      return ch.streamMatch.some((m) => t === m || t === `${m} hd`);
+    });
+    if (existing) continue;
+
+    const primaryUrl =
+      ch.key === "trt1" ? "https://trt.daioncdn.net/trt-1/master.m3u8?app=web" : ch.fallbackUrl;
+    const subCategory = inferLiveSubCategory(ch);
+    if (isStreamPermanentlyDeleted({ id: `epg-live-${ch.key}`, title: ch.name, source_url: primaryUrl, category: "Live TV" })) {
+      continue;
+    }
+    const localLogo = getChannelLogo(ch.name, null, isForeign) || "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png";
+    const rec = {
+      id: `epg-live-${ch.key}`,
+      title: ch.name,
+      category: "Live TV",
+      sub_category: subCategory,
+      channel_group: subCategory,
+      source_url: primaryUrl,
+      backup_urls: ch.key === "trt1" ? ["https://trt.daioncdn.net/trt-1/master_720.m3u8?app=clean"] : [],
+      poster_url: localLogo,
+      logo_url: localLogo,
+      backdrop_url: localLogo,
+      description: `${ch.name} canlı yayını · ${ch.badge}`,
+      stream_type: "HLS",
+      country: isForeign ? "Global" : "Türkiye",
+      is_foreign: isForeign,
+      is_active: true,
+      status: "active",
+      quarantine_reason: null,
+      failure_count: 0,
+      last_error: null,
+      sort_order: ch.rank,
+      published_at: now,
+      updated_at: now,
+    };
+    store.user_streams.push(rec);
+    touched.push(rec);
+    repairedChannels++;
+    changed = true;
   }
 
   if (changed) {

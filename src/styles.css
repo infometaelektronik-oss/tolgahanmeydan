@@ -172,6 +172,42 @@
     25% { opacity: 0.95; transform: scale(1.1) rotate(22deg); }
     38% { opacity: 0.3; transform: scale(0.7) rotate(45deg); }
   }
+
+  /* TG Nexora Control Center (Admin) decorative utilities */
+  .nexora-ring-a {
+    border: 1px solid rgba(165, 138, 255, 0.34);
+    border-radius: 9999px;
+    box-shadow: 0 0 55px rgba(136, 87, 255, 0.14);
+    transform: rotate(-30deg);
+    animation: nexora-orbit-a 14s ease-in-out infinite;
+  }
+  .nexora-ring-b {
+    border: 1px solid rgba(57, 201, 215, 0.28);
+    border-radius: 9999px;
+    transform: rotate(55deg);
+    animation: nexora-orbit-b 18s ease-in-out infinite;
+  }
+  .nexora-n-mark {
+    background: linear-gradient(145deg, #a57aff, #4e37a5);
+    box-shadow: 0 0 70px rgba(134, 86, 255, 0.48);
+    transform: rotate(-10deg);
+  }
+  @keyframes nexora-orbit-a {
+    0%, 100% { transform: rotate(-30deg) scale(1); }
+    50% { transform: rotate(-22deg) scale(1.03); }
+  }
+  @keyframes nexora-orbit-b {
+    0%, 100% { transform: rotate(55deg) scale(1); }
+    50% { transform: rotate(63deg) scale(0.97); }
+  }
+  .nexora-spark i:nth-child(1) { height: 35%; }
+  .nexora-spark i:nth-child(2) { height: 60%; }
+  .nexora-spark i:nth-child(3) { height: 45%; }
+  .nexora-spark i:nth-child(4) { height: 80%; }
+  .nexora-spark i:nth-child(5) { height: 55%; }
+  .nexora-spark i:nth-child(6) { height: 95%; }
+  .nexora-spark i:nth-child(7) { height: 70%; }
+  .nexora-spark i:nth-child(8) { height: 100%; }
 }
 
 /* Force YouTube API iframes to fill full container width & height */

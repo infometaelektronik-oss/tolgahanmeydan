@@ -90,10 +90,10 @@ export function AgentTabBanner({ tabScope, tabTitle, onAgentFinished }: Props) {
   };
 
   return (
-    <div className="mb-4 rounded-xl border border-slate-800 bg-[#0F172A] px-4 py-3">
+    <div className="mb-4 rounded-xl border border-white/10 bg-[#121629] px-4 py-3 shadow-[0_8px_24px_rgba(9,11,20,0.35)]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-[#0B1120] text-sky-400">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#9565ff]/35 bg-[#171c32] text-[#b89aff]">
             {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />}
           </div>
           <div className="min-w-0 flex-1">
@@ -103,23 +103,23 @@ export function AgentTabBanner({ tabScope, tabTitle, onAgentFinished }: Props) {
                 {tabTitle ? <span>{` · ${tabTitle}`}</span> : null}
               </span>
               <span className="text-slate-600">·</span>
-              <span className={enabled ? "font-medium text-emerald-400" : "font-medium text-amber-400"}>
+              <span className={enabled ? "font-medium text-[#3bd6a0]" : "font-medium text-[#f2b85c]"}>
                 <span>{enabled ? "Otomatik İzleme Açık" : "Duraklatıldı"}</span>
               </span>
               {lastRun ? (
                 <span className="inline-flex items-center gap-2">
                   <span className="text-slate-600">·</span>
-                  <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                  <span className="font-mono text-[11px] text-[#8c94b1] tabular-nums">
                     {`Son: ${new Date(lastRun.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} · ${lastRun.scannedCount} taranan / ${lastRun.fixedCount} onarım`}
                   </span>
                 </span>
               ) : null}
             </div>
-            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+            <p className="mt-0.5 truncate text-[11px] text-[#8c94b1]">
               <span>
                 {toast ||
                   lastRun?.summary ||
-                  "Bu sekmedeki verileri otomatik tarar, tutarsızlıkları onarır ve Cloud SQL denetim günlüğüne kaydeder."}
+                  "Bu sekmedeki verileri otomatik tarar, tutarsızlıkları onarır ve veritabanı denetim günlüğüne kaydeder."}
               </span>
             </p>
           </div>
@@ -132,8 +132,8 @@ export function AgentTabBanner({ tabScope, tabTitle, onAgentFinished }: Props) {
             disabled={toggling}
             className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
               enabled
-                ? "border-emerald-700/60 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/50"
-                : "border-slate-700 bg-[#0B1120] text-slate-400 hover:text-slate-200"
+                ? "border-[#3bd6a0]/40 bg-[#12372d]/55 text-[#80dfbd] hover:bg-[#12372d]/80"
+                : "border-white/10 bg-[#171c32] text-[#8c94b1] hover:text-white"
             }`}
           >
             <Power className="h-3.5 w-3.5" />
@@ -144,7 +144,7 @@ export function AgentTabBanner({ tabScope, tabTitle, onAgentFinished }: Props) {
             type="button"
             onClick={handleRunNow}
             disabled={running}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#946bff] bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3 py-1.5 text-[11px] font-semibold text-white shadow-[0_6px_18px_rgba(116,70,217,0.28)] transition hover:brightness-110 disabled:opacity-50"
           >
             {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
             <span>{running ? "Taranıyor…" : "Şimdi Tara / Onar"}</span>
@@ -153,10 +153,10 @@ export function AgentTabBanner({ tabScope, tabTitle, onAgentFinished }: Props) {
       </div>
 
       {lastRun && lastRun.status === "ok" && toast ? (
-        <div className="mt-2 flex items-center gap-1.5 border-t border-slate-800 pt-2 text-[11px] text-emerald-300">
+        <div className="mt-2 flex items-center gap-1.5 border-t border-white/10 pt-2 text-[11px] text-[#80dfbd]">
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">{toast}</span>
-          <ShieldCheck className="ml-auto h-3.5 w-3.5 shrink-0 text-slate-500" />
+          <ShieldCheck className="ml-auto h-3.5 w-3.5 shrink-0 text-[#8c94b1]" />
         </div>
       ) : null}
     </div>

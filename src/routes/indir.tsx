@@ -17,6 +17,7 @@ import {
   Tv,
 } from "lucide-react";
 import { detectRuntimePlatform, type RuntimePlatformInfo } from "@/lib/platform.client";
+import { resolveApiUrl } from "@/lib/customer-session.client";
 import heroShowcaseImg from "@/assets/images/tg_nexora_devices_showcase_1796600722798.jpg";
 
 export const Route = createFileRoute("/indir")({
@@ -139,7 +140,7 @@ function IndirShowcasePage() {
     };
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
 
-    fetch("/api/public/showcase")
+    fetch(resolveApiUrl("/api/public/showcase"))
       .then((r) => r.json())
       .then((json) => {
         if (json?.ok) setData(json);
@@ -291,6 +292,12 @@ function IndirShowcasePage() {
               </div>
             )}
 
+            {detectedPlatformId === "windows" && (
+              <p className="max-w-lg rounded-xl border border-amber-500/30 bg-amber-950/30 px-4 py-2.5 text-xs leading-relaxed text-amber-200">
+                Windows uyarı verirse &quot;Daha fazla bilgi&quot; ardından &quot;Yine de çalıştır&quot; seçeneğini kullanın.
+              </p>
+            )}
+
             <div className="flex flex-wrap gap-x-6 gap-y-2 pt-2 font-mono text-xs text-slate-400">
               <span>Windows · macOS · Linux</span>
               <span>Android · Android TV / OTT</span>
@@ -407,6 +414,12 @@ function IndirShowcasePage() {
                     </div>
 
                     <div className="mt-5 space-y-2.5">
+                      {plat.id === "windows" && (
+                        <p className="rounded-lg border border-amber-500/25 bg-amber-950/25 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                          Windows uyarı verirse &quot;Daha fazla bilgi&quot; ardından &quot;Yine de çalıştır&quot; seçeneğini kullanın.
+                        </p>
+                      )}
+
                       <div className="flex flex-wrap items-center gap-2">
                         {plat.id === "web" ? (
                           <button

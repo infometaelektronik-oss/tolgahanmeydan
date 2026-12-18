@@ -1,7 +1,7 @@
 {
   "name": "tg-nexora-tv",
   "private": true,
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "TG NexoRA TV — Otonom Çoklu Platform Yayın ve Yönetim Sistemi",
   "type": "module",
   "scripts": {

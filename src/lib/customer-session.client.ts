@@ -25,12 +25,50 @@ export type CustomerGateState = {
   authenticated: boolean;
   expired: boolean;
   suspended: boolean;
+  networkError?: boolean;
   reason?: string;
   contactMessage?: string;
   renewalUrl?: string;
   renewalPhone?: string;
   customer: CustomerEntitlement | null;
 };
+
+const SERVER_URL_STORAGE_KEY = "tg_nexora_server_url";
+
+export function getConfiguredServerUrl(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const desktop = (window as unknown as { tgDesktop?: { serverUrl?: string } }).tgDesktop;
+    const fromDesktop = typeof desktop?.serverUrl === "string" ? desktop.serverUrl.trim() : "";
+    if (fromDesktop && /^https:\/\//i.test(fromDesktop)) {
+      return fromDesktop.replace(/\/+$/, "");
+    }
+    const fromEnv = String(import.meta.env.VITE_SERVER_URL || "").trim();
+    if (fromEnv && /^https:\/\//i.test(fromEnv)) {
+      return fromEnv.replace(/\/+$/, "");
+    }
+    const fromStorage = String(window.localStorage.getItem(SERVER_URL_STORAGE_KEY) || "").trim();
+    if (fromStorage && /^https:\/\//i.test(fromStorage)) {
+      return fromStorage.replace(/\/+$/, "");
+    }
+  } catch {
+    // ignore storage/bridge access errors
+  }
+  return "";
+}
+
+export function resolveApiUrl(input: RequestInfo | URL): RequestInfo | URL {
+  if (typeof input !== "string" || !input.startsWith("/")) {
+    return input;
+  }
+  if (typeof window !== "undefined" && window.location.protocol !== "http:" && window.location.protocol !== "https:") {
+    const base = getConfiguredServerUrl();
+    if (base) {
+      return `${base}${input}`;
+    }
+  }
+  return input;
+}
 
 function clearLegacyStoredToken(): void {
   try {
@@ -77,10 +115,26 @@ export async function customerFetch(input: RequestInfo | URL, init: RequestInit 
     headers.set("Authorization", `Bearer ${token}`);
     headers.set("x-customer-token", token);
   }
-  return fetch(input, { ...init, credentials: "include", headers });
+  return fetch(resolveApiUrl(input), { ...init, credentials: "include", headers });
 }
 
 export async function fetchCustomerStatus(): Promise<CustomerGateState> {
+  if (
+    typeof window !== "undefined" &&
+    window.location.protocol !== "http:" &&
+    window.location.protocol !== "https:" &&
+    !getConfiguredServerUrl()
+  ) {
+    return {
+      gateEnabled: true,
+      authenticated: false,
+      expired: false,
+      suspended: false,
+      networkError: true,
+      reason: "Uygulama yerel çevrimdışı paketten açıldı ve henüz canlı yayın sunucusuna bağlı değil.",
+      customer: null,
+    };
+  }
   try {
     const res = await customerFetch("/api/customer/me", { cache: "no-store" });
     if (!res.ok) {
@@ -99,6 +153,8 @@ export async function fetchCustomerStatus(): Promise<CustomerGateState> {
       authenticated: false,
       expired: false,
       suspended: false,
+      networkError: true,
+      reason: "Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.",
       customer: null,
     };
   }

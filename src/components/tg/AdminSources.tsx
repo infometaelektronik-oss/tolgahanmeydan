@@ -3,6 +3,7 @@ import type { ErrorInfo, ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Activity,
+  Bell,
   Bot,
   Calendar,
   ChevronRight,
@@ -350,17 +351,36 @@ export function AdminSources({
     );
   }
 
+  const userInitials = useMemo(() => {
+    const raw = (adminUser || "TY").trim();
+    const parts = raw.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return raw.slice(0, 2).toUpperCase() || "TY";
+  }, [adminUser]);
+
+  const quarantinedCount = overview?.kpis.quarantinedStreams ?? 0;
+  const brokenCount = overview?.kpis.brokenMarkedCount ?? 0;
+  const hasSystemAlert = quarantinedCount > 0 || brokenCount > 0;
+
   const sidebarNav = (
-    <nav className="space-y-4 px-2.5 py-3">
+    <nav className="space-y-4 px-3 py-2">
       {NAV_GROUPS.map((grp) => (
         <div key={grp.group}>
-          <div className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="mb-1.5 px-2.5 text-[9px] font-bold uppercase tracking-[1.7px] text-[#68718f]">
             {grp.group}
           </div>
           <div className="space-y-0.5">
             {grp.items.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
+              const badgeCount =
+                item.id === "wall" && quarantinedCount > 0
+                  ? quarantinedCount
+                  : item.id === "inspector" && brokenCount > 0
+                    ? brokenCount
+                    : item.id === "content" && streams.length > 0
+                      ? streams.length
+                      : null;
               return (
                 <button
                   key={item.id}
@@ -369,14 +389,19 @@ export function AdminSources({
                     setTab(item.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition ${
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
                     active
-                      ? "border border-sky-500/40 bg-sky-600/20 text-white"
-                      : "border border-transparent text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+                      ? "bg-gradient-to-r from-[#7049d733] to-[#7049d70a] text-white shadow-[inset_2px_0_#9b70ff]"
+                      : "text-[#9da5c1] hover:bg-[#1a2038] hover:text-white"
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-sky-400" : "text-slate-500"}`} />
-                  <span className="truncate">{item.label}</span>
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? "text-[#b696ff]" : "text-[#8c94b1]"}`} />
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {badgeCount !== null ? (
+                    <span className="shrink-0 rounded bg-[#724bdc33] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#bd9fff] tabular-nums">
+                      {badgeCount.toLocaleString("tr-TR")}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
@@ -386,114 +411,196 @@ export function AdminSources({
     </nav>
   );
 
-  return (
-    <div className="flex min-h-screen w-full flex-col bg-[#090E1A] text-slate-100">
-      {/* Desktop Application Titlebar Chrome (Windows/macOS/Linux Studio Style) */}
-      <div className="sticky top-0 z-30 flex h-11 items-center justify-between border-b border-slate-800 bg-[#0D1526] px-3 lg:px-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="hidden items-center gap-1.5 sm:flex" aria-hidden="true">
-            <span className="h-2.5 w-2.5 rounded-full bg-red-500/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80" />
-          </div>
-          <button
-            onClick={() => setMobileMenuOpen(true)}
-            className="rounded-md border border-slate-700 bg-slate-900 p-1 text-slate-300 lg:hidden"
-            aria-label="Menü"
-          >
-            <Menu className="h-4 w-4" />
-          </button>
-          <img
-            src={LOGO_URL}
-            alt="TG NexoRA TV"
-            className="h-6 w-6 rounded border border-slate-700 bg-black object-contain"
-          />
-          <div className="flex items-center gap-2 truncate text-xs">
-            <span className="font-semibold tracking-tight text-white">TG NexoRA TV Yönetim Studio</span>
-            <span className="hidden text-slate-600 md:inline">|</span>
-            <span className="hidden truncate text-[11px] text-slate-400 md:inline">
-              <span>{activeMeta.group}</span>{" "}
-              <ChevronRight className="inline h-3 w-3 text-slate-600" />{" "}
-              <span>{activeMeta.label}</span>
-            </span>
-          </div>
+  const sidebarBottom = (
+    <div className="mt-auto border-t border-white/10 p-3.5">
+      <div className="mb-3.5 rounded-xl border border-[#7955cb44] bg-[radial-gradient(ellipse_at_top_right,rgba(107,69,186,0.22),transparent_70%),#17172d] p-3.5">
+        <div className="flex items-center gap-2 text-[#b697ff]">
+          <Sparkles className="h-4 w-4" />
+          <strong className="text-xs font-semibold text-white">Nexora AI Asistan</strong>
         </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 rounded-md border border-purple-500/40 bg-purple-950/30 px-2.5 py-1 text-[11px] font-medium text-purple-200 transition hover:bg-purple-900/40"
-            title="Ana Uygulamaya Dön"
-          >
-            <Home className="h-3 w-3" /> <span className="hidden sm:inline">Ana Uygulama</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => setTab("customers")}
-            className={`hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition sm:inline-flex ${
-              tab === "customers"
-                ? "border-sky-500 bg-sky-600/20 text-sky-200"
-                : "border-slate-700 bg-slate-900 text-slate-300 hover:text-white"
-            }`}
-          >
-            <UserCheck className="h-3 w-3" /> Müşteriler
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("monitor")}
-            className="hidden items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-emerald-300 hover:bg-slate-800 md:inline-flex"
-          >
-            <Monitor className="h-3 w-3" /> Cloud SQL + 7/24 Ajan
-          </button>
-          {statusSlot}
-          {adminUser && (
-            <span className="hidden rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-[11px] text-slate-300 md:inline">
-              {adminUser}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-red-700 hover:text-red-300"
-          >
-            <LogOut className="h-3 w-3" /> Çıkış
-          </button>
-        </div>
+        <p className="mt-1 text-[10px] leading-relaxed text-[#8992b0]">
+          Sistem durumunu, yayınları ve katalog sağlığını analiz etmeye hazır.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setTab("agents");
+            setMobileMenuOpen(false);
+          }}
+          className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#b89aff] transition hover:text-white"
+        >
+          <span>Asistanı Aç</span>
+          <span aria-hidden="true">↗</span>
+        </button>
       </div>
 
-      <div className="flex min-h-0 flex-1">
-        {/* Desktop Explorer Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-slate-800 bg-[#0D1526] lg:flex lg:flex-col">
-          <div className="flex-1 overflow-y-auto">{sidebarNav}</div>
-          <div className="border-t border-slate-800 px-4 py-2.5 text-[11px] text-slate-400">
-            <span className="font-mono font-semibold text-sky-300 tabular-nums">
-              {streams.length.toLocaleString("tr-TR")}
-            </span>{" "}
-            kayıtlı içerik
-          </div>
-        </aside>
+      <div className="flex items-center gap-2.5 px-1">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4f75a8] to-[#7448bb] text-[11px] font-bold text-white">
+          {userInitials}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-xs font-semibold text-white">{adminUser || "Yönetici"}</div>
+          <div className="text-[10px] text-[#818ba9]">Super Admin</div>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          title="Oturumu Kapat"
+          className="rounded-lg p-1.5 text-[#9ba4c1] transition hover:bg-white/10 hover:text-red-300"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
 
-        {/* Mobile Drawer */}
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <div className="fixed inset-0 bg-black/70" onClick={() => setMobileMenuOpen(false)} />
-            <aside className="relative z-10 flex w-64 flex-col border-r border-slate-800 bg-[#0D1526]">
-              <div className="flex h-11 items-center justify-between border-b border-slate-800 px-4">
-                <span className="text-xs font-semibold text-white">TG NexoRA TV Studio</span>
-                <button
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="flex-1 overflow-y-auto">{sidebarNav}</div>
-            </aside>
+  return (
+    <div className="flex min-h-screen w-full bg-[#090b14] text-[#f1f3ff]">
+      {/* Desktop Explorer Sidebar */}
+      <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-gradient-to-b from-[#101427] via-[#0c1020] to-[#0b0e1b] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+        <div className="flex items-center gap-3 px-5 pb-4 pt-5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#a06bff] to-[#5634bc] font-orbitron text-lg font-bold text-white shadow-[0_8px_25px_rgba(116,71,217,0.3)]">
+            N
           </div>
-        )}
+          <div className="min-w-0">
+            <div className="text-sm font-bold tracking-[1.5px] text-white">TG NEXORA</div>
+            <div className="mt-0.5 text-[8px] font-medium tracking-[2.4px] text-[#8990b0]">
+              CONTROL CENTER
+            </div>
+          </div>
+        </div>
+
+        <div className="mx-4 mb-3 flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#171d33] px-3 py-2.5 text-xs text-[#cbd0e7]">
+          <span className="status-dot-live h-2 w-2 shrink-0 rounded-full bg-[#3bd6a0]" />
+          <span className="truncate font-medium">Platform yönetimi</span>
+          <span className="ml-auto font-mono text-[10px] text-[#8c94b1] tabular-nums">
+            {streams.length.toLocaleString("tr-TR")}
+          </span>
+        </div>
+
+        <div className="flex-1 overflow-y-auto">{sidebarNav}</div>
+        {sidebarBottom}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-[#03040ac9]" onClick={() => setMobileMenuOpen(false)} />
+          <aside className="relative z-10 flex w-72 flex-col border-r border-white/10 bg-gradient-to-b from-[#101427] via-[#0c1020] to-[#0b0e1b]">
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#a06bff] to-[#5634bc] font-orbitron text-sm font-bold text-white">
+                  N
+                </div>
+                <div>
+                  <div className="text-xs font-bold tracking-[1.3px] text-white">TG NEXORA</div>
+                  <div className="text-[8px] tracking-[2px] text-[#8990b0]">CONTROL CENTER</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg p-1.5 text-[#8c94b1] hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto pt-2">{sidebarNav}</div>
+            {sidebarBottom}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Sticky Glass Topbar */}
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-white/10 bg-[#0b0e1bba] px-4 backdrop-blur-xl lg:px-7">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="rounded-lg border border-white/10 bg-[#151a2e] p-2 text-[#c6cce0] lg:hidden"
+              aria-label="Menü"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <img
+              src={LOGO_URL}
+              alt="TG NexoRA TV"
+              className="h-7 w-7 shrink-0 rounded-lg border border-white/10 bg-black object-contain lg:hidden"
+            />
+            <div className="flex min-w-0 items-center gap-2 truncate text-xs text-[#8790ad]">
+              <span className="hidden sm:inline">Yönetim Merkezi</span>
+              <span className="hidden text-[#525c7c] sm:inline">/</span>
+              <span className="hidden truncate md:inline">{activeMeta.group}</span>
+              <ChevronRight className="hidden h-3 w-3 shrink-0 text-[#525c7c] md:inline" />
+              <span className="truncate font-medium text-[#e2e5f5]">{activeMeta.label}</span>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#9565ff]/40 bg-[#7049d71f] px-3 py-1.5 text-[11px] font-medium text-[#d8c8ff] transition hover:bg-[#7049d738]"
+              title="Ana Uygulamaya Dön"
+            >
+              <Home className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Ana Uygulama</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setTab("customers")}
+              className={`hidden items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-medium transition sm:inline-flex ${
+                tab === "customers"
+                  ? "border-[#946bff] bg-[#7049d733] text-white"
+                  : "border-white/10 bg-[#151a2e] text-[#cbd0e7] hover:border-[#9565ff]/50 hover:text-white"
+              }`}
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              <span>Müşteriler & Paketler</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab("monitor")}
+              className="hidden items-center gap-2 rounded-full border border-[#2f9b7a44] bg-[#12372d55] px-3 py-1.5 text-[11px] font-medium text-[#80dfbd] transition hover:bg-[#12372d88] xl:inline-flex"
+            >
+              <span className="status-dot-live h-2 w-2 rounded-full bg-[#3bd6a0]" />
+              <span>Tüm sistemler çalışıyor</span>
+            </button>
+
+            {statusSlot}
+
+            <button
+              type="button"
+              onClick={() => setTab("logs")}
+              title="Sistem ve Güvenlik Bildirimleri"
+              className="relative rounded-lg border border-white/10 bg-[#151a2e] p-2 text-[#aeb6d0] transition hover:border-white/20 hover:text-white"
+            >
+              <Bell className="h-4 w-4" />
+              {hasSystemAlert ? (
+                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ff7588]" />
+              ) : null}
+            </button>
+
+            <div className="hidden h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#4f75a8] to-[#7448bb] text-[11px] font-bold text-white md:flex">
+              {userInitials}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#151a2e] px-2.5 py-1.5 text-[11px] font-medium text-[#cbd0e7] transition hover:border-red-500/50 hover:text-red-300"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Çıkış</span>
+            </button>
+          </div>
+        </header>
 
         {/* Workspace Viewport */}
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-7">
           {/* 7/24 Otonom Yapay Zeka Ajanı — Her Sekmede Sabit Kontrol Şeridi */}
           <AdminTabErrorBoundary key={`banner-${tab}`} tabLabel={`${activeMeta.label} Ajanı`}>
             <AgentTabBanner
@@ -588,26 +695,26 @@ export function AdminSources({
             <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
               <section
                 ref={formPanelRef}
-                className="rounded-xl border border-slate-800 bg-[#0F172A] p-5 lg:sticky lg:top-16 lg:self-start"
+                className="rounded-xl border border-white/10 bg-[#121629] p-5 lg:sticky lg:top-20 lg:self-start"
               >
-                <div className="mb-4 border-b border-slate-800 pb-3">
+                <div className="mb-4 border-b border-white/10 pb-3">
                   <h2 className="text-base font-semibold text-white">Yeni İçerik Ekle</h2>
-                  <p className="text-xs text-slate-400">Film, dizi, canlı TV veya radyo akışı ekleyin.</p>
+                  <p className="text-xs text-[#8c94b1]">Film, dizi, canlı TV veya radyo akışı ekleyin.</p>
                 </div>
 
                 <div className="space-y-3">
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-medium text-slate-400">Tür</span>
+                    <span className="mb-1.5 block text-[11px] font-medium text-[#8c94b1]">Tür</span>
                     <div className="flex flex-wrap gap-1.5">
                       {TYPE_OPTIONS.map((c) => (
                         <button
                           key={c.id}
                           type="button"
                           onClick={() => setForm((f) => ({ ...f, type: c.id }))}
-                          className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
+                          className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                             form.type === c.id
-                              ? "border-sky-500 bg-sky-600/20 text-white"
-                              : "border-slate-700 bg-[#0B1120] text-slate-400 hover:text-slate-200"
+                              ? "border-[#946bff] bg-[#7049d733] text-white"
+                              : "border-white/10 bg-[#171c32] text-[#8c94b1] hover:text-white"
                           }`}
                         >
                           {c.label}
@@ -623,12 +730,12 @@ export function AdminSources({
                     ["category", "Alt Kategori / Platform", "Örn: Spor, Belgesel, EBA TV"],
                   ] as const).map(([name, label, placeholder]) => (
                     <label key={name} className="block">
-                      <span className="mb-1 block text-[11px] font-medium text-slate-400">{label}</span>
+                      <span className="mb-1 block text-[11px] font-medium text-[#8c94b1]">{label}</span>
                       <input
                         value={form[name]}
                         onChange={(e) => setForm((f) => ({ ...f, [name]: e.target.value }))}
                         placeholder={placeholder}
-                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+                        className="w-full rounded-lg border border-white/10 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
                       />
                     </label>
                   ))}
@@ -642,25 +749,25 @@ export function AdminSources({
                   <button
                     onClick={submitQuickAdd}
                     disabled={busy}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#946bff] bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_7px_22px_rgba(116,70,217,0.22)] transition hover:brightness-110 disabled:opacity-50"
                   >
                     <Plus className="h-4 w-4" /> {busy ? "Ekleniyor…" : "İçeriği Kaydet"}
                   </button>
                 </div>
               </section>
 
-              <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#0F172A]">
-                <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3 text-xs text-slate-300">
+              <section className="overflow-hidden rounded-xl border border-white/10 bg-[#121629]">
+                <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-xs text-[#cbd0e7]">
                   <span className="font-semibold text-white">Kayıtlı Yayınlar</span>
-                  <span className="font-mono text-slate-400 tabular-nums">
+                  <span className="font-mono text-[#8c94b1] tabular-nums">
                     {streams.length.toLocaleString("tr-TR")} içerik
                   </span>
                 </div>
-                <div className="divide-y divide-slate-800/80">
+                <div className="divide-y divide-white/10">
                   {streams.slice(0, 60).map((stream, i) => (
                     <div
                       key={stream.id}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-800/30"
+                      className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-white/[0.03]"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <img
@@ -669,13 +776,13 @@ export function AdminSources({
                           alt={stream.title}
                           className={
                             stream.category === "Live TV" || stream.category === "Radio"
-                              ? "h-10 w-14 shrink-0 rounded border border-slate-700 bg-black object-contain p-0.5"
-                              : "h-10 w-8 shrink-0 rounded border border-slate-700 object-cover"
+                              ? "h-10 w-14 shrink-0 rounded border border-white/10 bg-black object-contain p-0.5"
+                              : "h-10 w-8 shrink-0 rounded border border-white/10 object-cover"
                           }
                         />
                         <div className="min-w-0">
                           <div className="truncate text-xs font-medium text-white">{stream.title}</div>
-                          <div className="truncate font-mono text-[11px] text-slate-500">
+                          <div className="truncate font-mono text-[11px] text-[#8c94b1]">
                             <span>{stream.category}</span>
                             {stream.subCategory ? <span>{` · ${stream.subCategory}`}</span> : null}
                           </div>
@@ -687,8 +794,8 @@ export function AdminSources({
                           data-focus-key={`admin-play-${i}`}
                           tabIndex={-1}
                           onClick={() => onPick(streamToMedia(stream))}
-                          className={`rounded border border-slate-700 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800 ${
-                            focusedKey === `admin-play-${i}` ? "border-sky-500 text-sky-300" : ""
+                          className={`rounded border border-white/10 bg-[#171c32] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-[#9565ff]/60 hover:text-white ${
+                            focusedKey === `admin-play-${i}` ? "border-[#9565ff] text-[#b89aff]" : ""
                           }`}
                         >
                           Oynat
@@ -708,7 +815,7 @@ export function AdminSources({
                               setError(e instanceof Error ? e.message : "Silinemedi");
                             }
                           }}
-                          className="rounded border border-slate-800 px-2 py-1 text-[11px] text-red-400 hover:bg-red-950/40"
+                          className="rounded border border-white/10 px-2 py-1 text-[11px] text-red-400 hover:bg-red-950/40"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

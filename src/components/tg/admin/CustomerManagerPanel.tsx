@@ -6,7 +6,9 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  CopyPlus,
   Database,
+  Edit3,
   Infinity as InfinityIcon,
   KeyRound,
   Lock,
@@ -65,6 +67,7 @@ type CustomerPackage = {
   allowedSubCategories: string[];
   allowedFeatures: string[];
   description?: string | null;
+  isActive?: boolean;
 };
 
 type GateConfig = {
@@ -171,13 +174,17 @@ export function CustomerManagerPanel() {
 
   // Package modal state
   const [pkgModalOpen, setPkgModalOpen] = useState(false);
+  const [editingPkg, setEditingPkg] = useState<CustomerPackage | null>(null);
+  const [customSubInput, setCustomSubInput] = useState("");
   const [pkgForm, setPkgForm] = useState({
     name: "",
     durationDays: 30,
     unlimited: false,
     maxDevices: 2,
-    priceLabel: "299 TL / Ay",
+    priceLabel: "₺299 / Ay",
     description: "",
+    isActive: true,
+    applyToExistingCustomers: true,
     allowedCategories: ["Live TV", "Movies", "Series", "TV Programs", "Radio"] as string[],
     allowedSubCategories: [] as string[],
     allowedFeatures: ["live-tv", "movies", "series", "radio", "epg", "tgtv", "ai-assistant"] as string[],
@@ -411,6 +418,121 @@ export function CustomerManagerPanel() {
     }
   };
 
+  const openCreatePackage = (cloneFrom?: CustomerPackage) => {
+    setEditingPkg(null);
+    setCustomSubInput("");
+    if (cloneFrom) {
+      const isUnl = cloneFrom.durationDays >= 36500;
+      setPkgForm({
+        name: `${cloneFrom.name} (Kopya)`,
+        durationDays: isUnl ? 30 : cloneFrom.durationDays,
+        unlimited: isUnl,
+        maxDevices: cloneFrom.maxDevices,
+        priceLabel: cloneFrom.priceLabel || "₺299 / Ay",
+        description: cloneFrom.description || "",
+        isActive: cloneFrom.isActive !== false,
+        applyToExistingCustomers: false,
+        allowedCategories: [...(cloneFrom.allowedCategories || [])],
+        allowedSubCategories: [...(cloneFrom.allowedSubCategories || [])],
+        allowedFeatures: [...(cloneFrom.allowedFeatures || [])],
+      });
+    } else {
+      setPkgForm({
+        name: "",
+        durationDays: 30,
+        unlimited: false,
+        maxDevices: 2,
+        priceLabel: "₺299 / Ay",
+        description: "",
+        isActive: true,
+        applyToExistingCustomers: false,
+        allowedCategories: ["Live TV", "Movies", "Series", "TV Programs", "Radio"],
+        allowedSubCategories: [],
+        allowedFeatures: ["live-tv", "movies", "series", "radio", "epg", "tgtv", "ai-assistant"],
+      });
+    }
+    setPkgModalOpen(true);
+  };
+
+  const openEditPackage = (pkg: CustomerPackage) => {
+    const isUnl = pkg.durationDays >= 36500;
+    setEditingPkg(pkg);
+    setCustomSubInput("");
+    setPkgForm({
+      name: pkg.name,
+      durationDays: isUnl ? 30 : pkg.durationDays,
+      unlimited: isUnl,
+      maxDevices: pkg.maxDevices,
+      priceLabel: pkg.priceLabel || (isUnl ? "∞ Sınırsız" : "₺299 / Ay"),
+      description: pkg.description || "",
+      isActive: pkg.isActive !== false,
+      applyToExistingCustomers: true,
+      allowedCategories: [...(pkg.allowedCategories || [])],
+      allowedSubCategories: [...(pkg.allowedSubCategories || [])],
+      allowedFeatures: [...(pkg.allowedFeatures || [])],
+    });
+    setPkgModalOpen(true);
+  };
+
+  const handleTogglePackageActive = async (pkg: CustomerPackage) => {
+    setBusyId(`pkg-toggle-${pkg.id}`);
+    try {
+      await adminJson("/api/admin/packages", {
+        method: "POST",
+        body: JSON.stringify({
+          id: pkg.id,
+          slug: pkg.slug,
+          name: pkg.name,
+          description: pkg.description || "",
+          durationDays: pkg.durationDays,
+          unlimited: pkg.durationDays >= 36500,
+          maxDevices: pkg.maxDevices,
+          priceLabel: pkg.priceLabel || "₺299 / Ay",
+          allowedCategories: pkg.allowedCategories,
+          allowedSubCategories: pkg.allowedSubCategories,
+          allowedFeatures: pkg.allowedFeatures,
+          isActive: pkg.isActive === false,
+        }),
+      });
+      notify(`"${pkg.name}" ${pkg.isActive === false ? "yayına alındı" : "pasife çekildi"}.`);
+      await loadAll();
+    } catch (err: any) {
+      notify(err?.message || "Paket durumu değiştirilemedi.", "err");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSyncPackageCustomers = async (pkg: CustomerPackage) => {
+    setBusyId(`pkg-sync-${pkg.id}`);
+    try {
+      const json = await adminJson(`/api/admin/packages/${pkg.id}/sync-customers`, {
+        method: "POST",
+        body: JSON.stringify({ previousName: pkg.name }),
+      });
+      notify(`"${pkg.name}" izinleri ${json.updatedCount || 0} bağlı müşteriye uygulandı.`);
+      await loadAll();
+    } catch (err: any) {
+      notify(err?.message || "Müşterilere senkronize edilemedi.", "err");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeletePackage = async (pkg: CustomerPackage) => {
+    setConfirmRowAction(null);
+    setBusyId(`pkg-del-${pkg.id}`);
+    try {
+      await adminJson(`/api/admin/packages/${pkg.id}`, { method: "DELETE" });
+      notify(`"${pkg.name}" paketi kalıcı olarak silindi.`);
+      await loadAll();
+    } catch (err: any) {
+      notify(err?.message || "Paket silinemedi.", "err");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleSavePackage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pkgForm.name.trim()) return;
@@ -419,12 +541,18 @@ export function CustomerManagerPanel() {
       await adminJson("/api/admin/packages", {
         method: "POST",
         body: JSON.stringify({
+          ...(editingPkg ? { id: editingPkg.id, slug: editingPkg.slug, previousName: editingPkg.name } : {}),
           ...pkgForm,
           durationDays: pkgForm.unlimited ? 36500 : pkgForm.durationDays,
         }),
       });
-      notify(`Paket şablonu "${pkgForm.name}" kaydedildi.`);
+      notify(
+        editingPkg
+          ? `Paket "${pkgForm.name}" güncellendi${pkgForm.applyToExistingCustomers ? " ve bağlı müşterilere uygulandı" : ""}.`
+          : `Yeni paket "${pkgForm.name}" oluşturuldu.`,
+      );
       setPkgModalOpen(false);
+      setEditingPkg(null);
       await loadAll();
     } catch (err: any) {
       notify(err?.message || "Paket kaydedilemedi.", "err");
@@ -518,15 +646,15 @@ export function CustomerManagerPanel() {
           </span>
           <button
             type="button"
-            onClick={() => setPkgModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0F172A] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+            onClick={() => openCreatePackage()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/40 bg-[#151a2e] px-3 py-1.5 text-xs font-medium text-purple-200 hover:bg-purple-900/30"
           >
-            <Package className="h-3.5 w-3.5 text-sky-400" /> Yeni Paket Şablonu
+            <Package className="h-3.5 w-3.5 text-purple-300" /> Yeni Paket Oluştur
           </button>
           <button
             type="button"
             onClick={() => openCreateCustomer()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg shadow-purple-700/25 hover:brightness-110"
           >
             <UserPlus className="h-3.5 w-3.5" /> Yeni Müşteri Ekle
           </button>
@@ -674,31 +802,153 @@ export function CustomerManagerPanel() {
         </div>
       </div>
 
-      {/* Package Presets */}
-      <div className="grid gap-3 md:grid-cols-3">
-        {packages.map((p) => (
-          <div key={p.slug} className="flex flex-col justify-between rounded-xl border border-slate-800 bg-[#0F172A] p-4">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-white">{p.name}</span>
-                <span className="font-mono text-xs font-semibold text-sky-400 tabular-nums">
-                  {p.priceLabel || `${p.durationDays} gün`}
-                </span>
-              </div>
-              <p className="mt-1 text-[11px] text-slate-400">{p.description}</p>
-              <div className="mt-2 font-mono text-[11px] text-slate-500 tabular-nums">
-                {p.durationDays} gün · maks {p.maxDevices} cihaz · {p.allowedCategories.join(", ")}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => openCreateCustomer(p)}
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] py-1.5 text-[11px] font-medium text-slate-200 hover:border-sky-500/60 hover:text-white"
-            >
-              <Plus className="h-3.5 w-3.5" /> Bu Paketle Müşteri Oluştur
-            </button>
+      {/* Flexible Package Presets Studio */}
+      <div className="space-y-3 rounded-2xl border border-white/10 bg-[#121629] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-white">Esnek Satış Paketleri ({packages.length})</h3>
+            <p className="text-[11px] text-[#8c94b1]">
+              Paketleri dilediğiniz gibi düzenleyin, kopyalayın, silin veya müşteriye özel sınırsız yeni paket ekleyin.
+            </p>
           </div>
-        ))}
+          <button
+            type="button"
+            onClick={() => openCreatePackage()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-600/15 px-3 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-600/25"
+          >
+            <Plus className="h-3.5 w-3.5" /> Özel Paket Ekle
+          </button>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {packages.map((p) => {
+            const isActive = p.isActive !== false;
+            const isUnl = p.durationDays >= 36500;
+            return (
+              <div
+                key={p.id || p.slug}
+                className={`flex flex-col justify-between rounded-xl border p-4 transition ${
+                  isActive
+                    ? "border-white/10 bg-[#171c32]"
+                    : "border-amber-500/25 bg-[#121526]/70 opacity-75"
+                }`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-semibold text-white">{p.name}</span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                            isActive
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : "bg-amber-500/15 text-amber-300"
+                          }`}
+                        >
+                          {isActive ? "Yayında" : "Pasif"}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-mono text-xs font-semibold text-cyan-300 tabular-nums">
+                      {p.priceLabel || (isUnl ? "∞ Sınırsız" : `${p.durationDays} gün`)}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#8c94b1]">
+                    {p.description || "Müşteriye özel yapılandırılabilir yayın paketi."}
+                  </p>
+                  <div className="mt-2 font-mono text-[11px] text-slate-400 tabular-nums">
+                    {isUnl ? "∞ Süresiz" : `${p.durationDays} gün`} · maks {p.maxDevices} cihaz
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {p.allowedCategories.map((cat) => (
+                      <span key={cat} className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        {cat}
+                      </span>
+                    ))}
+                    {p.allowedSubCategories.length > 0 && (
+                      <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[10px] text-purple-200">
+                        +{p.allowedSubCategories.length} alt kategori
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditPackage(p)}
+                      className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#0d1020] px-2 py-1 text-[11px] font-medium text-purple-200 hover:border-purple-400/50 hover:text-white"
+                    >
+                      <Edit3 className="h-3 w-3" /> Düzenle
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openCreatePackage(p)}
+                      className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#0d1020] px-2 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+                      title="Bu paketi kopyalayarak yeni paket oluştur"
+                    >
+                      <CopyPlus className="h-3 w-3" /> Kopyala
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === `pkg-toggle-${p.id}`}
+                      onClick={() => handleTogglePackageActive(p)}
+                      className="rounded-md border border-white/10 bg-[#0d1020] px-2 py-1 text-[11px] text-slate-300 hover:text-white"
+                    >
+                      {isActive ? "Pasif Yap" : "Aktif Et"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === `pkg-sync-${p.id}`}
+                      onClick={() => handleSyncPackageCustomers(p)}
+                      className="rounded-md border border-cyan-500/30 bg-cyan-950/30 px-2 py-1 text-[11px] text-cyan-200 hover:bg-cyan-900/40"
+                      title="Bu paketi kullanan müşterilerin yetkilerini güncelle"
+                    >
+                      {busyId === `pkg-sync-${p.id}` ? "…" : "Müşterilere Uygula"}
+                    </button>
+                    {confirmRowAction === `pkg-del-${p.id}` ? (
+                      <div className="ml-auto inline-flex items-center gap-1 rounded border border-red-500/60 bg-red-950/70 px-1.5 py-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePackage(p)}
+                          disabled={busyId === `pkg-del-${p.id}`}
+                          className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                        >
+                          Sil
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRowAction(null)}
+                          className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300"
+                        >
+                          Vazgeç
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRowAction(`pkg-del-${p.id}`)}
+                        className="ml-auto rounded-md border border-white/10 p-1 text-red-400 hover:border-red-500/40 hover:bg-red-950/40"
+                        title="Paketi Sil"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openCreateCustomer(p)}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-purple-500/30 bg-[#0d1020] py-1.5 text-[11px] font-medium text-slate-200 hover:border-purple-400 hover:text-white"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-purple-300" /> Bu Paketle Müşteri Oluştur
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Search & Filter Strip */}
@@ -1196,60 +1446,97 @@ export function CustomerManagerPanel() {
         </div>
       )}
 
-      {/* Package Creator Modal */}
+      {/* Package Creator / Editor Modal */}
       {pkgModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm">
-          <div className="my-auto w-full max-w-2xl rounded-xl border border-slate-800 bg-[#0F172A] p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-base font-semibold text-white">Yeni Satış Paketi Tanımla</h3>
+          <div className="my-auto w-full max-w-2xl rounded-2xl border border-white/10 bg-[#121629] p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+              <div>
+                <h3 className="text-base font-semibold text-white">
+                  {editingPkg ? `Paketi Düzenle · ${editingPkg.name}` : "Yeni Özel Satış Paketi Oluştur"}
+                </h3>
+                <p className="text-[11px] text-[#8c94b1]">
+                  Kategori, alt platform, süre, cihaz limiti ve özellik haklarını tamamen özelleştirin.
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => setPkgModalOpen(false)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-800"
+                onClick={() => {
+                  setPkgModalOpen(false);
+                  setEditingPkg(null);
+                }}
+                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={handleSavePackage} className="space-y-4 text-xs">
-              <input
-                required
-                value={pkgForm.name}
-                onChange={(e) => setPkgForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="Paket Adı (örn: NEXORA Spor & Sinema)"
-                className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white"
-              />
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={36500}
-                  disabled={pkgForm.unlimited}
-                  value={pkgForm.unlimited ? 36500 : pkgForm.durationDays}
-                  onChange={(e) => setPkgForm((f) => ({ ...f, durationDays: Number(e.target.value) || 30 }))}
-                  placeholder="Gün"
-                  className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-white disabled:opacity-50"
-                />
-                <input
-                  type="number"
-                  min={1}
-                  value={pkgForm.maxDevices}
-                  onChange={(e) => setPkgForm((f) => ({ ...f, maxDevices: Number(e.target.value) || 2 }))}
-                  placeholder="Cihaz"
-                  className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-white"
-                />
-                <input
-                  value={pkgForm.priceLabel}
-                  onChange={(e) => setPkgForm((f) => ({ ...f, priceLabel: e.target.value }))}
-                  placeholder="299 TL / Ay"
-                  className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white"
-                />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block sm:col-span-2">
+                  <span className="mb-1 block text-slate-300">Paket Adı *</span>
+                  <input
+                    required
+                    value={pkgForm.name}
+                    onChange={(e) => setPkgForm((f) => ({ ...f, name: e.target.value }))}
+                    placeholder="Örn: NEXORA Süper Spor & Sinema Özel"
+                    className="w-full rounded-lg border border-white/10 bg-[#0d1020] px-3 py-2 text-white outline-none focus:border-purple-400"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-300">Süre (Gün)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={36500}
+                    disabled={pkgForm.unlimited}
+                    value={pkgForm.unlimited ? 36500 : pkgForm.durationDays}
+                    onChange={(e) => setPkgForm((f) => ({ ...f, durationDays: Number(e.target.value) || 30 }))}
+                    className="w-full rounded-lg border border-white/10 bg-[#0d1020] px-3 py-2 font-mono text-white disabled:opacity-50"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-300">Maksimum Cihaz</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={pkgForm.maxDevices}
+                    onChange={(e) => setPkgForm((f) => ({ ...f, maxDevices: Number(e.target.value) || 2 }))}
+                    className="w-full rounded-lg border border-white/10 bg-[#0d1020] px-3 py-2 font-mono text-white"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-300">Fiyat / Etiket</span>
+                  <input
+                    value={pkgForm.priceLabel}
+                    onChange={(e) => setPkgForm((f) => ({ ...f, priceLabel: e.target.value }))}
+                    placeholder="₺299 / Ay"
+                    className="w-full rounded-lg border border-white/10 bg-[#0d1020] px-3 py-2 text-white"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-300">Durum</span>
+                  <select
+                    value={pkgForm.isActive ? "active" : "passive"}
+                    onChange={(e) => setPkgForm((f) => ({ ...f, isActive: e.target.value === "active" }))}
+                    className="w-full rounded-lg border border-white/10 bg-[#0d1020] px-3 py-2 text-white"
+                  >
+                    <option value="active">Yayında (Satışa Açık)</option>
+                    <option value="passive">Pasif (Yalnızca Admin)</option>
+                  </select>
+                </label>
               </div>
-              <input
-                value={pkgForm.description}
-                onChange={(e) => setPkgForm((f) => ({ ...f, description: e.target.value }))}
-                placeholder="Paket açıklaması"
-                className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white"
-              />
+
+              <label className="block">
+                <span className="mb-1 block text-slate-300">Paket İçeriği / Müşteri Açıklaması</span>
+                <textarea
+                  rows={2}
+                  value={pkgForm.description}
+                  onChange={(e) => setPkgForm((f) => ({ ...f, description: e.target.value }))}
+                  placeholder="Pakette yer alan kanallar, sinema arşivi ve özel ayrıcalıklar…"
+                  className="w-full rounded-lg border border-white/10 bg-[#0d1020] px-3 py-2 text-white outline-none focus:border-purple-400"
+                />
+              </label>
 
               <label className="flex cursor-pointer items-center justify-between rounded-xl border border-amber-500/35 bg-amber-950/25 px-3.5 py-2">
                 <span className="font-semibold text-amber-200">∞ Sınırsız (Ömür Boyu) Paket</span>
@@ -1275,8 +1562,8 @@ export function CustomerManagerPanel() {
                         }
                         className={`rounded-lg border px-2.5 py-1.5 font-medium ${
                           active
-                            ? "border-sky-500 bg-sky-600/20 text-white"
-                            : "border-slate-700 bg-[#0B1120] text-slate-400"
+                            ? "border-purple-400 bg-purple-600/25 text-white"
+                            : "border-white/10 bg-[#0d1020] text-slate-400"
                         }`}
                       >
                         {cat.label}
@@ -1288,10 +1575,10 @@ export function CustomerManagerPanel() {
 
               <div>
                 <div className="mb-1.5 font-medium text-slate-300">
-                  İzinli Alt Kategoriler <span className="text-slate-500">(seçilen üst kategoriler içinde geçerlidir)</span>
+                  İzinli Alt Kategoriler <span className="text-slate-500">(seçilen üst kategoriler içinde geçerlidir; özel alt kategori de ekleyebilirsiniz)</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {ALL_SUBCATEGORIES.map((sub) => {
+                  {Array.from(new Set([...ALL_SUBCATEGORIES, ...pkgForm.allowedSubCategories])).map((sub) => {
                     const active = pkgForm.allowedSubCategories.includes(sub);
                     return (
                       <button
@@ -1303,13 +1590,44 @@ export function CustomerManagerPanel() {
                         className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
                           active
                             ? "border-emerald-500 bg-emerald-600/20 text-emerald-200"
-                            : "border-slate-800 bg-[#0B1120] text-slate-400"
+                            : "border-white/10 bg-[#0d1020] text-slate-400"
                         }`}
                       >
                         {sub}
                       </button>
                     );
                   })}
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={customSubInput}
+                    onChange={(e) => setCustomSubInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        const val = customSubInput.trim();
+                        if (val && !pkgForm.allowedSubCategories.includes(val)) {
+                          setPkgForm((f) => ({ ...f, allowedSubCategories: [...f.allowedSubCategories, val] }));
+                          setCustomSubInput("");
+                        }
+                      }
+                    }}
+                    placeholder="Özel alt kategori ekle (örn: Kanal D, TOD, Yerli Sinema)…"
+                    className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0d1020] px-3 py-1.5 text-white outline-none focus:border-purple-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = customSubInput.trim();
+                      if (val && !pkgForm.allowedSubCategories.includes(val)) {
+                        setPkgForm((f) => ({ ...f, allowedSubCategories: [...f.allowedSubCategories, val] }));
+                        setCustomSubInput("");
+                      }
+                    }}
+                    className="rounded-lg border border-purple-500/40 bg-purple-600/20 px-3 py-1.5 font-medium text-purple-200 hover:bg-purple-600/30"
+                  >
+                    + Ekle
+                  </button>
                 </div>
               </div>
 
@@ -1327,8 +1645,8 @@ export function CustomerManagerPanel() {
                         }
                         className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
                           active
-                            ? "border-sky-500 bg-sky-600/20 text-sky-200"
-                            : "border-slate-800 bg-[#0B1120] text-slate-400"
+                            ? "border-cyan-400 bg-cyan-600/20 text-cyan-200"
+                            : "border-white/10 bg-[#0d1020] text-slate-400"
                         }`}
                       >
                         {feat.label}
@@ -1338,20 +1656,37 @@ export function CustomerManagerPanel() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-slate-800 pt-3">
+              {editingPkg && (
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-cyan-500/30 bg-cyan-950/20 px-3.5 py-2">
+                  <span className="text-[11px] font-medium text-cyan-200">
+                    Bu paketi kullanan mevcut müşterilerin yetkilerini de otomatik güncelle
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={pkgForm.applyToExistingCustomers}
+                    onChange={(e) => setPkgForm((f) => ({ ...f, applyToExistingCustomers: e.target.checked }))}
+                    className="h-4 w-4 accent-cyan-400"
+                  />
+                </label>
+              )}
+
+              <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
                 <button
                   type="button"
-                  onClick={() => setPkgModalOpen(false)}
-                  className="rounded-lg border border-slate-700 px-3 py-2 text-slate-300"
+                  onClick={() => {
+                    setPkgModalOpen(false);
+                    setEditingPkg(null);
+                  }}
+                  className="rounded-lg border border-white/10 px-3 py-2 text-slate-300 hover:bg-white/5"
                 >
                   Vazgeç
                 </button>
                 <button
                   type="submit"
                   disabled={busyId === "save-pkg"}
-                  className="rounded-lg bg-sky-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
+                  className="rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 font-semibold text-white disabled:opacity-50"
                 >
-                  {busyId === "save-pkg" ? "Kaydediliyor…" : "Paketi Kaydet"}
+                  {busyId === "save-pkg" ? "Kaydediliyor…" : editingPkg ? "Değişiklikleri Kaydet" : "Paketi Oluştur"}
                 </button>
               </div>
             </form>

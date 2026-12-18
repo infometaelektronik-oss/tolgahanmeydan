@@ -1,0 +1,47 @@
+{
+  "introVideoUrl": "",
+  "slides": [
+    {
+      "id": "home",
+      "screenLabel": "Ana Sayfa",
+      "screenshot": "./assets/screenshots/home.jpg",
+      "headline": "",
+      "description": ""
+    },
+    {
+      "id": "live-tv",
+      "screenLabel": "Canlı TV",
+      "screenshot": "./assets/screenshots/live-tv.jpg",
+      "headline": "",
+      "description": ""
+    },
+    {
+      "id": "movies",
+      "screenLabel": "Filmler",
+      "screenshot": "./assets/screenshots/movies.jpg",
+      "headline": "",
+      "description": ""
+    },
+    {
+      "id": "series",
+      "screenLabel": "Diziler",
+      "screenshot": "./assets/screenshots/series.jpg",
+      "headline": "",
+      "description": ""
+    },
+    {
+      "id": "tgtv",
+      "screenLabel": "TG TV Kanalları",
+      "screenshot": "./assets/screenshots/tgtv.jpg",
+      "headline": "",
+      "description": ""
+    },
+    {
+      "id": "packages",
+      "screenLabel": "Paketler",
+      "screenshot": "./assets/screenshots/packages.jpg",
+      "headline": "",
+      "description": ""
+    }
+  ]
+}

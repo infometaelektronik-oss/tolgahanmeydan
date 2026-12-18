@@ -42,6 +42,7 @@ function tgPrivateFirebaseConfigPlugin(): Plugin {
 
 export default defineConfig(() => {
   return {
+    base: './',
     define: {
       "process.env": {},
     },

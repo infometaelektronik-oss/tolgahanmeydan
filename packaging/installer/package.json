@@ -1,0 +1,67 @@
+{
+  "name": "tg-nexora-tv-installer",
+  "version": "1.0.0",
+  "description": "TG NexoRA TV Ozel Kurulum ve Kaldirma Sihirbazi",
+  "main": "main.cjs",
+  "author": {
+    "name": "TG NexoRA TV",
+    "email": "support@tgnexora.tv"
+  },
+  "license": "PROPRIETARY",
+  "scripts": {
+    "build:win": "electron-builder --win portable --x64 --publish never",
+    "build:mac": "electron-builder --mac dmg --arm64 --x64 --publish never",
+    "build:linux": "electron-builder --linux AppImage --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.tgnexora.installer",
+    "productName": "TG NexoRA TV Kurulum",
+    "directories": {
+      "output": "../../release-artifacts/installer"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "index.html",
+      "slides.json",
+      "assets/**/*",
+      "app-payload/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "artifactName": "TG-NexoRA-TV-Ozel-Kurulum-${version}-${arch}.${ext}",
+      "icon": "assets/icon.ico",
+      "publisherName": "TG NexoRA TV",
+      "verifyUpdateCodeSignature": false
+    },
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": [
+        { "target": "dmg", "arch": ["arm64", "x64"] }
+      ],
+      "artifactName": "TG-NexoRA-TV-Ozel-Kurulum-macOS-${version}-${arch}.${ext}",
+      "icon": "assets/icon.png"
+    },
+    "linux": {
+      "category": "Utility",
+      "executableName": "tg-nexora-tv-installer",
+      "maintainer": "TG NexoRA TV <support@tgnexora.tv>",
+      "target": ["AppImage"],
+      "artifactName": "TG-NexoRA-TV-Ozel-Kurulum-Linux-${version}-${arch}.${ext}",
+      "icon": "assets/icons"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "tar": "^8.1.9",
+    "minimatch": "^11.0.13",
+    "glob": "^15.0.5",
+    "rimraf": "^6.1.5",
+    "semver": "^7.8.6"
+  }
+}

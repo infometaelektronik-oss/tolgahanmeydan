@@ -54,9 +54,9 @@ const RELEASE_CONFIG_KV_KEY = "release_distribution_config";
 
 const DEFAULT_RELEASE_CONFIG: ReleaseDistributionConfig = {
   githubRepo: "infometaelektronik-oss/tolgahan-meydan",
-  appVersion: "2.0.0",
+  appVersion: "1.0.0",
   releaseNotes:
-    "TG NexoRA TV v2.0 — Windows, macOS, Linux, Android, Android TV / OTT Box, Samsung TizenOS ve LG webOS tam donanım optimizasyonlu sürüm.",
+    "TG NexoRA TV v1.0.0 — Windows, macOS (Apple Silicon & Intel), Linux, Android, Android TV / OTT Box, Samsung TizenOS ve LG webOS çoklu platform sürümü.",
   overrides: {},
 };
 
@@ -294,6 +294,8 @@ function matchAssetForPlatform(id: PlatformDownloadId, assets: GitHubReleaseAsse
   const lower = (s: string) => s.toLowerCase();
   if (id === "windows") {
     return (
+      assets.find((a) => /ozel[-_.]?kurulum.*\.exe$/i.test(lower(a.name))) ||
+      assets.find((a) => /setup.*\.exe$/i.test(lower(a.name))) ||
       assets.find((a) => /\.(exe|msi)$/i.test(a.name)) ||
       assets.find((a) => /win.*\.zip$/i.test(lower(a.name))) ||
       null
@@ -301,6 +303,7 @@ function matchAssetForPlatform(id: PlatformDownloadId, assets: GitHubReleaseAsse
   }
   if (id === "macos") {
     return (
+      assets.find((a) => /arm64.*\.dmg$/i.test(lower(a.name))) ||
       assets.find((a) => /\.dmg$/i.test(a.name)) ||
       assets.find((a) => /(mac|darwin).*\.zip$/i.test(lower(a.name))) ||
       null
@@ -323,6 +326,7 @@ function matchAssetForPlatform(id: PlatformDownloadId, assets: GitHubReleaseAsse
   }
   if (id === "android") {
     return (
+      assets.find((a) => /mobile.*\.apk$/i.test(lower(a.name))) ||
       assets.find((a) => !/(tv|leanback)/i.test(a.name) && /\.apk$/i.test(a.name)) ||
       assets.find((a) => /\.apk$/i.test(a.name)) ||
       assets.find((a) => /\.aab$/i.test(a.name)) ||
@@ -346,40 +350,40 @@ const PLATFORM_BLUEPRINTS: Array<
     group: "desktop",
     name: "Windows Masaüstü",
     shortLabel: "Windows 10 / 11",
-    tagline: "Donanım hızlandırmalı 64-bit tam ekran yayın istemcisi.",
-    packageFormat: ".exe (NSIS Kurulum & Taşınabilir)",
-    minRequirements: "Windows 10 / 11 (x64) · 2 GB RAM · Donanım GPU",
+    tagline: "Donanım hızlandırmalı 64-bit tam ekran yayın istemcisi ve TGTV özel kurulum sihirbazı.",
+    packageFormat: ".exe (NSIS Kurulum, Özel Sihirbaz & Taşınabilir)",
+    minRequirements: "Windows 10 / 11 (x64 / ARM64) · 2 GB RAM",
     setupSteps: [
-      "TG-NexoRA-TV-Setup.exe kurulum dosyasını indirin ve çalıştırın.",
-      "Kurulum tamamlandığında masaüstü kısayolundan açın.",
-      "Müşteri erişim kodunuzla (NX-...) giriş yapıp 4K yayını başlatın.",
+      "TG NexoRA TV kurulum .exe dosyasını indirin ve çalıştırın.",
+      "Windows uyarı verirse \"Daha fazla bilgi\" ardından \"Yine de çalıştır\" seçeneğini kullanın.",
+      "Kurulum tamamlandığında masaüstü kısayolundan açın ve erişim kodunuzla giriş yapın.",
     ],
   },
   {
     id: "macos",
     group: "desktop",
     name: "macOS Evrensel",
-    shortLabel: "Apple Silicon & Intel",
-    tagline: "M1/M2/M3/M4 ve Intel Mac'ler için akıcı yerel uygulama.",
-    packageFormat: ".dmg (Universal Binary)",
+    shortLabel: "Apple Silicon (M1-M4) & Intel",
+    tagline: "Apple Silicon (arm64) ve Intel (x64) Mac'ler için akıcı yerel DMG paketi.",
+    packageFormat: ".dmg (arm64 & x64)",
     minRequirements: "macOS 12 Monterey ve üzeri · Apple Silicon veya Intel",
     setupSteps: [
-      "TG-NexoRA-TV.dmg disk kalıbını indirin ve açın.",
+      "Cihazınıza uygun .dmg disk kalıbını (Apple Silicon için arm64, Intel için x64) indirin ve açın.",
       "TG NexoRA TV simgesini Uygulamalar (Applications) klasörüne sürükleyin.",
-      "İlk açılışta sistem doğrulamasını onaylayıp hesabınızla giriş yapın.",
+      "İlk açılışta macOS sistem doğrulamasını onaylayıp hesabınızla giriş yapın.",
     ],
   },
   {
     id: "linux",
     group: "desktop",
     name: "Linux Masaüstü",
-    shortLabel: "Ubuntu · Fedora · Arch",
+    shortLabel: "Ubuntu · Debian · Fedora · Arch",
     tagline: "Kurulumsuz AppImage ve sistem geneli DEB paketi.",
     packageFormat: ".AppImage / .deb",
-    minRequirements: "x86_64 Linux · Wayland veya X11 · VA-API destekli GPU",
+    minRequirements: "x86_64 Linux · Wayland veya X11",
     setupSteps: [
       "AppImage dosyasını indirin veya Debian/Ubuntu için .deb paketini seçin.",
-      "AppImage için chmod +x komutuyla çalıştırma izni verin.",
+      "AppImage için chmod +x komutuyla çalıştırma izni verin veya Dosya Yöneticisi → Özellikler'den çalıştırılabilir yapın.",
       "Çift tıklayarak açın ve müşteri kodunuzu girin.",
     ],
   },

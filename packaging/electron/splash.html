@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>TG NexoRA TV Başlatılıyor…</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 35%, #161028 0%, #050508 75%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+    .box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+      padding: 24px;
+    }
+    .logo {
+      width: 104px;
+      height: 104px;
+      border-radius: 22px;
+      object-fit: contain;
+      background: #000;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      box-shadow: 0 0 36px rgba(124, 58, 237, 0.35);
+      padding: 6px;
+    }
+    .title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #ffffff;
+    }
+    .sub {
+      font-size: 13px;
+      font-weight: 600;
+      color: #c4b5fd;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .bar {
+      width: 180px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .bar > div {
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7c3aed, #06b6d4);
+      animation: slide 1.1s ease-in-out infinite;
+    }
+    @keyframes slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(240%); }
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <img class="logo" src="./assets/icon.png" alt="TG NexoRA TV" />
+    <div class="title">TG NEXORA TV</div>
+    <div class="sub">Başlatılıyor…</div>
+    <div class="bar"><div></div></div>
+  </div>
+</body>
+</html>

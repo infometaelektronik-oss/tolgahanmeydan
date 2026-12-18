@@ -13,6 +13,11 @@ on:
         description: "Canlı Sunucu URL (ör: https://tgnexora.tv) - boş bırakılırsa yerel web paketi kullanılır"
         required: false
         default: ""
+      build_win_arm64:
+        description: "Windows ARM64 (.exe) paketi de derlensin mi?"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -32,9 +37,11 @@ jobs:
       - name: Uygulama Sürümünü Oku
         id: meta
         run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
-      - name: Run npm ci
+      - name: Bağımlılıkları Kur
         run: npm ci --no-audit --no-fund || (echo "package-lock.json yeniden eşitleniyor..." && rm -rf node_modules && npm install --no-audit --no-fund)
       - name: Web & PWA Paketi Derle
+        env:
+          VITE_SERVER_URL: ${{ github.event.inputs.server_url || '' }}
         run: npm run build
       - uses: actions/upload-artifact@v4
         with:
@@ -56,8 +63,9 @@ jobs:
             platform: linux
     runs-on: ${{ matrix.os }}
     env:
-      CSC_IDENTITY_AUTO_DISCOVERY: "false"
       TG_NEXORA_SERVER_URL: ${{ github.event.inputs.server_url || '' }}
+      CSC_LINK: ${{ secrets.CSC_LINK || '' }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,11 +75,44 @@ jobs:
         with:
           name: web-dist
           path: packaging/electron/web-dist
+      - name: İmzalama Yapılandırmasını Ayarla
+        shell: bash
+        run: |
+          if [ -z "${CSC_LINK}" ]; then
+            echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+          fi
       - name: Masaüstü Paketi Derle
         working-directory: packaging/electron
+        shell: bash
         run: |
-          npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+          npm install --no-audit --no-fund
           npx electron-builder --${{ matrix.platform }} --publish never
+          if [ "${{ matrix.platform }}" = "win" ] && [ "${{ github.event.inputs.build_win_arm64 }}" = "true" ]; then
+            npx electron-builder --win nsis --arm64 --publish never
+          fi
+          if [ "${{ matrix.platform }}" = "linux" ]; then
+            chmod +x ../../release-artifacts/desktop/*.AppImage || true
+          fi
+      - name: Özel Kurulum Sihirbazı (Installer) Paketle
+        shell: bash
+        run: |
+          mkdir -p packaging/installer/assets/screenshots packaging/installer/app-payload
+          cp -r packaging/electron/assets/* packaging/installer/assets/
+          cp public/assets/screenshots/*.jpg packaging/installer/assets/screenshots/
+          if [ "${{ matrix.platform }}" = "win" ]; then
+            cp -r release-artifacts/desktop/win-unpacked/* packaging/installer/app-payload/
+            (cd packaging/installer && npm install --no-audit --no-fund && npm run build:win)
+          elif [ "${{ matrix.platform }}" = "linux" ]; then
+            cp -a release-artifacts/desktop/linux-unpacked/. packaging/installer/app-payload/
+            (cd packaging/installer && npm install --no-audit --no-fund && npm run build:linux)
+            chmod +x release-artifacts/installer/*.AppImage || true
+          elif [ "${{ matrix.platform }}" = "mac" ]; then
+            APP_BUNDLE=$(find release-artifacts/desktop -maxdepth 2 -name "TG NexoRA TV.app" | head -n 1)
+            if [ -n "$APP_BUNDLE" ]; then
+              cp -a "$APP_BUNDLE" packaging/installer/app-payload/
+              (cd packaging/installer && npm install --no-audit --no-fund && npx electron-builder --mac dmg --arm64 --publish never)
+            fi
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.platform }}
@@ -82,6 +123,9 @@ jobs:
             release-artifacts/desktop/*.zip
             release-artifacts/desktop/*.AppImage
             release-artifacts/desktop/*.deb
+            release-artifacts/installer/*.exe
+            release-artifacts/installer/*.dmg
+            release-artifacts/installer/*.AppImage
 
   build-android-tv:
     name: Android & Android TV / OTT Box (APK)
@@ -108,12 +152,16 @@ jobs:
           cp ../packaging/capacitor/capacitor.config.json ./capacitor.config.json
           node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("capacitor.config.json","utf8")); c.webDir="../dist"; fs.writeFileSync("capacitor.config.json", JSON.stringify(c,null,2));'
           npx cap add android
+          cp -r ../packaging/android/res/* android/app/src/main/res/
           node - <<'NODE'
             const fs = require("fs");
             const mfPath = "android/app/src/main/AndroidManifest.xml";
             let mf = fs.readFileSync(mfPath, "utf8");
             if (!mf.includes("android.software.leanback")) {
               mf = mf.replace("</manifest>", '  <uses-feature android:name="android.software.leanback" android:required="false" />\n  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n</manifest>');
+            }
+            if (!mf.includes('android:banner=')) {
+              mf = mf.replace('<application', '<application\n        android:banner="@drawable/tv_banner"');
             }
             if (!mf.includes("LEANBACK_LAUNCHER")) {
               mf = mf.replace("</intent-filter>", '</intent-filter>\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />\n            </intent-filter>');
@@ -122,7 +170,9 @@ jobs:
           NODE
           cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
           mkdir -p ../../release-artifacts/android
-          cp app/build/outputs/apk/debug/app-debug.apk ../../release-artifacts/android/TG-NexoRA-TV-Android-and-TV.apk
+          VER="${{ needs.build-web.outputs.version }}"
+          cp app/build/outputs/apk/debug/app-debug.apk "../../release-artifacts/android/TG-NexoRA-TV-Android-Mobile-v${VER}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "../../release-artifacts/android/TG-NexoRA-TV-Android-TV-v${VER}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
@@ -167,25 +217,38 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: all-artifacts
+      - name: Yayın Dosyalarını Hazırla & SHA256SUMS Oluştur
+        shell: bash
+        run: |
+          mkdir -p release-files
+          find all-artifacts -type f \( -name "*.exe" -o -name "*.dmg" -o -name "*.zip" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.apk" -o -name "*.wgt" -o -name "*.ipk" \) -exec cp -f {} release-files/ \;
+          chmod +x release-files/*.AppImage 2>/dev/null || true
+          (cd release-files && sha256sum * > SHA256SUMS.txt)
+          ls -lh release-files
       - name: Release Etiketini Belirle
         id: tag
         run: |
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             echo "name=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
           else
-            echo "name=v${{ needs.build-web.outputs.version }}-b${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+            echo "name=v${{ needs.build-web.outputs.version }}" >> "$GITHUB_OUTPUT"
           fi
-      - name: Tüm Platform Dosyalarını Topla & Yayınla
+      - name: Eski Hatalı v2 Release Kayıtlarını Temizle & Etiketi Yenile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for old_tag in $(gh release list --repo "${{ github.repository }}" --limit 30 --json tagName -q '.[].tagName' | grep -E '^v2\.' || true); do
+            gh release delete "$old_tag" --repo "${{ github.repository }}" --yes --cleanup-tag || true
+          done
+          if gh release view "${{ steps.tag.outputs.name }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release delete "${{ steps.tag.outputs.name }}" --repo "${{ github.repository }}" --yes || true
+          fi
+      - name: Tüm Platform Dosyalarını Yayınla
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
           name: TG NexoRA TV ${{ steps.tag.outputs.name }}
           make_latest: "true"
           fail_on_unmatched_files: false
-          files: |
-            all-artifacts/desktop-win/*
-            all-artifacts/desktop-mac/*
-            all-artifacts/desktop-linux/*
-            all-artifacts/android-apk/*
-            all-artifacts/smart-tv-packages/*
+          files: release-files/*
           generate_release_notes: true

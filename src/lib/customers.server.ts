@@ -85,6 +85,7 @@ export type CustomerGateConfig = {
 };
 
 const FALLBACK_PACKAGES_KEY = "customer_packages_fallback";
+const PACKAGES_SEEDED_KV_KEY = "customer_packages_defaults_seeded_v1";
 const FALLBACK_CUSTOMERS_KEY = "customers_fallback";
 const FALLBACK_SESSIONS_KEY = "customer_sessions_fallback";
 const GATE_CONFIG_KEY = "customer_gate_config";
@@ -349,20 +350,26 @@ export async function setCustomerGateConfig(patch: Partial<CustomerGateConfig>):
 }
 
 export async function ensureDefaultPackages(): Promise<CustomerPackageDto[]> {
+  const alreadySeeded = await getKvSetting<boolean>(PACKAGES_SEEDED_KV_KEY, false);
+
   if (isSqlConfigured()) {
     try {
       const rows = await withSqlRetry(async () => {
         const existing = await db.select().from(customerPackages);
-        const slugs = new Set(existing.map((r) => r.slug));
-        for (const pkg of DEFAULT_PACKAGES) {
-          if (!slugs.has(pkg.slug)) {
+        if (!alreadySeeded && existing.length === 0) {
+          for (const pkg of DEFAULT_PACKAGES) {
             await db
               .insert(customerPackages)
               .values(pkg)
               .onConflictDoNothing({ target: customerPackages.slug });
           }
+          await setKvSetting(PACKAGES_SEEDED_KV_KEY, true).catch(() => {});
+          return db.select().from(customerPackages);
         }
-        return db.select().from(customerPackages);
+        if (!alreadySeeded && existing.length > 0) {
+          await setKvSetting(PACKAGES_SEEDED_KV_KEY, true).catch(() => {});
+        }
+        return existing;
       });
       return rows.map((r) => ({
         id: r.id,
@@ -383,10 +390,13 @@ export async function ensureDefaultPackages(): Promise<CustomerPackageDto[]> {
   }
 
   let fallback = await getKvSetting<CustomerPackageDto[]>(FALLBACK_PACKAGES_KEY, []);
-  if (!Array.isArray(fallback) || fallback.length === 0) {
+  if (!Array.isArray(fallback)) fallback = [];
+
+  if (!alreadySeeded && fallback.length === 0) {
     fallback = DEFAULT_PACKAGES.map((p, idx) => ({ ...p, id: idx + 1 }));
     await setKvSetting(FALLBACK_PACKAGES_KEY, fallback);
-  } else {
+    await setKvSetting(PACKAGES_SEEDED_KV_KEY, true);
+  } else if (!alreadySeeded) {
     const existingSlugs = new Set(fallback.map((p) => p.slug));
     const missing = DEFAULT_PACKAGES.filter((p) => !existingSlugs.has(p.slug));
     if (missing.length > 0) {
@@ -396,35 +406,124 @@ export async function ensureDefaultPackages(): Promise<CustomerPackageDto[]> {
       ];
       await setKvSetting(FALLBACK_PACKAGES_KEY, fallback);
     }
+    await setKvSetting(PACKAGES_SEEDED_KV_KEY, true);
   }
+
   return fallback.map((p) => ({
     ...p,
     allowedFeatures: normalizeFeatureList(p.allowedFeatures),
   }));
 }
 
+function cleanStringList(arr: unknown): string[] {
+  if (!Array.isArray(arr)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of arr) {
+    const s = String(item || "").trim();
+    if (!s || seen.has(s)) continue;
+    seen.add(s);
+    out.push(s);
+  }
+  return out;
+}
+
+export async function applyPackageUpdatesToCustomers(
+  pkgOrId: number | CustomerPackageDto,
+  previousName?: string,
+): Promise<number> {
+  const packages = await ensureDefaultPackages();
+  const pkg =
+    typeof pkgOrId === "number"
+      ? packages.find((p) => Number(p.id) === Number(pkgOrId))
+      : pkgOrId;
+  if (!pkg) return 0;
+
+  const matchNames = new Set(
+    [pkg.name, previousName]
+      .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+      .map((x) => x.trim().toLowerCase()),
+  );
+  if (matchNames.size === 0) return 0;
+
+  const all = await listCustomers();
+  const targets = all.filter((c) => matchNames.has(String(c.packageName || "").trim().toLowerCase()));
+  let updatedCount = 0;
+
+  for (const c of targets) {
+    const isUnlPkg = pkg.durationDays >= 36500;
+    const patched = await updateCustomer(c.id, {
+      packageName: pkg.name,
+      allowedCategories: [...pkg.allowedCategories],
+      allowedSubCategories: [...pkg.allowedSubCategories],
+      allowedFeatures: [...pkg.allowedFeatures],
+      maxDevices: pkg.maxDevices,
+      ...(isUnlPkg ? { unlimited: true, status: "active" } : {}),
+    });
+    if (patched) updatedCount++;
+  }
+
+  if (updatedCount > 0) {
+    await logAudit({
+      action: "package.sync_customers",
+      source: "admin",
+      level: "success",
+      message: `"${pkg.name}" paketi ${updatedCount} müşteriye senkronize edildi.`,
+    });
+  }
+  return updatedCount;
+}
+
 export async function savePackage(input: {
   id?: number;
   slug?: string;
   name: string;
-  description?: string;
+  description?: string | null;
   durationDays: number;
+  unlimited?: boolean;
   priceLabel: string;
   allowedCategories: string[];
   allowedSubCategories: string[];
   allowedFeatures: string[];
   maxDevices: number;
   isActive?: boolean;
+  previousName?: string;
+  applyToExistingCustomers?: boolean;
 }): Promise<CustomerPackageDto> {
-  const slug =
+  const cleanName = String(input.name || "").trim().slice(0, 80);
+  if (cleanName.length < 2) {
+    throw new Error("Paket adı en az 2 karakter olmalıdır.");
+  }
+
+  const normalizedSlug = (
     input.slug?.trim() ||
-    input.name
+    cleanName
       .toLowerCase()
+      .replace(/ğ/g, "g")
+      .replace(/ü/g, "u")
+      .replace(/ş/g, "s")
+      .replace(/ı/g, "i")
+      .replace(/ö/g, "o")
+      .replace(/ç/g, "c")
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "") ||
-    `paket-${Date.now()}`;
+    `paket-${Date.now()}`
+  ).slice(0, 64);
 
+  const finalDurationDays = Boolean(input.unlimited)
+    ? 36500
+    : Math.min(36500, Math.max(1, Number(input.durationDays) || 30));
+  const finalMaxDevices = Math.min(50, Math.max(1, Number(input.maxDevices) || 2));
+  const finalPriceLabel = String(input.priceLabel || "").trim().slice(0, 60) || (finalDurationDays >= 36500 ? "∞ Sınırsız" : "₺299 / Ay");
+  const finalDesc = typeof input.description === "string" && input.description.trim() ? input.description.trim().slice(0, 400) : null;
+  const cleanCats = cleanStringList(input.allowedCategories);
+  const cleanSubs = cleanStringList(input.allowedSubCategories);
   const normFeatures = normalizeFeatureList(input.allowedFeatures);
+  const finalIsActive = input.isActive !== false;
+
+  await setKvSetting(PACKAGES_SEEDED_KV_KEY, true).catch(() => {});
+
+  let savedPkg: CustomerPackageDto | null = null;
 
   if (isSqlConfigured()) {
     try {
@@ -432,74 +531,136 @@ export async function savePackage(input: {
         const [updated] = await db
           .update(customerPackages)
           .set({
-            name: input.name.trim(),
-            description: input.description?.trim() || null,
-            durationDays: Math.max(1, Number(input.durationDays) || 30),
-            priceLabel: input.priceLabel.trim() || "₺299 / Ay",
-            allowedCategories: input.allowedCategories,
-            allowedSubCategories: input.allowedSubCategories,
+            name: cleanName,
+            description: finalDesc,
+            durationDays: finalDurationDays,
+            priceLabel: finalPriceLabel,
+            allowedCategories: cleanCats,
+            allowedSubCategories: cleanSubs,
             allowedFeatures: normFeatures,
-            maxDevices: Math.max(1, Number(input.maxDevices) || 2),
-            isActive: input.isActive !== false,
+            maxDevices: finalMaxDevices,
+            isActive: finalIsActive,
           })
-          .where(eq(customerPackages.id, input.id))
+          .where(eq(customerPackages.id, Number(input.id)))
           .returning();
-        if (updated) return { ...updated, allowedFeatures: normalizeFeatureList(updated.allowedFeatures) } as CustomerPackageDto;
+        if (updated) {
+          savedPkg = { ...updated, allowedFeatures: normalizeFeatureList(updated.allowedFeatures) } as CustomerPackageDto;
+        }
       }
-      const [inserted] = await db
-        .insert(customerPackages)
-        .values({
-          slug,
-          name: input.name.trim(),
-          description: input.description?.trim() || null,
-          durationDays: Math.max(1, Number(input.durationDays) || 30),
-          priceLabel: input.priceLabel.trim() || "₺299 / Ay",
-          allowedCategories: input.allowedCategories,
-          allowedSubCategories: input.allowedSubCategories,
-          allowedFeatures: normFeatures,
-          maxDevices: Math.max(1, Number(input.maxDevices) || 2),
-          isActive: input.isActive !== false,
-        })
-        .onConflictDoUpdate({
-          target: customerPackages.slug,
-          set: {
-            name: input.name.trim(),
-            description: input.description?.trim() || null,
-            durationDays: Math.max(1, Number(input.durationDays) || 30),
-            priceLabel: input.priceLabel.trim() || "₺299 / Ay",
-            allowedCategories: input.allowedCategories,
-            allowedSubCategories: input.allowedSubCategories,
+      if (!savedPkg) {
+        const [inserted] = await db
+          .insert(customerPackages)
+          .values({
+            slug: normalizedSlug,
+            name: cleanName,
+            description: finalDesc,
+            durationDays: finalDurationDays,
+            priceLabel: finalPriceLabel,
+            allowedCategories: cleanCats,
+            allowedSubCategories: cleanSubs,
             allowedFeatures: normFeatures,
-            maxDevices: Math.max(1, Number(input.maxDevices) || 2),
-            isActive: input.isActive !== false,
-          },
-        })
-        .returning();
-      return { ...inserted, allowedFeatures: normalizeFeatureList(inserted.allowedFeatures) } as CustomerPackageDto;
+            maxDevices: finalMaxDevices,
+            isActive: finalIsActive,
+          })
+          .onConflictDoUpdate({
+            target: customerPackages.slug,
+            set: {
+              name: cleanName,
+              description: finalDesc,
+              durationDays: finalDurationDays,
+              priceLabel: finalPriceLabel,
+              allowedCategories: cleanCats,
+              allowedSubCategories: cleanSubs,
+              allowedFeatures: normFeatures,
+              maxDevices: finalMaxDevices,
+              isActive: finalIsActive,
+            },
+          })
+          .returning();
+        savedPkg = { ...inserted, allowedFeatures: normalizeFeatureList(inserted.allowedFeatures) } as CustomerPackageDto;
+      }
     } catch (err) {
       console.warn("[CloudSQL] savePackage fallback:", (err as Error)?.message || err);
     }
   }
 
+  if (!savedPkg) {
+    const list = await ensureDefaultPackages();
+    const existingById = input.id ? list.find((p) => Number(p.id) === Number(input.id)) : undefined;
+    const finalSlug = existingById?.slug || normalizedSlug;
+    const nextItem: CustomerPackageDto = {
+      id: existingById?.id || input.id || Date.now(),
+      slug: finalSlug,
+      name: cleanName,
+      description: finalDesc,
+      durationDays: finalDurationDays,
+      priceLabel: finalPriceLabel,
+      allowedCategories: cleanCats,
+      allowedSubCategories: cleanSubs,
+      allowedFeatures: normFeatures,
+      maxDevices: finalMaxDevices,
+      isActive: finalIsActive,
+    };
+    const idx = list.findIndex((p) => (input.id && Number(p.id) === Number(input.id)) || p.slug === finalSlug);
+    if (idx >= 0) list[idx] = nextItem;
+    else list.push(nextItem);
+    await setKvSetting(FALLBACK_PACKAGES_KEY, list);
+    savedPkg = nextItem;
+  }
+
+  await logAudit({
+    action: input.id ? "package.update" : "package.create",
+    source: "admin",
+    level: "success",
+    message: `Paket ${input.id ? "güncellendi" : "oluşturuldu"}: ${savedPkg.name} (${savedPkg.priceLabel})`,
+  });
+
+  if (input.applyToExistingCustomers) {
+    await applyPackageUpdatesToCustomers(savedPkg, input.previousName).catch(() => 0);
+  }
+
+  return savedPkg;
+}
+
+export async function deletePackage(id: number): Promise<boolean> {
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error("Geçersiz paket kimliği.");
+  }
+  await setKvSetting(PACKAGES_SEEDED_KV_KEY, true).catch(() => {});
+
+  let deletedName = "";
+  if (isSqlConfigured()) {
+    try {
+      const deletedRows = await db
+        .delete(customerPackages)
+        .where(eq(customerPackages.id, id))
+        .returning();
+      if (deletedRows.length > 0) {
+        deletedName = deletedRows[0].name;
+      }
+    } catch (err) {
+      console.warn("[CloudSQL] deletePackage fallback:", (err as Error)?.message || err);
+    }
+  }
+
   const list = await ensureDefaultPackages();
-  const nextItem: CustomerPackageDto = {
-    id: input.id || Date.now(),
-    slug,
-    name: input.name.trim(),
-    description: input.description?.trim() || null,
-    durationDays: Math.max(1, Number(input.durationDays) || 30),
-    priceLabel: input.priceLabel.trim() || "₺299 / Ay",
-    allowedCategories: input.allowedCategories,
-    allowedSubCategories: input.allowedSubCategories,
-    allowedFeatures: normFeatures,
-    maxDevices: Math.max(1, Number(input.maxDevices) || 2),
-    isActive: input.isActive !== false,
-  };
-  const idx = list.findIndex((p) => (input.id && p.id === input.id) || p.slug === slug);
-  if (idx >= 0) list[idx] = nextItem;
-  else list.push(nextItem);
-  await setKvSetting(FALLBACK_PACKAGES_KEY, list);
-  return nextItem;
+  const target = list.find((p) => Number(p.id) === Number(id));
+  if (target && !deletedName) deletedName = target.name;
+  const next = list.filter((p) => Number(p.id) !== Number(id));
+  if (next.length !== list.length) {
+    await setKvSetting(FALLBACK_PACKAGES_KEY, next);
+  }
+
+  if (deletedName || next.length !== list.length) {
+    await logAudit({
+      action: "package.delete",
+      source: "admin",
+      level: "warn",
+      message: `Paket silindi: ${deletedName || `ID #${id}`}`,
+    });
+    return true;
+  }
+  return Boolean(deletedName);
 }
 
 export async function listCustomers(): Promise<CustomerDto[]> {

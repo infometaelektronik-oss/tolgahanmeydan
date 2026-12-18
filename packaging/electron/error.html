@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>TG NexoRA TV — Bağlantı veya Yükleme Hatası</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #050508;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: #0c0c14;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      border-radius: 24px;
+      padding: 32px;
+      text-align: center;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7), 0 0 40px rgba(124, 58, 237, 0.18);
+    }
+    .logo {
+      width: 76px;
+      height: 76px;
+      border-radius: 16px;
+      object-fit: contain;
+      background: #000;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      padding: 4px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      color: #ffffff;
+    }
+    p {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      margin-bottom: 18px;
+    }
+    .reason {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: #fDE68A;
+      margin-bottom: 24px;
+      word-break: break-word;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.92; }
+    button:active { transform: scale(0.98); }
+    .btn-primary {
+      background: #7c3aed;
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .hint {
+      margin-top: 20px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img class="logo" src="./assets/icon.png" alt="TG NexoRA TV" />
+    <h1>Yayın Ekranı Yüklenemedi</h1>
+    <p>
+      İnternet bağlantınız kesilmiş, sunucu geçici olarak yanıt vermemiş veya grafik sürücüsüyle ilgili bir sorun oluşmuş olabilir.
+    </p>
+    <div id="reasonBox" class="reason">Bağlantı veya sayfa yükleme hatası algılandı.</div>
+    <div class="actions">
+      <button id="btnRetry" class="btn-primary" type="button">Yeniden Dene</button>
+      <button id="btnLocal" class="btn-secondary" type="button">Yerel Arayüzde Aç</button>
+      <button id="btnNoGpu" class="btn-secondary" type="button">Donanım Hızlandırmasız Başlat</button>
+      <button id="btnLogs" class="btn-secondary" type="button">Log Klasörünü Aç</button>
+    </div>
+    <div class="hint">Destek kısayolu: Ctrl + Shift + L ile günlük klasörünü açabilirsiniz.</div>
+  </div>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search || "");
+      var reason = params.get("reason");
+      if (reason) {
+        document.getElementById("reasonBox").textContent = reason;
+      }
+      var api = window.tgDesktop;
+      document.getElementById("btnRetry").addEventListener("click", function () {
+        if (api && api.retryLoad) api.retryLoad();
+        else window.location.reload();
+      });
+      document.getElementById("btnLocal").addEventListener("click", function () {
+        if (api && api.openLocalApp) api.openLocalApp();
+      });
+      document.getElementById("btnNoGpu").addEventListener("click", function () {
+        if (api && api.restartWithoutGpu) api.restartWithoutGpu();
+      });
+      document.getElementById("btnLogs").addEventListener("click", function () {
+        if (api && api.openLogFolder) api.openLogFolder();
+      });
+    })();
+  </script>
+</body>
+</html>

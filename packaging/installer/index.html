@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TG NexoRA TV — Kurulum Sihirbazı</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #050508;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    .shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: radial-gradient(circle at 85% 15%, rgba(124, 58, 237, 0.16), transparent 45%), #050508;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(10, 10, 18, 0.9);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand img {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      object-fit: contain;
+      background: #000;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      padding: 3px;
+    }
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+    .brand p {
+      font-size: 12px;
+      color: #c4b5fd;
+    }
+    main {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .panel {
+      background: #0c0c14;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 24px;
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    h2 { font-size: 20px; font-weight: 800; margin-bottom: 10px; }
+    .muted { font-size: 14px; line-height: 1.55; color: #cbd5e1; margin-bottom: 16px; }
+    .license-box {
+      background: #050508;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      max-height: 150px;
+      overflow-y: auto;
+      margin-bottom: 16px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #f1f5f9;
+      cursor: pointer;
+    }
+    .check-row input { width: 18px; height: 18px; accent-color: #7c3aed; }
+    .dir-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .dir-input {
+      flex: 1;
+      background: #050508;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #ffffff;
+      font-size: 14px;
+    }
+    .slide-frame {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      background: #000;
+      margin-bottom: 16px;
+    }
+    .slide-frame img, .slide-frame video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 290px;
+      object-fit: cover;
+      object-position: top;
+      display: block;
+    }
+    .slide-caption {
+      padding: 10px 14px;
+      background: #07070c;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .slide-caption strong { display: block; font-size: 15px; color: #fff; }
+    .slide-caption span { display: block; font-size: 13px; color: #cbd5e1; margin-top: 4px; }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7c3aed, #06b6d4);
+      transition: width 0.2s ease;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #c4b5fd;
+    }
+    .error-box {
+      margin-top: 12px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: #fecaca;
+    }
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 14px 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(8, 8, 14, 0.95);
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #7c3aed; color: #ffffff; }
+    .btn-primary:hover:not(:disabled) { background: #6d28d9; }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <img src="./assets/icon.png" alt="TG NexoRA TV" />
+        <div>
+          <h1>TG NEXORA TV</h1>
+          <p id="headerSub">Kurulum Sihirbazı · v1.0.0</p>
+        </div>
+      </div>
+      <button id="btnHeaderLogs" class="btn-secondary" type="button">Log Klasörü</button>
+    </header>
+
+    <main>
+      <!-- Step 1: Welcome & Terms -->
+      <section id="stepWelcome" class="panel">
+        <h2>TG NexoRA TV Kurulumuna Hoş Geldiniz</h2>
+        <p class="muted">
+          Bu kurulum sihirbazı TG NexoRA TV masaüstü uygulamasını seçeceğiniz klasöre kuracak ve masaüstü ile Başlat menüsü kısayollarını oluşturacaktır.
+        </p>
+        <div class="license-box">
+          <strong>Kullanım Koşulları</strong><br />
+          1. TG NexoRA TV, yetkili üye erişim koduna sahip kullanıcıların kişisel yayın erişimi için sağlanmaktadır.<br />
+          2. Uygulama yalnızca hata tanı ve siyah ekran kurtarma günlüklerini cihazınızın yerel log klasörüne yazar.<br />
+          3. İstediğiniz zaman Başlat menüsündeki kaldırma bağlantısı veya Program Ekle/Kaldır üzerinden tamamen kaldırabilirsiniz.
+        </div>
+        <label class="check-row">
+          <input id="chkAcceptTerms" type="checkbox" checked />
+          <span>Kullanım koşullarını okudum ve kabul ediyorum</span>
+        </label>
+      </section>
+
+      <!-- Step 2: Directory Selection -->
+      <section id="stepDirectory" class="panel hidden">
+        <h2>Kurulum Klasörü Seçimi</h2>
+        <p class="muted">Uygulamanın kurulacağı hedef klasörü seçin:</p>
+        <div class="dir-row">
+          <input id="txtInstallDir" class="dir-input" type="text" readonly />
+          <button id="btnBrowse" class="btn-secondary" type="button">Gözat…</button>
+        </div>
+        <div id="payloadWarning" class="error-box hidden"></div>
+      </section>
+
+      <!-- Step 3: Progress + Real App Screenshot Carousel -->
+      <section id="stepInstalling" class="panel hidden">
+        <h2>TG NexoRA TV Kuruluyor</h2>
+        <div id="carouselBox" class="slide-frame hidden">
+          <img id="slideImg" alt="TG NexoRA TV Önizleme" />
+          <video id="slideVideo" class="hidden" controls autoplay muted loop></video>
+          <div class="slide-caption">
+            <strong id="slideHeadline"></strong>
+            <span id="slideDesc"></span>
+          </div>
+        </div>
+        <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+        <div class="progress-meta">
+          <span id="progressText">Hazırlanıyor…</span>
+          <strong id="progressPct">%0</strong>
+        </div>
+        <div id="installError" class="error-box hidden"></div>
+      </section>
+
+      <!-- Step 4: Finished -->
+      <section id="stepDone" class="panel hidden">
+        <h2>Kurulum Tamamlandı</h2>
+        <p class="muted" id="doneSummary">
+          TG NexoRA TV cihazınıza başarıyla kuruldu ve kısayollar oluşturuldu.
+        </p>
+        <label class="check-row">
+          <input id="chkRunAfterFinish" type="checkbox" checked />
+          <span>Kurulum bitince TG NexoRA TV uygulamasını başlat</span>
+        </label>
+      </section>
+
+      <!-- Uninstall Mode -->
+      <section id="stepUninstall" class="panel hidden">
+        <h2>TG NexoRA TV Kaldırma Sihirbazı</h2>
+        <p class="muted">
+          TG NexoRA TV uygulaması, masaüstü/Başlat kısayolları ve kurulum kayıtları seçilen klasörden kaldırılacaktır.
+        </p>
+        <div class="dir-row">
+          <input id="txtUninstallDir" class="dir-input" type="text" readonly />
+        </div>
+        <div id="uninstallProgressWrap" class="hidden">
+          <div class="progress-track"><div id="uninstallFill" class="progress-fill"></div></div>
+          <div class="progress-meta">
+            <span id="uninstallText">Kaldırılıyor…</span>
+            <strong id="uninstallPct">%0</strong>
+          </div>
+        </div>
+        <div id="uninstallError" class="error-box hidden"></div>
+      </section>
+    </main>
+
+    <footer>
+      <button id="btnCancel" class="btn-secondary" type="button">İptal</button>
+      <button id="btnBack" class="btn-secondary hidden" type="button">Geri</button>
+      <button id="btnNext" class="btn-primary" type="button">İleri</button>
+    </footer>
+  </div>
+
+  <script>
+    (async function () {
+      var api = window.tgInstaller;
+      if (!api) return;
+      var init = await api.getInitState();
+      var currentStep = init.mode === "uninstall" ? "uninstall" : "welcome";
+      var slideTimer = null;
+      var slideIdx = 0;
+
+      var stepWelcome = document.getElementById("stepWelcome");
+      var stepDirectory = document.getElementById("stepDirectory");
+      var stepInstalling = document.getElementById("stepInstalling");
+      var stepDone = document.getElementById("stepDone");
+      var stepUninstall = document.getElementById("stepUninstall");
+
+      var btnCancel = document.getElementById("btnCancel");
+      var btnBack = document.getElementById("btnBack");
+      var btnNext = document.getElementById("btnNext");
+      var chkAcceptTerms = document.getElementById("chkAcceptTerms");
+      var txtInstallDir = document.getElementById("txtInstallDir");
+      var txtUninstallDir = document.getElementById("txtUninstallDir");
+      var payloadWarning = document.getElementById("payloadWarning");
+      var installError = document.getElementById("installError");
+      var uninstallError = document.getElementById("uninstallError");
+
+      document.getElementById("headerSub").textContent =
+        (init.mode === "uninstall" ? "Kaldırma Sihirbazı" : "Özel Kurulum Sihirbazı") + " · v" + init.version;
+      txtInstallDir.value = init.defaultInstallDir || "";
+      txtUninstallDir.value = init.defaultInstallDir || "";
+
+      if (!init.hasPayload && init.mode !== "uninstall") {
+        payloadWarning.textContent = "Kurulum paketi dosyaları bulunamadı; lütfen tam dağıtım paketini kullanın.";
+        payloadWarning.classList.remove("hidden");
+      }
+
+      function renderSlides() {
+        var box = document.getElementById("carouselBox");
+        var video = document.getElementById("slideVideo");
+        var img = document.getElementById("slideImg");
+        var headline = document.getElementById("slideHeadline");
+        var desc = document.getElementById("slideDesc");
+
+        if (init.introVideoUrl) {
+          box.classList.remove("hidden");
+          img.classList.add("hidden");
+          video.classList.remove("hidden");
+          video.src = init.introVideoUrl;
+          headline.textContent = "TG NexoRA TV";
+          desc.textContent = "";
+          return;
+        }
+        if (!Array.isArray(init.slides) || init.slides.length === 0) return;
+        box.classList.remove("hidden");
+        function showCurrent() {
+          var s = init.slides[slideIdx % init.slides.length];
+          img.src = s.screenshot;
+          headline.textContent = s.headline || s.screenLabel || "TG NexoRA TV";
+          desc.textContent = s.description || "";
+        }
+        showCurrent();
+        slideTimer = setInterval(function () {
+          slideIdx += 1;
+          showCurrent();
+        }, 3200);
+      }
+
+      function setView(step) {
+        currentStep = step;
+        [stepWelcome, stepDirectory, stepInstalling, stepDone, stepUninstall].forEach(function (el) {
+          el.classList.add("hidden");
+        });
+        btnBack.classList.add("hidden");
+        btnCancel.classList.remove("hidden");
+        btnNext.disabled = false;
+
+        if (step === "welcome") {
+          stepWelcome.classList.remove("hidden");
+          btnNext.textContent = "İleri";
+          btnNext.disabled = !chkAcceptTerms.checked;
+        } else if (step === "directory") {
+          stepDirectory.classList.remove("hidden");
+          btnBack.classList.remove("hidden");
+          btnNext.textContent = "Kurulumu Başlat";
+          btnNext.disabled = !init.hasPayload;
+        } else if (step === "installing") {
+          stepInstalling.classList.remove("hidden");
+          btnCancel.classList.add("hidden");
+          btnNext.textContent = "Kuruluyor…";
+          btnNext.disabled = true;
+          renderSlides();
+        } else if (step === "done") {
+          if (slideTimer) clearInterval(slideTimer);
+          stepDone.classList.remove("hidden");
+          btnCancel.classList.add("hidden");
+          btnNext.textContent = "Bitir";
+        } else if (step === "uninstall") {
+          stepUninstall.classList.remove("hidden");
+          btnNext.textContent = "Uygulamayı Kaldır";
+        }
+      }
+
+      chkAcceptTerms.addEventListener("change", function () {
+        if (currentStep === "welcome") btnNext.disabled = !chkAcceptTerms.checked;
+      });
+
+      document.getElementById("btnHeaderLogs").addEventListener("click", function () {
+        api.openLogFolder();
+      });
+
+      document.getElementById("btnBrowse").addEventListener("click", async function () {
+        var picked = await api.selectInstallDir(txtInstallDir.value);
+        if (picked) txtInstallDir.value = picked;
+      });
+
+      api.onProgress(function (data) {
+        if (currentStep === "uninstall") {
+          document.getElementById("uninstallFill").style.width = data.percent + "%";
+          document.getElementById("uninstallPct").textContent = "%" + data.percent;
+          document.getElementById("uninstallText").textContent = data.stepText || "";
+        } else {
+          document.getElementById("progressFill").style.width = data.percent + "%";
+          document.getElementById("progressPct").textContent = "%" + data.percent;
+          document.getElementById("progressText").textContent = data.stepText || "";
+        }
+      });
+
+      btnCancel.addEventListener("click", function () {
+        api.quitApp();
+      });
+
+      btnBack.addEventListener("click", function () {
+        if (currentStep === "directory") setView("welcome");
+      });
+
+      btnNext.addEventListener("click", async function () {
+        if (currentStep === "welcome") {
+          setView("directory");
+        } else if (currentStep === "directory") {
+          setView("installing");
+          installError.classList.add("hidden");
+          var res = await api.startInstall(txtInstallDir.value);
+          if (res && res.ok) {
+            setView("done");
+          } else {
+            installError.textContent = (res && res.error) || "Kurulum sırasında hata oluştu.";
+            installError.classList.remove("hidden");
+            btnCancel.classList.remove("hidden");
+            btnBack.classList.remove("hidden");
+            btnNext.textContent = "Tekrar Dene";
+            btnNext.disabled = false;
+            currentStep = "directory";
+          }
+        } else if (currentStep === "done") {
+          if (document.getElementById("chkRunAfterFinish").checked) {
+            await api.launchInstalledApp(txtInstallDir.value);
+          }
+          api.quitApp();
+        } else if (currentStep === "uninstall") {
+          if (btnNext.dataset.done === "1") {
+            api.quitApp();
+            return;
+          }
+          document.getElementById("uninstallProgressWrap").classList.remove("hidden");
+          btnNext.disabled = true;
+          btnCancel.classList.add("hidden");
+          var uRes = await api.startUninstall(txtUninstallDir.value);
+          if (uRes && uRes.ok) {
+            btnNext.dataset.done = "1";
+            btnNext.textContent = "Kapat";
+            btnNext.disabled = false;
+          } else {
+            uninstallError.textContent = (uRes && uRes.error) || "Kaldırma sırasında hata oluştu.";
+            uninstallError.classList.remove("hidden");
+            btnCancel.classList.remove("hidden");
+            btnNext.disabled = false;
+          }
+        }
+      });
+
+      setView(currentStep);
+    })();
+  </script>
+</body>
+</html>

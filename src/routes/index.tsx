@@ -12,6 +12,11 @@ import { CustomerGateModal } from "@/components/tg/CustomerGateModal";
 import { SplashScreen } from "@/components/tg/SplashScreen";
 import { AIAssistant } from "@/components/tg/AIAssistant";
 import {
+  ConnectionErrorScreen,
+  WelcomeOnboardingModal,
+  hasSeenWelcomeOnboarding,
+} from "@/components/tg/WelcomeOnboardingModal";
+import {
   customerFetch,
   fetchCustomerStatus,
   filterStreamsForCustomerClient,
@@ -75,6 +80,7 @@ function TGApp() {
   const [platformSubFilter, setPlatformSubFilter] = useState<string>("Tümü");
   const [showSplash, setShowSplash] = useState(true);
   const [aiOpen, setAiOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(() => !hasSeenWelcomeOnboarding());
 
   // Customer Auth & Hard Subscription Cutoff State (fail-closed until verified)
   const [customerGate, setCustomerGate] = useState<CustomerGateState>({
@@ -119,11 +125,14 @@ function TGApp() {
     const unsub = subscribeCustomerSession(() => {
       void syncCustomerStatus();
     });
+    const onOpenWelcome = () => setWelcomeOpen(true);
+    window.addEventListener("tg-open-welcome-onboarding", onOpenWelcome);
     const timer = setInterval(() => {
       void syncCustomerStatus();
     }, 15_000);
     return () => {
       unsub();
+      window.removeEventListener("tg-open-welcome-onboarding", onOpenWelcome);
       clearInterval(timer);
     };
   }, [syncCustomerStatus]);
@@ -329,7 +338,7 @@ function TGApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (playing || customerModalOpen || mustBlockGate) return;
+      if (playing || customerModalOpen || mustBlockGate || welcomeOpen) return;
       if (aiOpen) {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -389,7 +398,7 @@ function TGApp() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focusedKey, move, playing, activeNav, customerModalOpen, mustBlockGate, aiOpen, safeSetActiveNav]);
+  }, [focusedKey, move, playing, activeNav, customerModalOpen, mustBlockGate, welcomeOpen, aiOpen, safeSetActiveNav]);
 
   const sidebarFocused = focusedKey.startsWith("nav-");
   const focusedNavIndex =
@@ -450,6 +459,14 @@ function TGApp() {
                 Üyelik & Güvenlik Doğrulanıyor…
               </p>
             </div>
+          ) : customerGate.networkError ? (
+            <ConnectionErrorScreen
+              reason={customerGate.reason}
+              onRetry={() => {
+                setGateChecked(false);
+                void syncCustomerStatus();
+              }}
+            />
           ) : (
             <CustomerGateModal
               gateState={customerGate}
@@ -461,6 +478,7 @@ function TGApp() {
             />
           )}
         </div>
+        <WelcomeOnboardingModal open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
       </div>
     );
   }
@@ -646,6 +664,7 @@ function TGApp() {
           />
         </Suspense>
       )}
+      <WelcomeOnboardingModal open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
     </div>
   );
 }

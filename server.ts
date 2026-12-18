@@ -57,10 +57,12 @@ import {
   upsertStreamsBatchToSql,
 } from "./src/lib/cloudsql-sync.server.ts";
 import {
+  applyPackageUpdatesToCustomers,
   checkCustomerLoginLockout,
   clearCustomerLoginFailures,
   createCustomer,
   deleteCustomer,
+  deletePackage,
   ensureDefaultPackages,
   ensureOwnerUnlimitedCustomer,
   expireCustomerNow,
@@ -80,6 +82,7 @@ import {
   updateCustomer,
   verifyCustomerToken,
 } from "./src/lib/customers.server.ts";
+import { extractStrictYouTubeId, resolveYouTubePlayback } from "./src/lib/youtube-resolver.server.ts";
 import {
   getTabAgentToggles,
   runTabAgent,
@@ -711,9 +714,32 @@ async function startServer() {
   });
 
   // Admin Overview, Logo Manager, Link Inspector & EPG Editor APIs
-  app.get("/api/admin/overview", requireAdminMiddleware, (_req, res) => {
+  app.get("/api/admin/overview", requireAdminMiddleware, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     try {
-      res.json({ ok: true, ...buildAdminOverview() });
+      const overview = buildAdminOverview();
+      const [custList, pkgList] = await Promise.all([
+        listCustomers().catch(() => []),
+        ensureDefaultPackages().catch(() => []),
+      ]);
+      const activeCustomers = custList.filter(
+        (c) => c.status === "active" && (c.isUnlimited || !c.isExpiredNow),
+      ).length;
+      const expiredCustomers = custList.filter(
+        (c) => !c.isUnlimited && (c.status === "expired" || c.isExpiredNow),
+      ).length;
+      const activePackages = pkgList.filter((p) => p.isActive !== false).length;
+      res.json({
+        ok: true,
+        ...overview,
+        customerStats: {
+          totalCustomers: custList.length,
+          activeCustomers,
+          expiredCustomers,
+          totalPackages: pkgList.length,
+          activePackages,
+        },
+      });
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || "Özet hesaplanamadı." });
     }
@@ -1190,11 +1216,12 @@ async function startServer() {
     gzipBody: Buffer;
     status: number;
     expiresAt: number;
+    isLiveMedia: boolean;
   };
   const playlistCache = new Map<string, CachedPlaylist>();
   const playlistInFlight = new Map<string, Promise<CachedPlaylist | null>>();
-  const PLAYLIST_CHUNK_CACHE_TTL_MS = 3_500;
-  const PLAYLIST_MASTER_CACHE_TTL_MS = 30_000;
+  const PLAYLIST_VOD_CACHE_TTL_MS = 3_500;
+  const PLAYLIST_MASTER_CACHE_TTL_MS = 12_000;
 
   async function prewarmNationalPlaylists() {
     try {
@@ -1228,18 +1255,22 @@ async function startServer() {
           } catch {}
           const rewritten = rewriteM3UPlaylist(txt, finalUrl);
           const isMaster = txt.includes("#EXT-X-STREAM-INF") && !txt.includes("#EXTINF");
-          playlistCache.set(`${urlStr}::`, {
-            body: rewritten,
-            gzipBody: zlib.gzipSync(rewritten),
-            status: up.status,
-            expiresAt: Date.now() + (isMaster ? PLAYLIST_MASTER_CACHE_TTL_MS : PLAYLIST_CHUNK_CACHE_TTL_MS),
-          });
+          const isLiveMedia = !isMaster && !txt.includes("#EXT-X-ENDLIST");
+          if (isMaster || !isLiveMedia) {
+            playlistCache.set(`${urlStr}::`, {
+              body: rewritten,
+              gzipBody: zlib.gzipSync(rewritten),
+              status: up.status,
+              expiresAt: Date.now() + (isMaster ? PLAYLIST_MASTER_CACHE_TTL_MS : PLAYLIST_VOD_CACHE_TTL_MS),
+              isLiveMedia: false,
+            });
+          }
         }),
       );
     } catch {}
   }
 
-  // HLS Stream Proxy (with SSRF guard, playlist micro-cache, and coalescing)
+  // HLS Stream Proxy (with SSRF guard, zero-stale live playlist headers, and coalescing)
   app.options("/api/public/stream-proxy", (_req, res) => {
     res.set(CORS_HEADERS).status(204).end();
   });
@@ -1266,11 +1297,12 @@ async function startServer() {
     const referer = sanitizeHttpHeaderUrl(req.query.referer, false);
     const origin = sanitizeHttpHeaderUrl(req.query.origin, true);
     const isLikelyPlaylistReq = req.method === "GET" && /\.m3u8(\?|$)/i.test(upstreamUrl.pathname);
+    const bypassCache = req.query.nocache === "1" || String(req.headers["cache-control"] || "").includes("no-cache");
     const cacheKey = `${target}::${referer || ""}`;
 
-    if (isLikelyPlaylistReq) {
+    if (isLikelyPlaylistReq && !bypassCache) {
       const cached = playlistCache.get(cacheKey);
-      if (cached && cached.expiresAt > Date.now()) {
+      if (cached && !cached.isLiveMedia && cached.expiresAt > Date.now()) {
         proxyRequestsCount++;
         res.status(cached.status);
         res.setHeader("Content-Type", "application/vnd.apple.mpegurl; charset=utf-8");
@@ -1291,7 +1323,12 @@ async function startServer() {
           proxyRequestsCount++;
           res.status(result.status);
           res.setHeader("Content-Type", "application/vnd.apple.mpegurl; charset=utf-8");
-          res.setHeader("Cache-Control", "public, max-age=3");
+          if (result.isLiveMedia) {
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+            res.setHeader("Pragma", "no-cache");
+          } else {
+            res.setHeader("Cache-Control", "public, max-age=3");
+          }
           const enc = String(req.headers["accept-encoding"] || "");
           if (enc.includes("gzip") && result.gzipBody.length < result.body.length) {
             res.setHeader("Content-Encoding", "gzip");
@@ -1355,6 +1392,12 @@ async function startServer() {
         "content-length",
         "transfer-encoding",
         "connection",
+        "cache-control",
+        "pragma",
+        "expires",
+        "etag",
+        "last-modified",
+        "age",
         "access-control-allow-origin",
         "access-control-allow-methods",
         "access-control-allow-headers",
@@ -1398,6 +1441,7 @@ async function startServer() {
         resolveInFlight?.(null);
         const errBody = await upstream.text().catch(() => `Upstream HTTP ${upstream.status}`);
         res.setHeader("Content-Type", ct && !ct.includes("mpegurl") ? ct : "text/plain; charset=utf-8");
+        res.setHeader("Cache-Control", "no-store");
         return res.send(errBody.slice(0, 2048));
       }
 
@@ -1405,6 +1449,7 @@ async function startServer() {
         const text = await upstream.text();
         if (!text.includes("#EXT")) {
           resolveInFlight?.(null);
+          res.setHeader("Cache-Control", "no-store");
           return res.status(502).type("text/plain").send("Invalid HLS playlist payload");
         }
         const rewritten = rewriteM3UPlaylist(text, finalUrl, referer);
@@ -1412,21 +1457,32 @@ async function startServer() {
         proxyBytesCount += rawBytes;
         const gzipBody = zlib.gzipSync(rewritten);
         const isMaster = text.includes("#EXT-X-STREAM-INF") && !text.includes("#EXTINF");
-        const ttlMs = isMaster ? PLAYLIST_MASTER_CACHE_TTL_MS : PLAYLIST_CHUNK_CACHE_TTL_MS;
+        const isLiveMedia = !isMaster && !text.includes("#EXT-X-ENDLIST");
+        const ttlMs = isMaster ? PLAYLIST_MASTER_CACHE_TTL_MS : isLiveMedia ? 0 : PLAYLIST_VOD_CACHE_TTL_MS;
         const entry: CachedPlaylist = {
           body: rewritten,
           gzipBody,
           status: upstream.status,
           expiresAt: Date.now() + ttlMs,
+          isLiveMedia,
         };
-        playlistCache.set(cacheKey, entry);
-        if (playlistCache.size > 300) {
-          const oldestKey = playlistCache.keys().next().value;
-          if (oldestKey) playlistCache.delete(oldestKey);
+        if (ttlMs > 0) {
+          playlistCache.set(cacheKey, entry);
+          if (playlistCache.size > 300) {
+            const oldestKey = playlistCache.keys().next().value;
+            if (oldestKey) playlistCache.delete(oldestKey);
+          }
+        } else {
+          playlistCache.delete(cacheKey);
         }
         resolveInFlight?.(entry);
         res.setHeader("Content-Type", "application/vnd.apple.mpegurl; charset=utf-8");
-        res.setHeader("Cache-Control", "public, max-age=3");
+        if (isLiveMedia) {
+          res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+          res.setHeader("Pragma", "no-cache");
+        } else {
+          res.setHeader("Cache-Control", "public, max-age=3");
+        }
         const enc = String(req.headers["accept-encoding"] || "");
         if (enc.includes("gzip") && gzipBody.length < rawBytes) {
           res.setHeader("Content-Encoding", "gzip");
@@ -1438,8 +1494,12 @@ async function startServer() {
 
       resolveInFlight?.(null);
 
-      if (/\.(ts|m4s|mp4|aac|mp3)(\?|$)/i.test(finalUrl.pathname)) {
-        res.setHeader("Cache-Control", "public, max-age=15");
+      if (/\.(ts|m4s|aac|mp3)(\?|$)/i.test(finalUrl.pathname)) {
+        res.setHeader("Cache-Control", "private, no-cache, max-age=2");
+      } else if (/\.mp4(\?|$)/i.test(finalUrl.pathname)) {
+        res.setHeader("Cache-Control", "private, max-age=15");
+      } else {
+        res.setHeader("Cache-Control", "no-store");
       }
 
       if (upstream.body) {
@@ -2924,8 +2984,49 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   app.post("/api/admin/packages", requireAdminMiddleware, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {
+      if (!verifySameOriginMutation(req)) {
+        return res.status(403).json({ ok: false, error: "Geçersiz istek kaynağı." });
+      }
       const pkg = await savePackage(req.body || {});
+      invalidateBootstrapCache();
       res.json({ ok: true, package: pkg });
+    } catch (e: any) {
+      res.status(400).json({ ok: false, error: e?.message || String(e) });
+    }
+  });
+
+  app.delete("/api/admin/packages/:id", requireAdminMiddleware, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      if (!verifySameOriginMutation(req)) {
+        return res.status(403).json({ ok: false, error: "Geçersiz istek kaynağı." });
+      }
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ ok: false, error: "Geçersiz paket kimliği." });
+      }
+      const ok = await deletePackage(id);
+      invalidateBootstrapCache();
+      res.json({ ok });
+    } catch (e: any) {
+      res.status(400).json({ ok: false, error: e?.message || String(e) });
+    }
+  });
+
+  app.post("/api/admin/packages/:id/sync-customers", requireAdminMiddleware, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      if (!verifySameOriginMutation(req)) {
+        return res.status(403).json({ ok: false, error: "Geçersiz istek kaynağı." });
+      }
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ ok: false, error: "Geçersiz paket kimliği." });
+      }
+      const previousName = typeof req.body?.previousName === "string" ? req.body.previousName : undefined;
+      const updatedCount = await applyPackageUpdatesToCustomers(id, previousName);
+      invalidateBootstrapCache();
+      res.json({ ok: true, updatedCount });
     } catch (e: any) {
       res.status(400).json({ ok: false, error: e?.message || String(e) });
     }
@@ -4404,6 +4505,34 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
     }
   });
 
+  app.get("/api/public/youtube/resolve", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const rl = checkIpRateLimit("yt_resolve", getClientIp(req), 45, 60_000);
+      if (!rl.allowed) {
+        res.setHeader("Retry-After", String(rl.retryAfterSec));
+        return res.status(429).json({ ok: false, error: "Çok fazla çözümleme isteği." });
+      }
+      const rawV = String(req.query.v || req.query.url || "").trim();
+      const videoId = extractStrictYouTubeId(rawV);
+      if (!videoId) {
+        return res.status(400).json({ ok: false, error: "Geçerli YouTube kimliği belirtilmedi." });
+      }
+      const title = typeof req.query.title === "string" ? req.query.title.slice(0, 160) : undefined;
+      const streamId = typeof req.query.streamId === "string" ? req.query.streamId.slice(0, 100) : undefined;
+      const forceBypassEmbed = req.query.bypass === "1" || req.query.bypass === "true";
+      const resolved = await resolveYouTubePlayback({
+        videoIdOrUrl: videoId,
+        title,
+        streamId,
+        forceBypassEmbed,
+      });
+      return res.json(resolved);
+    } catch (e: any) {
+      return res.status(500).json({ ok: false, error: e?.message || "YouTube akışı çözümlenemedi." });
+    }
+  });
+
   app.post("/api/public/report-broken-yt", async (req, res) => {
     try {
       if (!verifySameOriginMutation(req)) {
@@ -4431,6 +4560,29 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
       if (!row || row.manual_lock || row.is_active === false) {
         return res.json({ ok: true, skipped: true });
       }
+
+      // First try direct stream bypass or embeddable mirror recovery before ever quarantining
+      const resolved = await resolveYouTubePlayback({
+        videoIdOrUrl: row.source_url || url,
+        title: row.title,
+        streamId: row.id,
+        forceBypassEmbed: true,
+      }).catch(() => null);
+
+      if (resolved?.ok && (resolved.mode === "direct" || resolved.mode === "alternative")) {
+        if (resolved.alternativeUrl) {
+          const backups = Array.isArray(row.backup_urls) ? [...row.backup_urls] : [];
+          if (!backups.includes(resolved.alternativeUrl)) {
+            row.backup_urls = [resolved.alternativeUrl, ...backups].slice(0, 5);
+            row.updated_at = new Date().toISOString();
+            saveStore(store);
+            invalidateBootstrapCache();
+            await upsertStreamToSql(row).catch(() => {});
+          }
+        }
+        return res.json({ ...resolved, ok: true, recovered: true });
+      }
+
       const probe = await probeYouTubeOembed(row.source_url);
       if (probe.ok) {
         return res.json({ ok: true, verifiedHealthy: true });

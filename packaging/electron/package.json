@@ -1,6 +1,6 @@
 {
   "name": "tg-nexora-tv-desktop",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "TG NexoRA TV Masaustu Istemcisi (Windows, macOS, Linux)",
   "main": "main.cjs",
   "homepage": "https://github.com/infometaelektronik-oss/tolgahan-meydan",
@@ -9,45 +9,80 @@
     "email": "support@tgnexora.tv"
   },
   "license": "PROPRIETARY",
+  "scripts": {
+    "build:win-x64": "electron-builder --win nsis portable --x64 --publish never",
+    "build:win-arm64": "electron-builder --win nsis --arm64 --publish never",
+    "build:mac": "electron-builder --mac dmg zip --arm64 --x64 --publish never",
+    "build:linux": "electron-builder --linux AppImage deb --x64 --publish never"
+  },
   "build": {
-    "appId": "com.tgnexora.desktop",
+    "appId": "com.tgnexora.tv",
     "productName": "TG NexoRA TV",
     "directories": {
       "output": "../../release-artifacts/desktop"
     },
     "files": [
       "main.cjs",
-      "web-dist/**/*"
+      "preload.cjs",
+      "splash.html",
+      "error.html",
+      "LICENSE_TR.txt",
+      "web-dist/**/*",
+      "assets/**/*"
     ],
     "win": {
       "target": [
         { "target": "nsis", "arch": ["x64"] },
         { "target": "portable", "arch": ["x64"] }
       ],
-      "artifactName": "TG-NexoRA-TV-Windows-${version}-${arch}.${ext}",
-      "icon": "web-dist/pwa-512x512.png"
+      "artifactName": "TG-NexoRA-TV-Setup-${version}-${arch}.${ext}",
+      "icon": "assets/icon.ico",
+      "publisherName": "TG NexoRA TV",
+      "verifyUpdateCodeSignature": false
+    },
+    "portable": {
+      "artifactName": "TG-NexoRA-TV-Portable-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TG NexoRA TV",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "installerLanguages": ["tr_TR"],
+      "license": "LICENSE_TR.txt",
+      "uninstallDisplayName": "TG NexoRA TV 1.0.0"
     },
     "mac": {
       "category": "public.app-category.entertainment",
       "target": [
-        { "target": "dmg", "arch": ["universal"] },
-        { "target": "zip", "arch": ["universal"] }
+        { "target": "dmg", "arch": ["arm64", "x64"] },
+        { "target": "zip", "arch": ["arm64", "x64"] }
       ],
       "artifactName": "TG-NexoRA-TV-macOS-${version}-${arch}.${ext}",
-      "icon": "web-dist/pwa-512x512.png"
+      "icon": "assets/icon.png"
     },
     "linux": {
       "category": "AudioVideo",
+      "executableName": "tg-nexora-tv",
       "maintainer": "TG NexoRA TV <support@tgnexora.tv>",
       "synopsis": "TG NexoRA TV Masaustu Yayin Istemcisi",
       "target": ["AppImage", "deb"],
       "artifactName": "TG-NexoRA-TV-Linux-${version}-${arch}.${ext}",
-      "icon": "web-dist/pwa-512x512.png"
+      "icon": "assets/icons",
+      "desktop": {
+        "entry": {
+          "Name": "TG NexoRA TV",
+          "Comment": "TG NexoRA TV Masaustu Yayin Istemcisi",
+          "Categories": "AudioVideo;Video;TV;"
+        }
+      }
     }
   },
   "devDependencies": {

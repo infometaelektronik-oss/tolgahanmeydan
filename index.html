@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" translate="no" class="notranslate">
+<html lang="tr" translate="no" class="notranslate" style="background:#050508;">
   <head>
     <meta charset="UTF-8" />
     <meta name="google" content="notranslate" />
@@ -20,15 +20,45 @@
     <link rel="preconnect" href="https://i.ytimg.com" crossorigin />
     <link rel="dns-prefetch" href="https://daioncdn.net" />
     <link rel="dns-prefetch" href="https://tv-trt1.medya.trt.com.tr" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
-    <link rel="icon" type="image/png" href="/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./pwa-192x192.png" />
+    <link rel="icon" type="image/png" href="./assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png" />
     <script async id="yt-iframe-api-tag" src="https://www.youtube.com/iframe_api"></script>
+    <style>
+      html, body { background: #050508; color: #f8fafc; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+      #tg-boot-splash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 30%, rgba(124, 58, 237, 0.16), #050508 62%); }
+      #tg-boot-splash img { width: 96px; height: 96px; border-radius: 20px; border: 1px solid rgba(168, 85, 247, 0.45); object-fit: contain; background: #000; }
+      #tg-boot-splash h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: 0.14em; color: #fff; }
+      #tg-boot-splash p { margin: 0; font-size: 13px; color: #cbd5e1; }
+      #tg-boot-retry { display: none; margin-top: 8px; padding: 10px 22px; border-radius: 10px; border: 0; background: #7c3aed; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="tg-boot-splash">
+        <img src="./assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png" alt="TG NexoRA TV" />
+        <h1>TG NexoRA TV</h1>
+        <p id="tg-boot-status">Arayüz yükleniyor…</p>
+        <button id="tg-boot-retry" type="button" onclick="window.location.reload()">Yeniden Dene</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var timer = window.setTimeout(function () {
+          var splash = document.getElementById("tg-boot-splash");
+          if (splash && splash.parentElement && splash.parentElement.id === "root") {
+            var status = document.getElementById("tg-boot-status");
+            var btn = document.getElementById("tg-boot-retry");
+            if (status) status.textContent = navigator.onLine === false
+              ? "İnternet bağlantısı yok. Bağlantıyı kontrol edip yeniden deneyin."
+              : "Uygulama başlatılırken gecikme yaşandı.";
+            if (btn) btn.style.display = "inline-block";
+          }
+        }, 7000);
+        window.__TG_CLEAR_BOOT_WATCHDOG__ = function () { window.clearTimeout(timer); };
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

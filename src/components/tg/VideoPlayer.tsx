@@ -128,6 +128,15 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
   const [speedTesting, setSpeedTesting] = useState(false);
   const [speedResult, setSpeedResult] = useState<any>(null);
   const triedUrlsRef = useRef<string[]>([]);
+  const ytResolvedBypassRef = useRef<Set<string>>(new Set());
+  const onAutoNextRef = useRef(onAutoNext);
+  const onCloseRef = useRef(onClose);
+  const playlistRef = useRef(playlist);
+  onAutoNextRef.current = onAutoNext;
+  onCloseRef.current = onClose;
+  playlistRef.current = playlist;
+
+  const isLinearLiveTv = Boolean(media.isLive && !media.channelId);
   const rawStreamUrl = overrideSourceUrl || media.video;
   const ytVideoId = getYouTubeVideoId(rawStreamUrl);
   const isYouTube = Boolean(ytVideoId);
@@ -234,6 +243,7 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
   useEffect(() => {
     setOverrideSourceUrl(null);
     triedUrlsRef.current = [];
+    ytResolvedBypassRef.current.clear();
     setStreamError(null);
     setSwitchNote(null);
     setActiveSub(-1);
@@ -400,9 +410,51 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           }
         };
 
+        const tryResolveYouTubeBypass = async (errorCode?: number): Promise<boolean> => {
+          if (destroyed || !ytVideoId) return false;
+          if (ytResolvedBypassRef.current.has(ytVideoId)) return false;
+          ytResolvedBypassRef.current.add(ytVideoId);
+          setSwitchNote("YouTube kısıtlaması aşılıyor, doğrudan akış aranıyor...");
+          try {
+            const params = new URLSearchParams({
+              v: ytVideoId,
+              bypass: "1",
+              title: media.title || "",
+              streamId: media.streamId || media.id || "",
+            });
+            const res = await fetch(`/api/public/youtube/resolve?${params.toString()}`);
+            if (!res.ok || destroyed) return false;
+            const resolved = await res.json().catch(() => null);
+            if (!resolved?.ok || destroyed) return false;
+            if (resolved.mode === "direct" && typeof resolved.directUrl === "string" && resolved.directUrl.startsWith("http")) {
+              setStreamError(null);
+              setSwitchNote("Doğrudan yüksek hızlı akışa geçildi (YouTube engeli aşıldı).");
+              setOverrideSourceUrl(resolved.directUrl);
+              return true;
+            }
+            if (
+              resolved.mode === "alternative" &&
+              typeof resolved.alternativeUrl === "string" &&
+              resolved.alternativeVideoId &&
+              resolved.alternativeVideoId !== ytVideoId
+            ) {
+              setStreamError(null);
+              setSwitchNote("Gömme izinli alternatif yayın kaynağına geçildi.");
+              setOverrideSourceUrl(resolved.alternativeUrl);
+              return true;
+            }
+          } catch {
+            // fallback below
+          }
+          if (errorCode) {
+            setSwitchNote(null);
+          }
+          return false;
+        };
+
         const scheduleWatchdog = (player: any) => {
           if (stallWatchdog) clearTimeout(stallWatchdog);
-          stallWatchdog = setTimeout(() => {
+          stallWatchdog = setTimeout(async () => {
             if (destroyed) return;
             const curState = ytStateRef.current;
             if (curState === 1 || curState === 2) return;
@@ -423,14 +475,22 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
               setYtUseNocookie((v) => !v);
               return;
             }
+            // Bypass YouTube iframe restriction via server resolver
+            const bypassed = await tryResolveYouTubeBypass();
+            if (bypassed || destroyed) return;
             // Otherwise try backup URLs if present
             const backups = (media.backupUrls || []).filter((u) => Boolean(u) && u !== media.video && u !== overrideSourceUrl);
             if (backups.length > 0) {
               setOverrideSourceUrl(backups[0]);
               setSwitchNote("Yedek yayın akışına geçildi.");
             }
-          }, 7000);
+          }, 6500);
         };
+
+        const safeOrigin =
+          typeof window !== "undefined" && window.location.origin.startsWith("http")
+            ? window.location.origin
+            : "https://www.youtube.com";
 
         ytPlayerRef.current = new YT.Player(targetDiv, {
           width: "100%",
@@ -448,14 +508,18 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
             iv_load_policy: 3,
             cc_load_policy: 0,
             enablejsapi: 1,
-            ...(typeof window !== "undefined" && window.location.origin.startsWith("http")
-              ? { origin: window.location.origin, widget_referrer: window.location.origin }
-              : {}),
+            origin: safeOrigin,
+            widget_referrer: safeOrigin,
           },
           events: {
             onReady: (e: any) => {
               if (destroyed) return;
               try {
+                const iframe = e.target.getIframe?.() as HTMLIFrameElement | null;
+                if (iframe) {
+                  iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+                  iframe.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
+                }
                 try {
                   e.target.unloadModule?.("captions");
                   e.target.setOption?.("captions", "track", {});
@@ -520,18 +584,21 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
               if (h) setCurrentHeight(h);
               syncYTQualities(e.target);
             },
-            onError: (e: any) => {
+            onError: async (e: any) => {
               if (destroyed) return;
               if (stallWatchdog) clearTimeout(stallWatchdog);
               console.warn("YouTube player error event:", e.data);
-              if ([101, 150, 100, 2, 5].includes(e.data)) {
+              if ([101, 150, 153, 100, 2, 5].includes(e.data)) {
                 if (!ytTriedHostFlipRef.current) {
                   ytTriedHostFlipRef.current = true;
                   setSwitchNote("Gömme izni alternatif modla deneniyor...");
                   setYtUseNocookie((v) => !v);
                   return;
                 }
-                const backups = (media.backupUrls || []).filter((u) => Boolean(u) && u !== media.video);
+                const bypassed = await tryResolveYouTubeBypass(Number(e.data));
+                if (bypassed || destroyed) return;
+
+                const backups = (media.backupUrls || []).filter((u) => Boolean(u) && u !== media.video && u !== overrideSourceUrl);
                 const curIdx = overrideSourceUrl ? backups.indexOf(overrideSourceUrl) : -1;
                 const nextBackup = backups[curIdx + 1];
                 if (nextBackup) {
@@ -541,7 +608,7 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
                       setOverrideSourceUrl(nextBackup);
                       setStreamError(null);
                     }
-                  }, 600);
+                  }, 500);
                 } else {
                   fetch("/api/public/report-broken-yt", {
                     method: "POST",
@@ -551,9 +618,23 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
                       url: rawStreamUrl,
                       code: e.data,
                     }),
-                  }).catch(() => {});
+                  })
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((rep) => {
+                      if (destroyed || !rep) return;
+                      if (rep.recovered && rep.directUrl) {
+                        setOverrideSourceUrl(rep.directUrl);
+                        setStreamError(null);
+                        return;
+                      }
+                      if (rep.recovered && rep.alternativeUrl) {
+                        setOverrideSourceUrl(rep.alternativeUrl);
+                        setStreamError(null);
+                      }
+                    })
+                    .catch(() => {});
                   setStreamError(
-                    "Bu yayın sağlayıcı tarafından oynatmaya kapatılmış. Sistem bozuk kaynağı otomatik olarak karantinaya aldı.",
+                    "Bu video sağlayıcı tarafından gömülü oynatmaya kapatılmış. Alternatif akış da yanıt vermedi; yedek sunucuyu deneyin.",
                   );
                 }
               }
@@ -615,10 +696,10 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
     if (!v) return;
     let hls: Hls | null = null;
     let disposed = false;
+    const isLinearLive = Boolean(media.isLive && !media.channelId);
     const resumeAt = {
-      t: (media.isLive && media.liveOffsetSeconds && media.liveOffsetSeconds > 0) ? media.liveOffsetSeconds : 0,
+      t: !isLinearLive && media.isLive && media.liveOffsetSeconds && media.liveOffsetSeconds > 0 ? media.liveOffsetSeconds : 0,
     };
-    // Zero-buffer fallback chain: primary (or diagnostic failover) → backups, each tried direct then via proxy.
     const primaryUrl = activePlayableUrl || "";
     if (getYouTubeVideoId(primaryUrl)) return;
 
@@ -636,9 +717,13 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
     }
     let idx = 0;
     let stallTimer: number | undefined;
+    let repeatLoopCount = 0;
+    let lastStallPlayhead = -1;
 
     const advance = () => {
       if (disposed) return;
+      repeatLoopCount = 0;
+      lastStallPlayhead = -1;
       resumeAt.t = media.isLive ? 0 : v.currentTime || resumeAt.t;
       idx += 1;
       if (idx < attempts.length) {
@@ -646,11 +731,12 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
         setup();
         return;
       }
-      if (media.isLive && media.channelId && playlist.length > 1 && onAutoNext) {
-        const currentIdx = playlist.findIndex((item) => item.id === media.id || item.video === media.video);
-        const next = playlist.slice(currentIdx + 1).find((item) => item.video && item.video !== media.video && item.channelId === media.channelId);
+      const list = playlistRef.current;
+      if (media.isLive && media.channelId && list.length > 1 && onAutoNextRef.current) {
+        const currentIdx = list.findIndex((item) => item.id === media.id || item.video === media.video);
+        const next = list.slice(currentIdx + 1).find((item) => item.video && item.video !== media.video && item.channelId === media.channelId);
         if (next) {
-          onAutoNext(next);
+          onAutoNextRef.current(next);
           return;
         }
       }
@@ -672,23 +758,24 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           lowLatencyMode: false,
           startFragPrefetch: true,
           capLevelToPlayerSize: false,
-          abrEwmaDefaultEstimate: 12_000_000,
-          abrEwmaFastLive: 2.0,
-          abrEwmaSlowLive: 6.0,
-          fragLoadingMaxRetry: isDirectAttempt ? 0 : 3,
-          fragLoadingRetryDelay: 150,
-          fragLoadingTimeOut: isDirectAttempt ? 3_500 : 10_000,
-          manifestLoadingMaxRetry: 0,
-          manifestLoadingRetryDelay: 150,
-          manifestLoadingTimeOut: isDirectAttempt ? 2_500 : 6_000,
-          levelLoadingMaxRetry: isDirectAttempt ? 0 : 2,
-          levelLoadingRetryDelay: 150,
-          levelLoadingTimeOut: 6_000,
-          maxBufferLength: 24,
-          maxMaxBufferLength: 60,
-          backBufferLength: 20,
-          liveSyncDurationCount: 2,
-          liveMaxLatencyDurationCount: 6,
+          abrEwmaDefaultEstimate: 10_000_000,
+          abrEwmaFastLive: 3.0,
+          abrEwmaSlowLive: 9.0,
+          fragLoadingMaxRetry: isDirectAttempt ? 1 : 4,
+          fragLoadingRetryDelay: 350,
+          fragLoadingTimeOut: isDirectAttempt ? 4_500 : 12_000,
+          manifestLoadingMaxRetry: isDirectAttempt ? 1 : 3,
+          manifestLoadingRetryDelay: 350,
+          manifestLoadingTimeOut: isDirectAttempt ? 3_500 : 8_000,
+          levelLoadingMaxRetry: isDirectAttempt ? 1 : 3,
+          levelLoadingRetryDelay: 350,
+          levelLoadingTimeOut: 8_000,
+          maxBufferLength: isLinearLive ? 24 : 30,
+          maxMaxBufferLength: isLinearLive ? 45 : 60,
+          backBufferLength: isLinearLive ? 10 : 20,
+          liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 8,
+          liveBackBufferLength: 10,
         });
         hlsRef.current = hls;
         hls.loadSource(source);
@@ -717,7 +804,6 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           const heights = Array.from(new Set(allLevels.map((l) => l.height).filter(Boolean))).sort((a, b) => b - a);
           setLevels(heights);
           if (hls && allLevels.length > 0 && resolution === "auto") {
-            // Lock 1080p when available; otherwise pick highest >=1080p, or allow highest working lower-res stream
             let bestIdx = allLevels.findIndex((l) => l.height === 1080);
             if (bestIdx < 0) {
               let bestH = 0;
@@ -741,7 +827,7 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
               }
             }
           }
-          if (resumeAt.t > 0) {
+          if (!isLinearLive && resumeAt.t > 0) {
             const seekTarget = computeLiveOffsetSeconds(resumeAt.t, v.duration);
             if (seekTarget > 0) v.currentTime = seekTarget;
           }
@@ -760,6 +846,13 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
               setAdaptiveBadge("⚡ Donma Önleyici: Çözünürlük Akıcı Seviyeye Ayarlandı");
               setTimeout(() => setAdaptiveBadge(null), 3500);
             }
+            if (isLinearLive && hls && data.details === "bufferStalledError") {
+              const livePos = hls.liveSyncPosition;
+              if (typeof livePos === "number" && Number.isFinite(livePos) && livePos > v.currentTime + 2) {
+                v.currentTime = livePos;
+                hls.startLoad(-1);
+              }
+            }
           }
           if (!data.fatal) return;
           if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
@@ -768,7 +861,6 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           }
           const httpCode = Number((data as any)?.response?.code || 0);
           const isDeadHttp = [403, 404, 410, 500, 502, 503, 504].includes(httpCode);
-          // Fail over immediately on direct CORS/blocked failure or dead upstream HTTP codes (403/404/502)
           if (
             isDeadHttp ||
             (isDirectAttempt && data.type === Hls.ErrorTypes.NETWORK_ERROR && idx + 1 < attempts.length)
@@ -777,9 +869,9 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
             advance();
             return;
           }
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 1) {
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
             networkRetries += 1;
-            hls?.startLoad();
+            hls?.startLoad(-1);
             return;
           }
           networkRetries = 0;
@@ -788,7 +880,7 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
       } else {
         setLevels([]);
         v.src = source;
-        if (resumeAt.t > 0) {
+        if (!isLinearLive && resumeAt.t > 0) {
           v.addEventListener(
             "loadedmetadata",
             () => {
@@ -803,8 +895,21 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
     };
     setup();
     const onTime = () => setProgress(v.currentTime);
-    const onMeta = () => setDuration(v.duration || 0);
+    const onMeta = () => setDuration(Number.isFinite(v.duration) ? v.duration : 0);
     const onEnded = () => {
+      if (isLinearLive) {
+        if (hls) {
+          const livePos = hls.liveSyncPosition;
+          if (typeof livePos === "number" && Number.isFinite(livePos)) {
+            v.currentTime = livePos;
+          }
+          hls.startLoad(-1);
+          v.play().catch(() => {});
+        } else {
+          advance();
+        }
+        return;
+      }
       if (
         media.isLive &&
         !media.isBreak &&
@@ -824,12 +929,26 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
       window.clearTimeout(stallRecoveryTimer);
       stallRecoveryTimer = window.setTimeout(() => {
         if (!disposed && v.readyState < 2 && !v.paused && hls) {
+          const cur = v.currentTime || 0;
+          if (Math.abs(cur - lastStallPlayhead) < 1.5) {
+            repeatLoopCount += 1;
+          } else {
+            repeatLoopCount = 0;
+            lastStallPlayhead = cur;
+          }
+          if (repeatLoopCount >= 2 && attempts.length > idx + 1) {
+            advance();
+            return;
+          }
           try {
-            hls.startLoad();
+            if (isLinearLive && typeof hls.liveSyncPosition === "number" && Number.isFinite(hls.liveSyncPosition)) {
+              v.currentTime = hls.liveSyncPosition;
+            }
+            hls.startLoad(-1);
           } catch {}
         }
-      }, 7000);
-      const timeoutMs = media.isLive ? 16000 : 22000;
+      }, 4500);
+      const timeoutMs = media.isLive ? 14000 : 20000;
       stallTimer = window.setTimeout(() => {
         if (v.readyState < 2 && !v.paused) advance();
       }, timeoutMs);
@@ -860,7 +979,7 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
       hlsRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [media.id, media.video, media.referer, onAutoNext, onClose, playlist, overrideSourceUrl, retryKey]);
+  }, [media.id, media.video, media.referer, media.isLive, media.channelId, overrideSourceUrl, retryKey]);
 
   // Apply manual / 1080p-preferred auto quality selection to hls.js and YouTube IFrame API
   useEffect(() => {
@@ -1536,25 +1655,57 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           </div>
         )}
 
-        <div className="mb-3 flex items-center gap-3 text-[10px] font-mono text-white/80 md:text-xs">
-          <span className="tabular-nums">{fmt(progress)}</span>
-          <div
-            onClick={handleSeek}
-            className="group relative h-4 min-w-0 flex-1 flex items-center cursor-pointer select-none"
-          >
-            <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/15 group-hover:h-2 transition-all">
+        {isLinearLiveTv ? (
+          <div className="mb-3 flex items-center gap-3 text-[10px] font-mono text-white/85 md:text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-500/15 px-2.5 py-0.5 font-sans text-[11px] font-bold text-red-300">
+              <span className="h-2 w-2 rounded-full bg-red-500 status-dot-live" />
+              CANLI YAYIN
+            </span>
+            <div className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/15">
+              <div className="h-full w-full bg-gradient-to-r from-red-500 via-purple-500 to-fuchsia-400" />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const v = videoRef.current;
+                const hls = hlsRef.current;
+                if (hls && v) {
+                  if (typeof hls.liveSyncPosition === "number" && Number.isFinite(hls.liveSyncPosition)) {
+                    v.currentTime = hls.liveSyncPosition;
+                  }
+                  hls.startLoad(-1);
+                  v.play().catch(() => {});
+                  setPlaying(true);
+                  setSwitchNote("Canlı yayın ucuna senkronize edildi.");
+                  setTimeout(() => setSwitchNote(null), 2500);
+                }
+              }}
+              className="shrink-0 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 font-sans text-[11px] font-semibold text-white hover:bg-white/20"
+            >
+              Canlıya Dön
+            </button>
+          </div>
+        ) : (
+          <div className="mb-3 flex items-center gap-3 text-[10px] font-mono text-white/80 md:text-xs">
+            <span className="tabular-nums">{fmt(progress)}</span>
+            <div
+              onClick={handleSeek}
+              className="group relative h-4 min-w-0 flex-1 flex items-center cursor-pointer select-none"
+            >
+              <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/15 group-hover:h-2 transition-all">
+                <div
+                  className="absolute inset-y-0 left-0 bg-gradient-to-r from-purple-500 to-fuchsia-400 shadow-[0_0_20px_rgba(168,85,247,0.8)]"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
               <div
-                className="absolute inset-y-0 left-0 bg-gradient-to-r from-purple-500 to-fuchsia-400 shadow-[0_0_20px_rgba(168,85,247,0.8)]"
-                style={{ width: `${pct}%` }}
+                className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_15px_rgba(168,85,247,0.9)] transition-transform group-hover:scale-125"
+                style={{ left: `${pct}%` }}
               />
             </div>
-            <div
-              className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_15px_rgba(168,85,247,0.9)] transition-transform group-hover:scale-125"
-              style={{ left: `${pct}%` }}
-            />
+            <span className="tabular-nums">{fmt(duration)}</span>
           </div>
-          <span className="tabular-nums">{fmt(duration)}</span>
-        </div>
+        )}
 
         {/* Single horizontally-scrollable row keeps every button reachable at any width */}
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide md:gap-3">

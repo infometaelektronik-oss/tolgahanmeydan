@@ -1,4 +1,8 @@
 node_modules
+packaging/*/node_modules
+packaging/electron/web-dist
+packaging/installer/app-payload
+packaging/installer/assets
 dist
 release-artifacts
 .cache
@@ -20,4 +24,3 @@ bun.lock
 *.md
 src/**/*.test.ts
 **/*.test.ts
-

@@ -141,7 +141,7 @@ export function isBlockedSensitiveHttpPath(rawPath: string): boolean {
   const firstLower = segments[0].toLowerCase();
   if (BLOCKED_ROOT_SEGMENTS.has(firstLower)) return true;
   if (trimmed.startsWith("@fs/") && segments.includes("data") && !segments.includes("src")) return true;
-  if (segments[0] === "src" && segments[1] === "db") return true;
+  if (segments[0] === "src" && segments[1] === "db" && segments[2] !== "native-db.ts") return true;
 
   const baseLower = segments[segments.length - 1].toLowerCase();
   if (BLOCKED_EXACT_BASENAMES.has(baseLower)) return true;

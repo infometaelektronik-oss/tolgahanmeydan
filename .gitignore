@@ -16,6 +16,9 @@ node_modules/
 /data/
 /android-build/
 /release-artifacts/
+/packaging/electron/web-dist/
+/packaging/installer/app-payload/
+/packaging/installer/assets/
 public/assets/aistudio/Screenshot_*
 public/assets/channel-logos/captured/
 firebase-applet-config.json
