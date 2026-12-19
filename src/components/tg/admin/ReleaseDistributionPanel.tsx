@@ -272,7 +272,7 @@ export function ReleaseDistributionPanel() {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-8 text-center text-xs text-slate-400">
+      <div className="rounded-xl border border-white/10 bg-[#121629] p-8 text-center text-xs text-slate-400">
         Çoklu platform dağıtım ayarları yükleniyor…
       </div>
     );
@@ -294,7 +294,7 @@ export function ReleaseDistributionPanel() {
             type="button"
             onClick={handleSyncGithub}
             disabled={syncing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-[#1f2642] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
             GitHub ile Senkronize Et
@@ -326,7 +326,7 @@ export function ReleaseDistributionPanel() {
       <div className="space-y-4 rounded-xl border border-sky-900/60 bg-[#0B1325] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Rocket className="h-4 w-4 text-sky-400" />
+            <Rocket className="h-4 w-4 text-[#b89aff]" />
             <h3 className="text-sm font-semibold text-white">
               Otomatik GitHub Senkronizasyonu & Paket Derleme Pipeline&apos;ı
             </h3>
@@ -357,14 +357,14 @@ export function ReleaseDistributionPanel() {
         <div className="grid gap-3 md:grid-cols-3">
           <label className="block">
             <span className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
-              <GitBranch className="h-3 w-3 text-sky-400" />
+              <GitBranch className="h-3 w-3 text-[#b89aff]" />
               Hedef Dal (Branch)
             </span>
             <input
               value={ghBranch}
               onChange={(e) => setGhBranch(e.target.value)}
               placeholder="main"
-              className="w-full rounded-lg border border-slate-700 bg-[#060B16] px-3 py-1.5 font-mono text-xs text-white outline-none focus:border-sky-500"
+              className="w-full rounded-lg border border-white/15 bg-[#060B16] px-3 py-1.5 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
             />
           </label>
 
@@ -382,12 +382,12 @@ export function ReleaseDistributionPanel() {
                   ? `Kayıtlı (${githubStatus.tokenMasked}) — değiştirmek için yeni token yapıştırın`
                   : "ghp_... veya github_pat_..."
               }
-              className="w-full rounded-lg border border-slate-700 bg-[#060B16] px-3 py-1.5 font-mono text-xs text-white outline-none focus:border-sky-500"
+              className="w-full rounded-lg border border-white/15 bg-[#060B16] px-3 py-1.5 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
             />
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
           <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
             <input
               type="checkbox"
@@ -403,7 +403,7 @@ export function ReleaseDistributionPanel() {
               type="button"
               onClick={handleSaveGithubSync}
               disabled={savingGh}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#121629] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-[#1f2642] disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />
               {savingGh ? "Kaydediliyor…" : "GitHub Token & Dalı Kaydet"}
@@ -426,9 +426,9 @@ export function ReleaseDistributionPanel() {
             value={commitMsg}
             onChange={(e) => setCommitMsg(e.target.value)}
             placeholder="İsteğe bağlı commit mesajı (ör: v2.0.1 GPU ve karantina güncellemesi)"
-            className="w-full rounded-lg border border-slate-800 bg-[#060B16] px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500"
+            className="w-full rounded-lg border border-white/10 bg-[#060B16] px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-[#9565ff]"
           />
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#060B16] px-3 py-1.5 text-[11px] text-slate-400">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#060B16] px-3 py-1.5 text-[11px] text-slate-400">
             <span className="truncate">
               {githubStatus?.lastSyncSummary || "Henüz otomatik senkronizasyon yapılmadı."}
             </span>
@@ -437,7 +437,7 @@ export function ReleaseDistributionPanel() {
                 href={githubStatus.lastCommitUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="shrink-0 font-mono text-sky-400 hover:underline"
+                className="shrink-0 font-mono text-[#b89aff] hover:underline"
               >
                 {githubStatus.lastCommitSha?.slice(0, 7)}
               </a>
@@ -465,7 +465,7 @@ export function ReleaseDistributionPanel() {
         )}
 
         {githubStatus?.workflowRuns && githubStatus.workflowRuns.length > 0 && (
-          <div className="space-y-2 border-t border-slate-800/80 pt-3">
+          <div className="space-y-2 border-t border-white/10 pt-3">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Son GitHub Actions Çoklu Platform Derlemeleri
             </div>
@@ -479,7 +479,7 @@ export function ReleaseDistributionPanel() {
                     href={run.htmlUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex flex-col justify-between gap-2 rounded-lg border border-slate-800 bg-[#060B16] px-3 py-2 text-xs hover:border-slate-600"
+                    className="flex flex-col justify-between gap-2 rounded-lg border border-white/10 bg-[#060B16] px-3 py-2 text-xs hover:border-slate-600"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
@@ -494,14 +494,14 @@ export function ReleaseDistributionPanel() {
                             ? "bg-emerald-950/70 text-emerald-300"
                             : isFail
                               ? "bg-red-950/70 text-red-300"
-                              : "bg-sky-950/70 text-sky-300"
+                              : "bg-sky-950/70 text-[#c8b2ff]"
                         }`}
                       >
                         {run.conclusion || run.status}
                       </span>
                     </div>
                     {Array.isArray(run.jobs) && run.jobs.length > 0 && (
-                      <div className="flex flex-wrap gap-1 border-t border-slate-800/70 pt-1.5">
+                      <div className="flex flex-wrap gap-1 border-t border-white/10 pt-1.5">
                         {run.jobs.map((job) => {
                           const jOk = job.conclusion === "success";
                           const jFail = job.conclusion === "failure" || job.conclusion === "timed_out";
@@ -514,7 +514,7 @@ export function ReleaseDistributionPanel() {
                                   ? "bg-emerald-950/60 text-emerald-300"
                                   : jFail
                                     ? "bg-red-950/60 text-red-300"
-                                    : "bg-slate-800 text-slate-300"
+                                    : "bg-[#171c32] text-slate-300"
                               }`}
                             >
                               {job.name.replace(/Desktop \(|\)/g, "")}
@@ -550,17 +550,17 @@ export function ReleaseDistributionPanel() {
                   ? Globe
                   : Tv;
           return (
-            <div key={p.id} className="rounded-xl border border-slate-800 bg-[#0F172A] p-3.5">
+            <div key={p.id} className="rounded-xl border border-white/10 bg-[#121629] p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-xs font-semibold text-white">
-                  <Icon className="h-3.5 w-3.5 text-sky-400" />
+                  <Icon className="h-3.5 w-3.5 text-[#b89aff]" />
                   {p.name}
                 </span>
                 <span
                   className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
                     p.downloadUrl || p.sourceKind === "pwa"
                       ? "bg-emerald-950/60 text-emerald-300"
-                      : "bg-slate-800 text-slate-400"
+                      : "bg-[#171c32] text-slate-400"
                   }`}
                 >
                   {p.sourceKind === "github"
@@ -583,7 +583,7 @@ export function ReleaseDistributionPanel() {
       </div>
 
       {/* Config Form */}
-      <form onSubmit={handleSave} className="space-y-4 rounded-xl border border-slate-800 bg-[#0F172A] p-5">
+      <form onSubmit={handleSave} className="space-y-4 rounded-xl border border-white/10 bg-[#121629] p-5">
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-slate-300">
@@ -593,7 +593,7 @@ export function ReleaseDistributionPanel() {
               value={config.githubRepo}
               onChange={(e) => setConfig((prev) => ({ ...prev, githubRepo: e.target.value }))}
               placeholder="ör: infometaelektronik-oss/tolgahan-meydan"
-              className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-xs text-white outline-none focus:border-sky-500"
+              className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
             />
           </label>
 
@@ -603,7 +603,7 @@ export function ReleaseDistributionPanel() {
               value={config.appVersion}
               onChange={(e) => setConfig((prev) => ({ ...prev, appVersion: e.target.value }))}
               placeholder="2.0.0"
-              className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-xs text-white outline-none focus:border-sky-500"
+              className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
             />
           </label>
         </div>
@@ -614,11 +614,11 @@ export function ReleaseDistributionPanel() {
             rows={2}
             value={config.releaseNotes}
             onChange={(e) => setConfig((prev) => ({ ...prev, releaseNotes: e.target.value }))}
-            className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+            className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
           />
         </label>
 
-        <div className="border-t border-slate-800 pt-4">
+        <div className="border-t border-white/10 pt-4">
           <div className="mb-3 text-xs font-semibold text-slate-200">
             İsteğe Bağlı Platform Bazlı Özel HTTPS İndirme Bağlantıları
           </div>
@@ -635,7 +635,7 @@ export function ReleaseDistributionPanel() {
                     }))
                   }
                   placeholder={field.hint}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-1.5 font-mono text-[11px] text-white outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 font-mono text-[11px] text-white outline-none focus:border-[#9565ff]"
                 />
               </label>
             ))}
@@ -646,7 +646,7 @@ export function ReleaseDistributionPanel() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
           >
             {saving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             {saving ? "Kaydediliyor…" : "Dağıtım Ayarlarını Kaydet"}

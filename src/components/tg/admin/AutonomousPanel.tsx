@@ -270,17 +270,17 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-5">
+      <div className="rounded-2xl border border-white/10 bg-[#121629] p-5">
         <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7049d7]/25 text-[#c8b2ff]">
               <Cpu className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-semibold text-white">Otonom Ajan Ağı &amp; Self-Healing</h3>
-                <span className="rounded bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                  Gemini + Claude + ChatGPT
+                <span className="rounded bg-[#7049d7]/25 px-2 py-0.5 text-[10px] font-semibold text-[#c8b2ff]">
+                  NVIDIA NIM · 10 Uzman Model
                 </span>
               </div>
               <p className="text-xs text-slate-400">
@@ -292,7 +292,7 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
             <button
               onClick={handleRunAgents}
               disabled={runningAgents}
-              className="flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               {runningAgents ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
               {runningAgents ? "Ajanlar Tarıyor…" : "Ajan Ağını Çalıştır"}
@@ -301,21 +301,21 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
         </div>
 
         <div className="grid gap-3 pt-1 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-3">
+          <div className="rounded-xl border border-white/10 bg-[#171c32] p-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
               <ShieldCheck className="h-4 w-4" />
               <span>Yayın Sağlığı &amp; Kurtarma</span>
             </div>
             <p className="mt-1 text-[11px] text-slate-400">Çoklu doğrulama ve çalışan yayınları otomatik kurtarma.</p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-3">
+          <div className="rounded-xl border border-white/10 bg-[#171c32] p-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-cyan-300">
               <Layers className="h-4 w-4" />
               <span>Kategori &amp; Şema Onarımı</span>
             </div>
             <p className="mt-1 text-[11px] text-slate-400">Veritabanı bütünlüğü ve doğru kategori eşleşmesi.</p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-3">
+          <div className="rounded-xl border border-white/10 bg-[#171c32] p-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
               <Sparkles className="h-4 w-4" />
               <span>Otomatik İyileştirme</span>
@@ -325,7 +325,7 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-5">
+      <div className="rounded-2xl border border-white/10 bg-[#121629] p-5">
         <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-300">
@@ -351,13 +351,13 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
         <div className="mb-3 flex items-center gap-2">
           <button
             onClick={() => setCrawlInputMode("url")}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${crawlInputMode === "url" ? "bg-cyan-500 text-slate-950" : "bg-slate-800 text-slate-300"}`}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${crawlInputMode === "url" ? "bg-cyan-500 text-slate-950" : "bg-[#171c32] text-slate-300"}`}
           >
             Web / Doğrudan Akış URL'si
           </button>
           <button
             onClick={() => setCrawlInputMode("raw")}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${crawlInputMode === "raw" ? "bg-cyan-500 text-slate-950" : "bg-slate-800 text-slate-300"}`}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${crawlInputMode === "raw" ? "bg-cyan-500 text-slate-950" : "bg-[#171c32] text-slate-300"}`}
           >
             Ham M3U / Çoklu Link Metni
           </button>
@@ -375,7 +375,7 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
               key={cat.id}
               onClick={() => setCrawlCategory(cat.id as any)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                crawlCategory === cat.id ? "bg-sky-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                crawlCategory === cat.id ? "bg-gradient-to-r from-[#8053e8] to-[#6241c5] text-white" : "bg-[#171c32] text-slate-300 hover:bg-[#242c4c]"
               }`}
             >
               {cat.label}
@@ -389,9 +389,9 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
               value={crawlUrl}
               onChange={(e) => setCrawlUrl(e.target.value)}
               placeholder="Sayfa URL'si veya doğrudan .m3u8/.mp4 bağlantısı (https://...)"
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2 text-xs text-white"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2 text-xs text-white"
             />
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2 text-xs text-slate-300">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2 text-xs text-slate-300">
               <input type="checkbox" checked={crawlAutoImport} onChange={(e) => setCrawlAutoImport(e.target.checked)} />
               Doğrudan Yayına Al
             </label>
@@ -403,7 +403,7 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
               onChange={(e) => setCrawlRawText(e.target.value)}
               rows={4}
               placeholder="#EXTM3U veya her satırda bir akış linki olacak şekilde yapıştırın..."
-              className="w-full rounded-lg border border-slate-700 bg-[#0B1120] p-3 font-mono text-xs text-white"
+              className="w-full rounded-lg border border-white/15 bg-[#171c32] p-3 font-mono text-xs text-white"
             />
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-cyan-200">
               <input
@@ -418,16 +418,16 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
         )}
 
         {crawlResults && (
-          <div className="mt-3 rounded-xl border border-slate-800 bg-[#0B1120] p-3 text-xs text-cyan-300">
+          <div className="mt-3 rounded-xl border border-white/10 bg-[#171c32] p-3 text-xs text-cyan-300">
             Keşif Sonucu: {crawlResults.media?.length || 0} akış tespit edildi ({crawlResults.importedCount || 0} yayına alındı).
           </div>
         )}
       </div>
 
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-5">
+      <div className="rounded-2xl border border-white/10 bg-[#121629] p-5">
         <div className="mb-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-sky-300">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#171c32] text-[#c8b2ff]">
               <Server className="h-5 w-5" />
             </div>
             <div>
@@ -439,14 +439,14 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
             <button
               onClick={handleSyncCoreEngine}
               disabled={coreSyncing}
-              className="flex items-center gap-2 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${coreSyncing ? "animate-spin" : ""}`} />
               {coreSyncing ? "Senkronize Ediliyor…" : "Şimdi Senkronize Et"}
             </button>
             <button
               onClick={handleSaveCoreConfig}
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1f2642]"
             >
               {coreSaved ? "Kaydedildi" : "Ayarları Kaydet"}
             </button>
@@ -458,23 +458,23 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
             value={coreApiUrl}
             onChange={(e) => setCoreApiUrl(e.target.value)}
             placeholder="Core Engine API URL"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           />
           <input
             type="password"
             value={coreApiKey}
             onChange={(e) => setCoreApiKey(e.target.value)}
             placeholder="API Güvenlik Anahtarı"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           />
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-slate-300">
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-slate-300">
             <input type="checkbox" checked={coreAutoSync} onChange={(e) => setCoreAutoSync(e.target.checked)} />
             Oto Senk
           </label>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-5">
+      <div className="rounded-2xl border border-white/10 bg-[#121629] p-5">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
@@ -510,17 +510,17 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
             value={newUrl}
             onChange={(e) => setNewUrl(e.target.value)}
             placeholder="Yeni tohum URL (https://…)"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           />
           <input
             value={newHint}
             onChange={(e) => setNewHint(e.target.value)}
             placeholder="İpucu (opsiyonel)"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           />
           <button
             onClick={handleAdd}
-            className="flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700"
+            className="flex items-center gap-2 rounded-lg bg-[#171c32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#242c4c]"
           >
             <Plus className="h-4 w-4" /> Tohum Ekle
           </button>
@@ -528,7 +528,7 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
       </div>
 
       {log.length > 0 && (
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs">
+        <div className="rounded-xl border border-white/10 bg-[#171c32] p-4 font-mono text-xs">
           <div className="mb-2 flex items-center gap-2 text-emerald-300">
             <Play className="h-3 w-3" /> Canlı Kayıt
           </div>
@@ -542,8 +542,8 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A]">
-        <div className="border-b border-slate-800 px-4 py-3 text-xs font-semibold text-white">
+      <div className="rounded-2xl border border-white/10 bg-[#121629]">
+        <div className="border-b border-white/10 px-4 py-3 text-xs font-semibold text-white">
           Tohum URL'ler ({seeds.length})
         </div>
         {loading ? (
@@ -551,7 +551,7 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
         ) : seeds.length === 0 ? (
           <div className="p-6 text-center text-xs text-slate-400">Henüz tohum yok.</div>
         ) : (
-          <div className="divide-y divide-slate-800">
+          <div className="divide-y divide-white/10">
             {seeds.map((s) => (
               <div
                 key={s.id}
@@ -560,9 +560,9 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
                 <div className="min-w-0">
                   <div className="truncate font-mono text-white">{s.url}</div>
                   <div className="mt-1 flex flex-wrap gap-2 text-[10px] text-slate-400">
-                    {s.hint && <span className="rounded bg-slate-800 px-1.5 py-0.5">{s.hint}</span>}
+                    {s.hint && <span className="rounded bg-[#171c32] px-1.5 py-0.5">{s.hint}</span>}
                     {s.force_category && (
-                      <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-sky-300">{s.force_category}</span>
+                      <span className="rounded bg-[#7049d7]/25 px-1.5 py-0.5 text-[#c8b2ff]">{s.force_category}</span>
                     )}
                     <span>öncelik {s.priority}</span>
                     <span className="text-emerald-300">✓ {s.success_count}</span>
@@ -582,7 +582,7 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
                         append(`Tohum durum hatası: ${e.message}`);
                       }
                     }}
-                    className="rounded-lg bg-slate-800 p-2 hover:bg-slate-700"
+                    className="rounded-lg bg-[#171c32] p-2 hover:bg-[#242c4c]"
                     title={s.disabled ? "Etkinleştir" : "Devre dışı"}
                   >
                     <Power className={`h-4 w-4 ${s.disabled ? "text-slate-500" : "text-emerald-400"}`} />
@@ -599,7 +599,7 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
                         append(`Tohum silme hatası: ${e.message}`);
                       }
                     }}
-                    className="rounded-lg bg-slate-800 p-2 hover:bg-red-500/20"
+                    className="rounded-lg bg-[#171c32] p-2 hover:bg-red-500/20"
                   >
                     <Trash2 className="h-4 w-4 text-red-300" />
                   </button>

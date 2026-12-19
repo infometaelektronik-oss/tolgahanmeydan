@@ -121,53 +121,76 @@ type NavTabId =
 type NavItem = { id: NavTabId; label: string; icon: any };
 type NavGroup = { group: string; items: NavItem[] };
 
+const PAGE_META: Record<NavTabId, { title: string; desc: string }> = {
+  overview: { title: "Kontrol Merkezi", desc: "Platformunun genel durumunu tek bir noktadan takip et." },
+  customers: { title: "Müşteriler & Satış", desc: "Müşteri hesaplarını, erişim kodlarını ve özel paketleri yönet." },
+  health: { title: "İçerik Sağlık Raporu", desc: "Yayın kataloğunun kapsam, eksiklik ve kalite durumunu incele." },
+  channels: { title: "Canlı TV & Logolar", desc: "Yayın kayıtlarını, kanal bilgilerini ve görsel kimlikleri yönet." },
+  content: { title: "İçerik & Kategoriler", desc: "İçerik kataloğunu ve kategori yapısını yönet." },
+  cards: { title: "Kart Yönetimi", desc: "Yayın kartlarının başlık, kapak ve görünüm bilgilerini düzenle." },
+  episodes: { title: "Dizi Bölümleri", desc: "Film, dizi ve bölüm kayıtlarını düzenle." },
+  sources: { title: "Yeni İçerik Ekle", desc: "Film, dizi, canlı TV veya radyo akışını kataloğa ekle." },
+  epg: { title: "EPG & Yayın Akışı", desc: "Elektronik program rehberini ve yayın akışını yönet." },
+  home: { title: "Ana Sayfa Düzeni", desc: "Ana sayfa satırlarını ve içerik yerleşimini düzenle." },
+  layout: { title: "Yerleşim Düzeni", desc: "Platform görünümünü ve kategori yerleşimini yapılandır." },
+  inspector: { title: "Bağlantı Denetimi", desc: "Yayın ve içerik bağlantılarının kontrol sonuçlarını incele." },
+  wall: { title: "Karantina & Onay", desc: "İnceleme bekleyen kayıtları güvenli biçimde değerlendir." },
+  trash: { title: "Geri Dönüşüm", desc: "Silinen içerikleri incele, geri yükle veya kalıcı kaldır." },
+  agents: { title: "NVIDIA NIM Ajanlar", desc: "33 canlı NVIDIA NIM modeli ve görev bazlı uzman yapay zeka orkestrasyonu." },
+  autonomous: { title: "AI & Smart Scraper", desc: "Akıllı içerik keşfi ve otomasyon görevlerini takip et." },
+  smart: { title: "Akıllı Araçlar", desc: "Otomatik temizleme, birleştirme ve kalite araçlarını çalıştır." },
+  releases: { title: "GitHub & Çoklu Platform", desc: "Windows, macOS, Linux, Android ve TV paketlerini yönet." },
+  gpu: { title: "GPU Hızlandırma Merkezi", desc: "Donanım hızlandırma ve kod çözme ayarlarını izle." },
+  backup: { title: "Yedekleme & Aktarım", desc: "Yedekleme geçmişi ve M3U8 aktarım süreçlerini görüntüle." },
+  security: { title: "Güvenlik & Yetkiler", desc: "Yönetici şifresini, 2FA doğrulamayı ve kurtarma kodlarını yönet." },
+  logs: { title: "Sistem & Güvenlik Logu", desc: "Platformdaki tüm işlem ve güvenlik kayıtlarını takip et." },
+  monitor: { title: "Canlı İzleme", desc: "Sistem bileşenlerini ve servis durumlarını izle." },
+  rules: { title: "Otomasyon Kuralları", desc: "Otomatik sınıflandırma ve yayın kurallarını yapılandır." },
+  roles: { title: "Roller & Yetkiler", desc: "Yönetici hesaplarını, rolleri ve erişim izinlerini yönet." },
+};
+
 const NAV_GROUPS: NavGroup[] = [
   {
-    group: "Genel & Satış",
+    group: "GENEL",
     items: [
-      { id: "overview", label: "Sade Ana Ekran", icon: LayoutDashboard },
+      { id: "overview", label: "Genel Bakış", icon: LayoutDashboard },
       { id: "customers", label: "Müşteriler & Satış", icon: UserCheck },
       { id: "health", label: "İçerik Sağlık Raporu", icon: HeartPulse },
     ],
   },
   {
-    group: "Katalog & Yayın",
+    group: "İÇERİK YÖNETİMİ",
     items: [
       { id: "channels", label: "Canlı TV & Logolar", icon: Tv },
-      { id: "content", label: "İçerik & Kategori Ağacı", icon: FolderTree },
+      { id: "content", label: "İçerik & Kategoriler", icon: FolderTree },
       { id: "cards", label: "Kart Yönetimi", icon: Layers },
       { id: "episodes", label: "Dizi Bölümleri", icon: Link2 },
       { id: "sources", label: "Yeni İçerik Ekle", icon: Plus },
-      { id: "epg", label: "EPG & TG NexoRA TV", icon: Calendar },
-      { id: "home", label: "Ana Sayfa Satırları", icon: Home },
+      { id: "epg", label: "EPG & Yayın Akışı", icon: Calendar },
+      { id: "home", label: "Ana Sayfa Düzeni", icon: Home },
       { id: "layout", label: "Yerleşim Düzeni", icon: Settings2 },
     ],
   },
   {
-    group: "Kalite, Karantina & M3U",
+    group: "AKILLI ARAÇLAR",
     items: [
-      { id: "inspector", label: "Bozuk Link Denetçisi", icon: ShieldAlert },
+      { id: "autonomous", label: "AI & Smart Scraper", icon: Sparkles },
+      { id: "inspector", label: "Bağlantı Denetimi", icon: ShieldAlert },
       { id: "wall", label: "Karantina & Onay", icon: ShieldCheck },
+      { id: "agents", label: "NVIDIA NIM Ajanlar", icon: Bot },
+      { id: "smart", label: "Akıllı Araçlar", icon: Wrench },
       { id: "trash", label: "Geri Dönüşüm", icon: Trash2 },
     ],
   },
   {
-    group: "7/24 Yapay Zeka Ajanları",
+    group: "SİSTEM",
     items: [
-      { id: "agents", label: "Gemini 4-Ajan", icon: Bot },
-      { id: "autonomous", label: "Otonom Kazıyıcı", icon: Sparkles },
-      { id: "smart", label: "Akıllı Araçlar", icon: Wrench },
-    ],
-  },
-  {
-    group: "Güvenlik, Yedek & Sistem",
-    items: [
-      { id: "releases", label: "GitHub & Çoklu Platform", icon: Download },
-      { id: "gpu", label: "GPU Hızlandırma Merkezi", icon: Cpu },
-      { id: "backup", label: "Yedek & M3U8 Aktarım", icon: FileUp },
-      { id: "security", label: "Şifre & 2FA Ayarları", icon: KeyRound },
-      { id: "logs", label: "Sistem & Güvenlik Logu", icon: ScrollText },
+      { id: "backup", label: "Yedekleme & Aktarım", icon: FileUp },
       { id: "monitor", label: "Canlı İzleme", icon: Activity },
+      { id: "security", label: "Güvenlik & Yetkiler", icon: KeyRound },
+      { id: "releases", label: "Çoklu Platform", icon: Download },
+      { id: "gpu", label: "GPU Merkezi", icon: Cpu },
+      { id: "logs", label: "Sistem Logu", icon: ScrollText },
       { id: "rules", label: "Otomasyon Kuralları", icon: Database },
       { id: "roles", label: "Roller & Yetkiler", icon: Users },
     ],
@@ -287,6 +310,19 @@ export function AdminSources({
     }
   }, [hasSession, loadOverview]);
 
+  // ⌘1 / Ctrl+1 shortcut matching attached design
+  useEffect(() => {
+    if (!hasSession) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "1") {
+        e.preventDefault();
+        setTab("overview");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hasSession]);
+
   const handleLogout = async () => {
     try {
       await adminFetch("/api/admin/auth/logout", { method: "POST" });
@@ -363,10 +399,10 @@ export function AdminSources({
   const hasSystemAlert = quarantinedCount > 0 || brokenCount > 0;
 
   const sidebarNav = (
-    <nav className="space-y-4 px-3 py-2">
+    <nav className="space-y-4 px-[17px] py-1">
       {NAV_GROUPS.map((grp) => (
         <div key={grp.group}>
-          <div className="mb-1.5 px-2.5 text-[9px] font-bold uppercase tracking-[1.7px] text-[#68718f]">
+          <div className="mb-2 px-[10px] text-[9px] font-bold uppercase tracking-[1.7px] text-[#68718f]">
             {grp.group}
           </div>
           <div className="space-y-0.5">
@@ -389,16 +425,18 @@ export function AdminSources({
                     setTab(item.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
+                  className={`flex h-[41px] w-full items-center gap-3 rounded-[8px] px-[11px] text-left text-[12px] font-medium transition ${
                     active
-                      ? "bg-gradient-to-r from-[#7049d733] to-[#7049d70a] text-white shadow-[inset_2px_0_#9b70ff]"
+                      ? "bg-[linear-gradient(90deg,#7049d733,#7049d70a)] text-white shadow-[inset_2px_0_#9b70ff]"
                       : "text-[#9da5c1] hover:bg-[#1a2038] hover:text-white"
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? "text-[#b696ff]" : "text-[#8c94b1]"}`} />
+                  <Icon className={`h-[17px] w-[17px] shrink-0 ${active ? "text-[#b696ff]" : "text-[#929bbd]"}`} />
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {badgeCount !== null ? (
-                    <span className="shrink-0 rounded bg-[#724bdc33] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#bd9fff] tabular-nums">
+                  {item.id === "overview" ? (
+                    <kbd className="shrink-0 font-sans text-[9px] text-[#747e9f]">⌘1</kbd>
+                  ) : badgeCount !== null ? (
+                    <span className="shrink-0 rounded-[5px] bg-[#724bdc33] px-1.5 py-0.5 text-[10px] font-semibold text-[#bd9fff] tabular-nums">
                       {badgeCount.toLocaleString("tr-TR")}
                     </span>
                   ) : null}
@@ -412,11 +450,11 @@ export function AdminSources({
   );
 
   const sidebarBottom = (
-    <div className="mt-auto border-t border-white/10 p-3.5">
-      <div className="mb-3.5 rounded-xl border border-[#7955cb44] bg-[radial-gradient(ellipse_at_top_right,rgba(107,69,186,0.22),transparent_70%),#17172d] p-3.5">
+    <div className="mt-auto px-[17px] pb-[15px] pt-3">
+      <div className="mb-4 rounded-[11px] border border-[#7955cb44] bg-[radial-gradient(ellipse_at_top_right,#6b45ba33,transparent_70%),#17172d] p-[14px]">
         <div className="flex items-center gap-2 text-[#b697ff]">
           <Sparkles className="h-4 w-4" />
-          <strong className="text-xs font-semibold text-white">Nexora AI Asistan</strong>
+          <strong className="text-[12px] font-semibold text-white">Nexora AI Asistan</strong>
         </div>
         <p className="mt-1 text-[10px] leading-relaxed text-[#8992b0]">
           Sistem durumunu, yayınları ve katalog sağlığını analiz etmeye hazır.
@@ -434,13 +472,13 @@ export function AdminSources({
         </button>
       </div>
 
-      <div className="flex items-center gap-2.5 px-1">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4f75a8] to-[#7448bb] text-[11px] font-bold text-white">
+      <div className="flex items-center gap-2.5 border-t border-[rgba(161,174,220,0.11)] px-[5px] pt-[13px]">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,#4f75a8,#7448bb)] text-[10px] font-bold text-white">
           {userInitials}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-semibold text-white">{adminUser || "Yönetici"}</div>
-          <div className="text-[10px] text-[#818ba9]">Super Admin</div>
+          <div className="truncate text-[11px] font-semibold text-white">{adminUser || "Yönetici"}</div>
+          <div className="text-[9px] text-[#818ba9]">Super Admin</div>
         </div>
         <button
           type="button"
@@ -454,29 +492,33 @@ export function AdminSources({
     </div>
   );
 
+  const pageMeta = PAGE_META[tab] || PAGE_META.overview;
+
   return (
-    <div className="flex min-h-screen w-full bg-[#090b14] text-[#f1f3ff]">
+    <div className="nexora-admin-shell flex min-h-screen w-full">
       {/* Desktop Explorer Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-gradient-to-b from-[#101427] via-[#0c1020] to-[#0b0e1b] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
-        <div className="flex items-center gap-3 px-5 pb-4 pt-5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#a06bff] to-[#5634bc] font-orbitron text-lg font-bold text-white shadow-[0_8px_25px_rgba(116,71,217,0.3)]">
+      <aside className="hidden w-[258px] shrink-0 border-r border-[rgba(161,174,220,0.11)] bg-[linear-gradient(180deg,#101427,#0c1020_65%,#0b0e1b)] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+        <div className="flex items-center gap-[11px] px-[25px] pb-[25px] pt-[25px]">
+          <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[12px] bg-[linear-gradient(135deg,#a06bff,#5634bc)] font-space text-[24px] font-bold text-white shadow-[0_8px_25px_#7447d94d]">
             N
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-bold tracking-[1.5px] text-white">TG NEXORA</div>
-            <div className="mt-0.5 text-[8px] font-medium tracking-[2.4px] text-[#8990b0]">
+            <div className="font-space text-[15px] font-bold tracking-[1.5px] text-white">TG NEXORA</div>
+            <div className="mt-[3px] text-[8px] font-medium tracking-[2.6px] text-[#8990b0]">
               CONTROL CENTER
             </div>
           </div>
         </div>
 
-        <div className="mx-4 mb-3 flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#171d33] px-3 py-2.5 text-xs text-[#cbd0e7]">
-          <span className="status-dot-live h-2 w-2 shrink-0 rounded-full bg-[#3bd6a0]" />
+        <button
+          type="button"
+          onClick={() => setTab("overview")}
+          className="mx-[20px] mb-[22px] flex items-center gap-[9px] rounded-[10px] border border-[rgba(161,174,220,0.11)] bg-[#171d33] px-[11px] py-[12px] text-left text-[12px] text-[#cbd0e7] transition hover:border-[#9565ff]/40"
+        >
+          <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#3bd6a0] shadow-[0_0_10px_#3bd6a0]" />
           <span className="truncate font-medium">Platform yönetimi</span>
-          <span className="ml-auto font-mono text-[10px] text-[#8c94b1] tabular-nums">
-            {streams.length.toLocaleString("tr-TR")}
-          </span>
-        </div>
+          <span className="ml-auto text-[#7f88a8]" aria-hidden="true">⌄</span>
+        </button>
 
         <div className="flex-1 overflow-y-auto">{sidebarNav}</div>
         {sidebarBottom}
@@ -486,15 +528,15 @@ export function AdminSources({
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="fixed inset-0 bg-[#03040ac9]" onClick={() => setMobileMenuOpen(false)} />
-          <aside className="relative z-10 flex w-72 flex-col border-r border-white/10 bg-gradient-to-b from-[#101427] via-[#0c1020] to-[#0b0e1b]">
-            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#a06bff] to-[#5634bc] font-orbitron text-sm font-bold text-white">
+          <aside className="relative z-10 flex w-[270px] flex-col border-r border-[rgba(161,174,220,0.11)] bg-[linear-gradient(180deg,#101427,#0c1020_65%,#0b0e1b)]">
+            <div className="flex items-center justify-between border-b border-[rgba(161,174,220,0.11)] px-5 py-4">
+              <div className="flex items-center gap-[11px]">
+                <div className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-[linear-gradient(135deg,#a06bff,#5634bc)] font-space text-[20px] font-bold text-white">
                   N
                 </div>
                 <div>
-                  <div className="text-xs font-bold tracking-[1.3px] text-white">TG NEXORA</div>
-                  <div className="text-[8px] tracking-[2px] text-[#8990b0]">CONTROL CENTER</div>
+                  <div className="font-space text-[13px] font-bold tracking-[1.4px] text-white">TG NEXORA</div>
+                  <div className="text-[8px] tracking-[2.2px] text-[#8990b0]">CONTROL CENTER</div>
                 </div>
               </div>
               <button
@@ -505,7 +547,7 @@ export function AdminSources({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto pt-2">{sidebarNav}</div>
+            <div className="flex-1 overflow-y-auto pt-3">{sidebarNav}</div>
             {sidebarBottom}
           </aside>
         </div>
@@ -514,12 +556,12 @@ export function AdminSources({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Glass Topbar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-white/10 bg-[#0b0e1bba] px-4 backdrop-blur-xl lg:px-7">
+        <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between gap-3 border-b border-[rgba(161,174,220,0.11)] bg-[#0b0e1bba] px-4 backdrop-blur-[18px] lg:px-[34px]">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-lg border border-white/10 bg-[#151a2e] p-2 text-[#c6cce0] lg:hidden"
+              className="rounded-lg border border-[rgba(161,174,220,0.11)] bg-[#151a2e] p-2 text-[#c6cce0] lg:hidden"
               aria-label="Menü"
             >
               <Menu className="h-4 w-4" />
@@ -527,21 +569,21 @@ export function AdminSources({
             <img
               src={LOGO_URL}
               alt="TG NexoRA TV"
-              className="h-7 w-7 shrink-0 rounded-lg border border-white/10 bg-black object-contain lg:hidden"
+              className="h-7 w-7 shrink-0 rounded-lg border border-[rgba(161,174,220,0.11)] bg-black object-contain lg:hidden"
             />
-            <div className="flex min-w-0 items-center gap-2 truncate text-xs text-[#8790ad]">
+            <div className="flex min-w-0 items-center gap-2 truncate text-[11px] text-[#8790ad]">
               <span className="hidden sm:inline">Yönetim Merkezi</span>
               <span className="hidden text-[#525c7c] sm:inline">/</span>
               <span className="hidden truncate md:inline">{activeMeta.group}</span>
               <ChevronRight className="hidden h-3 w-3 shrink-0 text-[#525c7c] md:inline" />
-              <span className="truncate font-medium text-[#e2e5f5]">{activeMeta.label}</span>
+              <b className="truncate font-medium text-[#e2e5f5]">{pageMeta.title}</b>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-3 sm:gap-4">
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#9565ff]/40 bg-[#7049d71f] px-3 py-1.5 text-[11px] font-medium text-[#d8c8ff] transition hover:bg-[#7049d738]"
+              className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#9565ff]/40 bg-[#7049d71f] px-3 py-1.5 text-[11px] font-medium text-[#d8c8ff] transition hover:bg-[#7049d738]"
               title="Ana Uygulamaya Dön"
             >
               <Home className="h-3.5 w-3.5" />
@@ -550,23 +592,10 @@ export function AdminSources({
 
             <button
               type="button"
-              onClick={() => setTab("customers")}
-              className={`hidden items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-medium transition sm:inline-flex ${
-                tab === "customers"
-                  ? "border-[#946bff] bg-[#7049d733] text-white"
-                  : "border-white/10 bg-[#151a2e] text-[#cbd0e7] hover:border-[#9565ff]/50 hover:text-white"
-              }`}
-            >
-              <UserCheck className="h-3.5 w-3.5" />
-              <span>Müşteriler & Paketler</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setTab("monitor")}
-              className="hidden items-center gap-2 rounded-full border border-[#2f9b7a44] bg-[#12372d55] px-3 py-1.5 text-[11px] font-medium text-[#80dfbd] transition hover:bg-[#12372d88] xl:inline-flex"
+              className="hidden items-center gap-2 rounded-[20px] border border-[#2f9b7a44] bg-[#12372d55] px-[11px] py-[7px] text-[10px] font-medium text-[#80dfbd] transition hover:bg-[#12372d88] xl:inline-flex"
             >
-              <span className="status-dot-live h-2 w-2 rounded-full bg-[#3bd6a0]" />
+              <span className="status-dot-live h-[7px] w-[7px] rounded-full bg-[#3bd6a0]" />
               <span>Tüm sistemler çalışıyor</span>
             </button>
 
@@ -576,22 +605,22 @@ export function AdminSources({
               type="button"
               onClick={() => setTab("logs")}
               title="Sistem ve Güvenlik Bildirimleri"
-              className="relative rounded-lg border border-white/10 bg-[#151a2e] p-2 text-[#aeb6d0] transition hover:border-white/20 hover:text-white"
+              className="relative rounded-lg p-1.5 text-[#aeb6d0] transition hover:text-white"
             >
-              <Bell className="h-4 w-4" />
+              <Bell className="h-[18px] w-[18px]" />
               {hasSystemAlert ? (
-                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ff7588]" />
+                <span className="absolute right-1 top-1 h-[5px] w-[5px] rounded-full bg-[#ff7588]" />
               ) : null}
             </button>
 
-            <div className="hidden h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#4f75a8] to-[#7448bb] text-[11px] font-bold text-white md:flex">
+            <div className="hidden h-[30px] w-[30px] items-center justify-center rounded-full bg-[linear-gradient(135deg,#4f75a8,#7448bb)] text-[10px] font-bold text-white md:flex">
               {userInitials}
             </div>
 
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#151a2e] px-2.5 py-1.5 text-[11px] font-medium text-[#cbd0e7] transition hover:border-red-500/50 hover:text-red-300"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-[rgba(161,174,220,0.11)] bg-[#151a2e] px-2.5 py-1.5 text-[11px] font-medium text-[#cbd0e7] transition hover:border-red-500/50 hover:text-red-300"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Çıkış</span>
@@ -600,7 +629,39 @@ export function AdminSources({
         </header>
 
         {/* Workspace Viewport */}
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-7">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-6 pt-[31px] lg:px-[34px]">
+          {/* Global Page Heading matching attached index_fbe8c877.html & app_e4d2c4ec.js */}
+          <div className="mb-[22px] flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="mb-[9px] text-[9px] font-bold uppercase tracking-[2px] text-[#9a78ed]">
+                TG NEXORA / ADMINISTRATION
+              </div>
+              <h1 className="font-space text-[27px] font-semibold leading-tight tracking-[-0.7px] text-white">
+                {pageMeta.title}
+              </h1>
+              <p className="mt-[7px] text-[12px] text-[#8c94b1]">{pageMeta.desc}</p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-[9px]">
+              <button
+                type="button"
+                onClick={() => {
+                  loadOverview();
+                  onChanged();
+                }}
+                className="rounded-[8px] border border-[rgba(161,174,220,0.11)] bg-[#151a2e] px-[14px] py-[10px] text-[11px] font-medium text-[#bac1d8] transition hover:border-[#9565ff]/40 hover:text-white"
+              >
+                Yenile ↻
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("sources")}
+                className="nexora-btn-primary inline-flex items-center gap-1.5 rounded-[8px] px-[14px] py-[10px] text-[11px] font-semibold transition"
+              >
+                <Plus className="h-3.5 w-3.5" /> Hızlı İşlem
+              </button>
+            </div>
+          </div>
           {/* 7/24 Otonom Yapay Zeka Ajanı — Her Sekmede Sabit Kontrol Şeridi */}
           <AdminTabErrorBoundary key={`banner-${tab}`} tabLabel={`${activeMeta.label} Ajanı`}>
             <AgentTabBanner
@@ -827,6 +888,11 @@ export function AdminSources({
             </div>
           )}
           </AdminTabErrorBoundary>
+
+          <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[rgba(161,174,220,0.11)] pt-[18px] text-[10px] text-[#5e6887]">
+            <span>© 2026 TG Nexora Control Center</span>
+            <span>Canlı veritabanı &amp; akış altyapısına bağlı</span>
+          </footer>
         </main>
       </div>
     </div>

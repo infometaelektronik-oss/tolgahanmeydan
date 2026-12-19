@@ -296,12 +296,12 @@ export function CardManager({ streams, onChanged }: Props) {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-[#0F172A] p-4 md:p-6">
+    <section className="rounded-2xl border border-white/10 bg-[#121629] p-4 md:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-lg font-semibold text-white">Kart ve İçerik Yönetimi</h3>
-            <span className="rounded-md bg-slate-800 px-2.5 py-0.5 font-mono text-xs font-semibold text-sky-300">
+            <span className="rounded-md bg-[#171c32] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#c8b2ff]">
               {filtered.length} / {local.length} İçerik
             </span>
           </div>
@@ -318,7 +318,7 @@ export function CardManager({ streams, onChanged }: Props) {
             reloadFromServer();
             onChanged();
           }}
-          className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-sky-500/60"
+          className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#9565ff]/60"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Senkronize Et
@@ -340,8 +340,8 @@ export function CardManager({ streams, onChanged }: Props) {
               }}
               className={`flex items-center justify-between rounded-xl border p-3 text-left transition ${
                 active
-                  ? "border-sky-500 bg-sky-600/20"
-                  : "border-slate-800 bg-[#0B1120] hover:border-slate-700"
+                  ? "border-[#9565ff] bg-[#7049d7]/20"
+                  : "border-white/10 bg-[#171c32] hover:border-white/15"
               }`}
             >
               <div className="flex items-center gap-2">
@@ -350,7 +350,7 @@ export function CardManager({ streams, onChanged }: Props) {
               </div>
               <span
                 className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
-                  active ? "bg-sky-500 text-slate-950" : "bg-slate-800 text-slate-400"
+                  active ? "bg-[#8053e8] text-slate-950" : "bg-[#171c32] text-slate-400"
                 }`}
               >
                 {count}
@@ -361,7 +361,7 @@ export function CardManager({ streams, onChanged }: Props) {
       </div>
 
       {activeSubCategories.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-[#0B1120] p-2.5">
+        <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-[#171c32] p-2.5">
           <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             {mainTab === "Series" ? "Kanal Filtresi:" : mainTab === "Movies" ? "Tür:" : "Grup:"}
           </span>
@@ -372,7 +372,7 @@ export function CardManager({ streams, onChanged }: Props) {
                 key={sub}
                 onClick={() => setSubFilter(sub)}
                 className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                  active ? "bg-sky-600 text-white" : "bg-slate-800/80 text-slate-300 hover:bg-slate-700"
+                  active ? "bg-gradient-to-r from-[#8053e8] to-[#6241c5] text-white" : "bg-[#1a2038]/80 text-slate-300 hover:bg-[#242c4c]"
                 }`}
               >
                 {sub}
@@ -389,32 +389,32 @@ export function CardManager({ streams, onChanged }: Props) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Başlık, etiket veya kategori ara…"
-            className="w-full rounded-lg border border-slate-700 bg-[#0B1120] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-sky-500"
+            className="w-full rounded-lg border border-white/15 bg-[#171c32] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-[#9565ff]"
           />
         </div>
 
         <select
           value={countryFilter}
           onChange={(e) => setCountryFilter(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+          className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
         >
           {countries.map((c) => (
-            <option key={c} value={c} className="bg-slate-900 text-white">
+            <option key={c} value={c} className="bg-[#121629] text-white">
               {c === "Tümü" ? "Tüm Ülkeler" : countryLabel(c)}
             </option>
           ))}
         </select>
 
-        {selected.size > 0 && <span className="text-xs text-sky-300">{selected.size} seçildi</span>}
+        {selected.size > 0 && <span className="text-xs text-[#c8b2ff]">{selected.size} seçildi</span>}
       </div>
 
-      <div className="mb-4 rounded-xl border border-slate-800 bg-[#0B1120] p-3">
+      <div className="mb-4 rounded-xl border border-white/10 bg-[#171c32] p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <button
             onClick={toggleAll}
-            className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
+            className="flex items-center gap-2 rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#242c4c]"
           >
-            {allSelected ? <CheckSquare className="h-4 w-4 text-sky-400" /> : <Square className="h-4 w-4" />}
+            {allSelected ? <CheckSquare className="h-4 w-4 text-[#b89aff]" /> : <Square className="h-4 w-4" />}
             {allSelected ? "Seçimi Kaldır" : "Görünenlerin Tümünü Seç"}
           </button>
 
@@ -460,11 +460,11 @@ export function CardManager({ streams, onChanged }: Props) {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-2">
+        <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2">
           <select
             value={bulkCategory}
             onChange={(e) => setBulkCategory(e.target.value as StreamCategory | "")}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white outline-none"
+            className="rounded-lg border border-white/15 bg-[#121629] px-2.5 py-1.5 text-xs text-white outline-none"
           >
             <option value="">Kategori Değiştir…</option>
             <option value="Live TV">Canlı TV</option>
@@ -477,21 +477,21 @@ export function CardManager({ streams, onChanged }: Props) {
             value={bulkGroup}
             onChange={(e) => setBulkGroup(e.target.value)}
             placeholder="Kanal Grubu…"
-            className="w-40 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white outline-none"
+            className="w-40 rounded-lg border border-white/15 bg-[#121629] px-2.5 py-1.5 text-xs text-white outline-none"
           />
 
           <input
             value={bulkSub}
             onChange={(e) => setBulkSub(e.target.value)}
             placeholder="Alt Kategori…"
-            className="w-40 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white outline-none"
+            className="w-40 rounded-lg border border-white/15 bg-[#121629] px-2.5 py-1.5 text-xs text-white outline-none"
           />
 
           <input
             value={bulkCountry}
             onChange={(e) => setBulkCountry(e.target.value)}
             placeholder="Ülke…"
-            className="w-32 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white outline-none"
+            className="w-32 rounded-lg border border-white/15 bg-[#121629] px-2.5 py-1.5 text-xs text-white outline-none"
           />
 
           <button
@@ -504,7 +504,7 @@ export function CardManager({ streams, onChanged }: Props) {
               if (bulkCountry) patch.country = bulkCountry;
               runBulk(patch, "alan güncelleme");
             }}
-            className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-40"
+            className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-40"
           >
             <Wand2 className="h-3.5 w-3.5" /> Seçilileri Güncelle
           </button>
@@ -533,7 +533,7 @@ export function CardManager({ streams, onChanged }: Props) {
             Çöpe Taşı
           </button>
 
-          {note && <span className="ml-auto text-xs font-medium text-sky-300">{note}</span>}
+          {note && <span className="ml-auto text-xs font-medium text-[#c8b2ff]">{note}</span>}
         </div>
       </div>
 
@@ -548,7 +548,7 @@ export function CardManager({ streams, onChanged }: Props) {
             <div
               key={s.id}
               className={`rounded-xl border p-3 transition ${
-                isSel ? "border-sky-500 bg-sky-600/15" : "border-slate-800 bg-[#0B1120] hover:border-slate-700"
+                isSel ? "border-[#9565ff] bg-[#7049d7]/15" : "border-white/10 bg-[#171c32] hover:border-white/15"
               }`}
             >
               <div className="flex items-center gap-3">
@@ -557,7 +557,7 @@ export function CardManager({ streams, onChanged }: Props) {
                   className="text-slate-400 transition hover:text-white"
                   aria-label="Seç"
                 >
-                  {isSel ? <CheckSquare className="h-5 w-5 text-sky-400" /> : <Square className="h-5 w-5" />}
+                  {isSel ? <CheckSquare className="h-5 w-5 text-[#b89aff]" /> : <Square className="h-5 w-5" />}
                 </button>
 
                 <img
@@ -566,8 +566,8 @@ export function CardManager({ streams, onChanged }: Props) {
                   alt={s.title}
                   className={
                     isTV || s.category === "Radio"
-                      ? "h-12 w-16 rounded-lg border border-slate-700 bg-black object-contain p-0.5"
-                      : "h-12 w-10 rounded-lg border border-slate-700 bg-slate-900 object-cover"
+                      ? "h-12 w-16 rounded-lg border border-white/15 bg-black object-contain p-0.5"
+                      : "h-12 w-10 rounded-lg border border-white/15 bg-[#121629] object-cover"
                   }
                 />
 
@@ -588,12 +588,12 @@ export function CardManager({ streams, onChanged }: Props) {
                       {isMovie ? "Film" : isSeries ? "Dizi" : isTV ? "Canlı TV" : "Radyo"}
                     </span>
                     {s.channelGroup && (
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                      <span className="rounded bg-[#171c32] px-1.5 py-0.5 text-[10px] text-slate-300">
                         {s.channelGroup}
                       </span>
                     )}
                     {s.subCategory && s.subCategory !== s.channelGroup && (
-                      <span className="rounded bg-slate-800/80 px-1.5 py-0.5 text-[10px] text-sky-300">
+                      <span className="rounded bg-[#1a2038]/80 px-1.5 py-0.5 text-[10px] text-[#c8b2ff]">
                         {s.subCategory}
                       </span>
                     )}
@@ -635,7 +635,7 @@ export function CardManager({ streams, onChanged }: Props) {
               </div>
 
               {swapId === s.id && (
-                <div className="mt-3 rounded-lg border border-cyan-700/50 bg-slate-900 p-3">
+                <div className="mt-3 rounded-lg border border-cyan-700/50 bg-[#121629] p-3">
                   <div className="mb-2 text-xs font-semibold text-cyan-300">
                     Yayın Akışı Kaynağını Değiştir (Hot-Swap)
                   </div>
@@ -644,7 +644,7 @@ export function CardManager({ streams, onChanged }: Props) {
                       value={swapUrl}
                       onChange={(e) => setSwapUrl(e.target.value)}
                       placeholder="Yeni m3u8, mp4 veya YouTube adresi girin…"
-                      className="min-w-[280px] flex-1 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-cyan-500"
+                      className="min-w-[280px] flex-1 rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-cyan-500"
                     />
                     <button
                       onClick={() => applySwap(s.id)}
@@ -661,7 +661,7 @@ export function CardManager({ streams, onChanged }: Props) {
         })}
 
         {filtered.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-700 p-12 text-center text-sm text-slate-400">
+          <div className="rounded-xl border border-dashed border-white/15 p-12 text-center text-sm text-slate-400">
             Arama kriterlerine uygun içerik bulunamadı.
           </div>
         )}

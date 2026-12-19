@@ -16,6 +16,7 @@ import {
   WelcomeOnboardingModal,
   hasSeenWelcomeOnboarding,
 } from "@/components/tg/WelcomeOnboardingModal";
+import { isAndroidApkRuntime } from "@/lib/platform.client";
 import {
   customerFetch,
   fetchCustomerStatus,
@@ -125,7 +126,9 @@ function TGApp() {
     const unsub = subscribeCustomerSession(() => {
       void syncCustomerStatus();
     });
-    const onOpenWelcome = () => setWelcomeOpen(true);
+    const onOpenWelcome = () => {
+      if (!isAndroidApkRuntime()) setWelcomeOpen(true);
+    };
     window.addEventListener("tg-open-welcome-onboarding", onOpenWelcome);
     const timer = setInterval(() => {
       void syncCustomerStatus();

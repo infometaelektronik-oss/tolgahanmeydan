@@ -119,27 +119,31 @@ export function PreviewWallPanel({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121629] p-4">
         <div>
-          <h3 className="text-base font-black">Çoklu İzleme Duvarı</h3>
-          <p className="text-xs text-white/60">
+          <h3 className="text-base font-semibold text-white">Çoklu İzleme Duvarı</h3>
+          <p className="text-xs text-[#8c94b1]">
             Yayınları aynı anda sessizce izleyip tek tıkla onayla ya da ele. Onaylananlar anında yayına girer.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setOnlyQuarantine((v) => !v)}
-            className={`rounded-xl px-3 py-2 text-xs font-bold ${onlyQuarantine ? "bg-amber-400 text-black" : "bg-white/10"}`}
+            className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              onlyQuarantine
+                ? "border-[#f2b85c]/50 bg-[#f2b85c]/15 text-[#f4c477]"
+                : "border-white/10 bg-[#171c32] text-[#cbd0e7]"
+            }`}
           >
             {onlyQuarantine ? "Bekleyenler" : "Tümü"}
           </button>
-          <button onClick={() => setCols(2)} className={`rounded-xl p-2 ${cols === 2 ? "bg-white/20" : "bg-white/5"}`}>
+          <button onClick={() => setCols(2)} className={`rounded-xl border p-2 transition ${cols === 2 ? "border-[#9565ff]/60 bg-[#7049d7]/25 text-white" : "border-white/10 bg-[#171c32] text-[#8c94b1]"}`}>
             <Grid2X2 className="h-4 w-4" />
           </button>
-          <button onClick={() => setCols(3)} className={`rounded-xl p-2 ${cols === 3 ? "bg-white/20" : "bg-white/5"}`}>
+          <button onClick={() => setCols(3)} className={`rounded-xl border p-2 transition ${cols === 3 ? "border-[#9565ff]/60 bg-[#7049d7]/25 text-white" : "border-white/10 bg-[#171c32] text-[#8c94b1]"}`}>
             <Grid3X3 className="h-4 w-4" />
           </button>
-          <button onClick={refresh} className="rounded-xl bg-white/10 p-2">
+          <button onClick={refresh} className="rounded-xl border border-white/10 bg-[#171c32] p-2 text-[#cbd0e7] hover:border-white/25 hover:text-white">
             <RefreshCw className="h-4 w-4" />
           </button>
         </div>
@@ -155,11 +159,11 @@ export function PreviewWallPanel({ onChanged }: { onChanged?: () => void }) {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-12 text-white/60">
-          <Loader2 className="h-4 w-4 animate-spin" /> Yükleniyor…
+        <div className="flex items-center justify-center gap-2 py-12 text-[#8c94b1]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#b89aff]" /> Yükleniyor…
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-10 text-center text-white/60">
+        <div className="rounded-2xl border border-white/10 bg-[#121629] p-10 text-center text-[#8c94b1]">
           Şu an izlenecek yayın yok.
         </div>
       ) : (
@@ -168,8 +172,8 @@ export function PreviewWallPanel({ onChanged }: { onChanged?: () => void }) {
             const url = item.sourceUrl || item.source_url || "";
             const backupCount = item.backup_count ?? (Array.isArray(item.backupUrls) ? item.backupUrls.length : 0);
             return (
-              <div key={item.id} className="overflow-hidden rounded-2xl border border-white/10 bg-black">
-                <div className="aspect-video">
+              <div key={item.id} className="overflow-hidden rounded-2xl border border-white/10 bg-[#121629]">
+                <div className="aspect-video bg-black">
                   <MiniPlayer url={url} />
                 </div>
                 <div className="space-y-2 p-3">
@@ -179,7 +183,7 @@ export function PreviewWallPanel({ onChanged }: { onChanged?: () => void }) {
                     {item.quality_label && <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-emerald-200">{item.quality_label}</span>}
                     {item.bitrate_kbps ? <span>{item.bitrate_kbps} kbps</span> : null}
                     {item.fps ? <span>{item.fps} fps</span> : null}
-                    {backupCount > 0 && <span className="text-sky-300">+{backupCount} yedek</span>}
+                    {backupCount > 0 && <span className="text-[#c8b2ff]">+{backupCount} yedek</span>}
                   </div>
                   <div className="flex gap-2">
                     <button

@@ -65,9 +65,9 @@ export const Route = (createFileRoute("/api/chat") as any)({
         let responseText = "";
 
         try {
-          const serverModPath = ["../../lib/", "openrouter.server.ts"].join("");
-          const { callOpenRouterTask } = await import(/* @vite-ignore */ serverModPath);
-          const aiRes = await callOpenRouterTask({
+          const serverModPath = ["../../lib/", "nvidia-nim.server.ts"].join("");
+          const { callNvidiaNimTask } = await import(/* @vite-ignore */ serverModPath);
+          const aiRes = await callNvidiaNimTask({
             task: "assistant_ops",
             prompt: userPrompt || "Merhaba",
             systemInstruction: SYSTEM_PROMPT,
@@ -77,7 +77,7 @@ export const Route = (createFileRoute("/api/chat") as any)({
             responseText = aiRes.text;
           }
         } catch (e) {
-          console.error("[Chat] OpenRouter API error:", e);
+          console.error("[Chat] NVIDIA NIM error:", e);
         }
 
         if (!responseText) {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   Bot,
   Calendar,
@@ -298,141 +299,113 @@ export function OverviewPanel({
 
   return (
     <div className="space-y-6">
-      {/* Page Heading */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="text-[10px] font-bold uppercase tracking-[2px] text-[#9a78ed]">
-            TG NEXORA / ADMINISTRATION
-          </div>
-          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-white">Kontrol Merkezi</h1>
-          <p className="mt-1 text-xs text-[#8c94b1]">
-            Platformunun yayın kataloğunu, müşteri paketlerini ve canlı sağlığını tek bir noktadan takip et.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={runTurksatExpand}
-            disabled={opBusy !== null}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151a2e] px-3 py-2 text-xs font-medium text-[#bac1d8] transition hover:border-[#25c4d7]/50 hover:text-white disabled:opacity-50"
-          >
-            <Tv className="h-3.5 w-3.5 text-[#25c4d7]" />
-            {opBusy === "turksat" ? "Taranıyor…" : "Türksat Kanalları Genişlet"}
-          </button>
-          <button
-            type="button"
-            onClick={runYouTubeAudit}
-            disabled={opBusy !== null}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151a2e] px-3 py-2 text-xs font-medium text-[#bac1d8] transition hover:border-[#f2b85c]/50 hover:text-white disabled:opacity-50"
-          >
-            <ShieldAlert className="h-3.5 w-3.5 text-[#f2b85c]" />
-            {opBusy === "youtube" ? "Denetleniyor…" : "YouTube Embed Denetle"}
-          </button>
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#151a2e] px-3 py-2 text-xs font-medium text-[#bac1d8] transition hover:border-white/25 hover:text-white"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Yenile
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate("sources")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#946bff] bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3.5 py-2 text-xs font-semibold text-white shadow-[0_7px_22px_rgba(116,70,217,0.28)] transition hover:brightness-110"
-          >
-            <Plus className="h-3.5 w-3.5" /> Hızlı İçerik Ekle
-          </button>
-        </div>
-      </div>
-
       {opNote && (
-        <div className="rounded-xl border border-[#3bd6a0]/40 bg-[#12372d]/55 px-4 py-2.5 text-xs text-[#80dfbd]">
+        <div className="rounded-[10px] border border-[#3bd6a0]/40 bg-[#12372d]/55 px-4 py-2.5 text-xs text-[#80dfbd]">
           {opNote}
         </div>
       )}
 
-      {/* Welcome Banner with Geometric Orbital Art */}
-      <div className="relative flex min-h-[156px] items-center overflow-hidden rounded-2xl border border-[#8864db40] bg-[linear-gradient(105deg,#1b1735_0%,#171b35_55%,#102c3c_100%)] px-6 py-6 sm:px-7">
-        <div className="pointer-events-none absolute -top-36 right-[22%] h-60 w-60 rounded-full bg-[#7b4be51c] blur-[2px]" />
-        <div className="pointer-events-none absolute -bottom-32 right-0 h-44 w-44 rounded-full bg-[#1ec2d31a] blur-[2px]" />
+      {/* Welcome Banner with exact Geometric Orbital Art from styles_6ddb1f0d.css */}
+      <div className="relative flex min-h-[164px] items-center overflow-hidden rounded-[14px] border border-[#8864db40] bg-[linear-gradient(105deg,#1b1735_0%,#171b35_55%,#102c3c_100%)] px-[29px] py-[26px]">
+        <div className="pointer-events-none absolute -top-[160px] right-[22%] h-[250px] w-[250px] rounded-full bg-[#7b4be51c] blur-[2px]" />
+        <div className="pointer-events-none absolute -bottom-[130px] right-0 h-[180px] w-[180px] rounded-full bg-[#1ec2d31a] blur-[2px]" />
 
         <div className="relative z-10 max-w-xl">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[1.4px] text-[#83e1c3]">
+          <span className="inline-flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[1.4px] text-[#83e1c3]">
             <span>● PLATFORM DURUMU: AKTİF</span>
           </span>
-          <h2 className="mt-2.5 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+          <h2 className="mt-3 font-space text-[22px] font-semibold tracking-tight text-white">
             Hoş geldin, Yönetici.
           </h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#a3aac5]">
-            TG Nexora kontrol merkezi canlı verilerle hazır: {kpis.activeStreams.toLocaleString("tr-TR")} aktif yayın,{" "}
+          <p className="mt-[7px] text-[11px] leading-relaxed text-[#a3aac5]">
+            TG Nexora kontrol merkezi hazır. {kpis.activeStreams.toLocaleString("tr-TR")} aktif yayın,{" "}
             {custStats.activeCustomers.toLocaleString("tr-TR")} aktif müşteri ve{" "}
             {custStats.activePackages.toLocaleString("tr-TR")} satış paketi sistemde aktif.
           </p>
         </div>
 
-        <div className="pointer-events-none absolute -top-20 right-[6%] hidden h-72 w-72 place-items-center opacity-90 md:grid">
-          <div className="nexora-ring-a absolute h-44 w-64" />
-          <div className="nexora-ring-b absolute h-64 w-44" />
-          <div className="nexora-n-mark relative grid h-20 w-20 place-items-center rounded-3xl font-orbitron text-5xl font-bold text-white">
+        <div className="pointer-events-none absolute -top-[85px] right-[8%] hidden h-[330px] w-[330px] place-items-center opacity-90 md:grid">
+          <div className="nexora-ring-a absolute h-[180px] w-[260px]" />
+          <div className="nexora-ring-b absolute h-[280px] w-[190px]" />
+          <div className="nexora-n-mark relative grid h-[94px] w-[94px] place-items-center rounded-[28px] font-space text-[60px] font-bold text-white">
             N
           </div>
         </div>
       </div>
 
-      {/* Section Title */}
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      {/* Section Title + Real Operational Quick Tools */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-white">Genel Bakış</h2>
-          <p className="mt-0.5 text-[11px] text-[#737d9c]">
+          <h2 className="font-space text-[16px] font-semibold text-white">Genel Bakış</h2>
+          <p className="mt-[5px] text-[10px] text-[#737d9c]">
             Gerçek veritabanı metrikleri · Otomatik senkronizasyon aktif
           </p>
         </div>
-        <span className="text-[11px] text-[#77819f]">
-          Canlı güncelleme: {new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={runTurksatExpand}
+            disabled={opBusy !== null}
+            className="inline-flex items-center gap-1.5 rounded-[8px] border border-[rgba(161,174,220,0.11)] bg-[#151a2e] px-2.5 py-1.5 text-[10px] font-medium text-[#bac1d8] transition hover:border-[#25c4d7]/50 hover:text-white disabled:opacity-50"
+          >
+            <Tv className="h-3 w-3 text-[#25c4d7]" />
+            {opBusy === "turksat" ? "Taranıyor…" : "Türksat Genişlet"}
+          </button>
+          <button
+            type="button"
+            onClick={runYouTubeAudit}
+            disabled={opBusy !== null}
+            className="inline-flex items-center gap-1.5 rounded-[8px] border border-[rgba(161,174,220,0.11)] bg-[#151a2e] px-2.5 py-1.5 text-[10px] font-medium text-[#bac1d8] transition hover:border-[#f2b85c]/50 hover:text-white disabled:opacity-50"
+          >
+            <ShieldAlert className="h-3 w-3 text-[#f2b85c]" />
+            {opBusy === "youtube" ? "Denetleniyor…" : "YouTube Embed Denetle"}
+          </button>
+          <span className="text-[9px] text-[#77819f]">
+            ◷ Son güncelleme: {new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
+          </span>
+        </div>
       </div>
 
       {/* 4 Sparkline KPI Cards */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-4">
-          <div className="flex items-center justify-between text-xs text-[#a1a9c3]">
+      <div className="grid grid-cols-1 gap-[13px] sm:grid-cols-2 xl:grid-cols-4">
+        <article className="nexora-card px-[17px] pb-[13px] pt-[16px]">
+          <div className="flex items-center justify-between text-[10px] text-[#a1a9c3]">
             <span>Toplam içerik</span>
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#7952d52b] text-[#b89aff]">
+            <span className="grid h-[29px] w-[29px] place-items-center rounded-[8px] bg-[#7952d52b] text-[#b89aff]">
               <Layers className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-2.5 font-mono text-2xl font-semibold tracking-tight text-white tabular-nums">
+          <div className="my-[11px] font-space text-[27px] font-semibold tracking-[-1px] text-white tabular-nums">
             {kpis.totalStreams.toLocaleString("tr-TR")}
           </div>
-          <div className="mt-2.5 flex items-center gap-2 text-[10px] text-[#727d9b]">
-            <span className="font-semibold text-[#63d9ad]">
+          <div className="flex items-center gap-[7px] whitespace-nowrap text-[9px] text-[#727d9b]">
+            <span className="font-bold text-[#63d9ad]">
               {cats.liveTv} Canlı · {cats.series} Dizi · {cats.movies} Film
             </span>
-            <div className="nexora-spark ml-auto flex h-4 items-end gap-[2px]">
+            <div className="nexora-spark ml-auto flex h-[20px] items-end gap-[2px]">
               {Array.from({ length: 8 }).map((_, i) => (
-                <i key={i} className="block w-[3px] rounded-sm bg-[#9565ff] opacity-85" />
+                <i key={i} className="block w-[3px] rounded-[3px] bg-[#9565ff] opacity-80" />
               ))}
             </div>
           </div>
         </article>
 
-        <article className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-4">
-          <div className="flex items-center justify-between text-xs text-[#a1a9c3]">
+        <article className="nexora-card px-[17px] pb-[13px] pt-[16px]">
+          <div className="flex items-center justify-between text-[10px] text-[#a1a9c3]">
             <span>Aktif yayın</span>
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1a9eae2b] text-[#68d9e7]">
+            <span className="grid h-[29px] w-[29px] place-items-center rounded-[8px] bg-[#1a9eae2b] text-[#68d9e7]">
               <Tv className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-2.5 font-mono text-2xl font-semibold tracking-tight text-white tabular-nums">
+          <div className="my-[11px] font-space text-[27px] font-semibold tracking-[-1px] text-white tabular-nums">
             {kpis.activeStreams.toLocaleString("tr-TR")}
           </div>
-          <div className="mt-2.5 flex items-center gap-2 text-[10px] text-[#727d9b]">
-            <span className="font-semibold text-[#63d9ad]">%{activeRate} aktif oran</span>
+          <div className="flex items-center gap-[7px] whitespace-nowrap text-[9px] text-[#727d9b]">
+            <span className="font-bold text-[#63d9ad]">%{activeRate} aktif</span>
             <span className="truncate">{kpis.epgProgrammes} EPG programı</span>
-            <div className="nexora-spark ml-auto flex h-4 items-end gap-[2px]">
+            <div className="nexora-spark ml-auto flex h-[20px] items-end gap-[2px]">
               {Array.from({ length: 8 }).map((_, i) => (
-                <i key={i} className="block w-[3px] rounded-sm bg-[#25c4d7] opacity-85" />
+                <i key={i} className="block w-[3px] rounded-[3px] bg-[#25c4d7] opacity-80" />
               ))}
             </div>
           </div>
@@ -441,25 +414,25 @@ export function OverviewPanel({
         <button
           type="button"
           onClick={() => onNavigate("wall")}
-          className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-4 text-left transition hover:border-[#f2b85c]/40"
+          className="nexora-card px-[17px] pb-[13px] pt-[16px] text-left transition hover:border-[#f2b85c]/40"
         >
-          <div className="flex items-center justify-between text-xs text-[#a1a9c3]">
+          <div className="flex items-center justify-between text-[10px] text-[#a1a9c3]">
             <span>Kontrol bekleyen</span>
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#c18b3529] text-[#f4c477]">
+            <span className="grid h-[29px] w-[29px] place-items-center rounded-[8px] bg-[#c18b3529] text-[#f4c477]">
               <ShieldAlert className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-2.5 font-mono text-2xl font-semibold tracking-tight text-white tabular-nums">
+          <div className="my-[11px] font-space text-[27px] font-semibold tracking-[-1px] text-white tabular-nums">
             {kpis.quarantinedStreams.toLocaleString("tr-TR")}
           </div>
-          <div className="mt-2.5 flex items-center gap-2 text-[10px] text-[#727d9b]">
-            <span className={kpis.quarantinedStreams > 0 ? "font-semibold text-[#f2bd67]" : "font-semibold text-[#63d9ad]"}>
-              {kpis.quarantinedStreams > 0 ? "İnceleme kuyruğu →" : "Kuyruk temiz"}
+          <div className="flex items-center gap-[7px] whitespace-nowrap text-[9px] text-[#727d9b]">
+            <span className={kpis.quarantinedStreams > 0 ? "font-semibold text-[#f2bd67]" : "font-bold text-[#63d9ad]"}>
+              {kpis.quarantinedStreams > 0 ? "İnceleme gerekli" : "Kuyruk temiz"}
             </span>
             <span>{kpis.missingLogosCount} eksik logo</span>
-            <div className="nexora-spark ml-auto flex h-4 items-end gap-[2px]">
+            <div className="nexora-spark ml-auto flex h-[20px] items-end gap-[2px]">
               {Array.from({ length: 8 }).map((_, i) => (
-                <i key={i} className="block w-[3px] rounded-sm bg-[#f2b85c] opacity-85" />
+                <i key={i} className="block w-[3px] rounded-[3px] bg-[#f2b85c] opacity-80" />
               ))}
             </div>
           </div>
@@ -468,26 +441,26 @@ export function OverviewPanel({
         <button
           type="button"
           onClick={() => onNavigate("customers")}
-          className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-4 text-left transition hover:border-[#3bd6a0]/40"
+          className="nexora-card px-[17px] pb-[13px] pt-[16px] text-left transition hover:border-[#3bd6a0]/40"
         >
-          <div className="flex items-center justify-between text-xs text-[#a1a9c3]">
-            <span>Sistem & Müşteri</span>
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#219d7629] text-[#6ce1b5]">
+          <div className="flex items-center justify-between text-[10px] text-[#a1a9c3]">
+            <span>Sistem sağlığı</span>
+            <span className="grid h-[29px] w-[29px] place-items-center rounded-[8px] bg-[#219d7629] text-[#6ce1b5]">
               <HeartPulse className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-2.5 font-mono text-2xl font-semibold tracking-tight text-white tabular-nums">
+          <div className="my-[11px] font-space text-[27px] font-semibold tracking-[-1px] text-white tabular-nums">
             {healthPct.toString().replace(".", ",")}
-            <span className="ml-0.5 text-sm text-[#a8b0ca]">%</span>
+            <span className="ml-0.5 text-[16px] text-[#a8b0ca]">%</span>
           </div>
-          <div className="mt-2.5 flex items-center gap-2 text-[10px] text-[#727d9b]">
-            <span className="font-semibold text-[#63d9ad]">
+          <div className="flex items-center gap-[7px] whitespace-nowrap text-[9px] text-[#727d9b]">
+            <span className="font-bold text-[#63d9ad]">
               {custStats.activeCustomers}/{custStats.totalCustomers} müşteri
             </span>
             <span>{custStats.activePackages} paket</span>
-            <div className="nexora-spark ml-auto flex h-4 items-end gap-[2px]">
+            <div className="nexora-spark ml-auto flex h-[20px] items-end gap-[2px]">
               {Array.from({ length: 8 }).map((_, i) => (
-                <i key={i} className="block w-[3px] rounded-sm bg-[#3bd6a0] opacity-85" />
+                <i key={i} className="block w-[3px] rounded-[3px] bg-[#3bd6a0] opacity-80" />
               ))}
             </div>
           </div>
@@ -495,24 +468,26 @@ export function OverviewPanel({
       </div>
 
       {/* Dashboard Grid: 7-Day Activity SVG Chart + System Components */}
-      <div className="grid gap-4 lg:grid-cols-[1.65fr_1fr]">
-        <article className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-5">
+      <div className="grid gap-[14px] lg:grid-cols-[1.65fr_1fr]">
+        <article className="nexora-card px-[18px] py-[17px]">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-white">Platform aktivitesi</h3>
-              <p className="mt-0.5 text-[11px] text-[#7f89a8]">{chartData.modeLabel}</p>
+              <h3 className="font-space text-[13px] font-semibold text-white">Platform aktivitesi</h3>
+              <p className="mt-[5px] text-[9px] text-[#7f89a8]">{chartData.modeLabel}</p>
             </div>
-            <div className="flex items-center gap-4 text-[10px] text-[#9aa3bf]">
-              <span className="inline-flex items-center gap-1.5">
-                <i className="inline-block h-2 w-2 rounded-full bg-[#9b70ff]" /> Katalog & İçerik
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <i className="inline-block h-2 w-2 rounded-full bg-[#25c4d7]" /> Sistem & Ajan
-              </span>
-            </div>
+            <span className="text-[14px] leading-none text-[#8d97b5]" aria-hidden="true">···</span>
           </div>
 
-          <div className="mt-4 flex h-48">
+          <div className="mb-2 ml-[39px] mt-5 flex items-center gap-[18px] text-[9px] text-[#9aa3bf]">
+            <span className="inline-flex items-center gap-[6px]">
+              <i className="inline-block h-[7px] w-[7px] rounded-full bg-[#9b70ff]" /> Katalog &amp; İçerik
+            </span>
+            <span className="inline-flex items-center gap-[6px]">
+              <i className="inline-block h-[7px] w-[7px] rounded-full bg-[#25c4d7]" /> Sistem &amp; Ajan
+            </span>
+          </div>
+
+          <div className="flex h-[190px]">
             <div className="flex w-9 flex-col justify-between pb-5 text-[10px] text-[#687392] tabular-nums">
               {chartData.yTicks.map((tick, idx) => (
                 <span key={idx}>{tick}</span>
@@ -563,18 +538,18 @@ export function OverviewPanel({
           </div>
         </article>
 
-        <article className="flex flex-col rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-5">
+        <article className="nexora-card flex flex-col px-[18px] py-[17px]">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-white">Sistem bileşenleri</h3>
-              <p className="mt-0.5 text-[11px] text-[#7f89a8]">Canlı modül ve veritabanı özeti</p>
+              <h3 className="font-space text-[13px] font-semibold text-white">Sistem bileşenleri</h3>
+              <p className="mt-[5px] text-[9px] text-[#7f89a8]">Canlı modül ve veritabanı özeti</p>
             </div>
-            <span className="rounded-full bg-[#1c8e6920] px-2.5 py-1 text-[10px] font-medium text-[#66d9b0]">
+            <span className="rounded-[15px] bg-[#1c8e6920] px-2 py-[5px] text-[9px] font-medium text-[#66d9b0]">
               ● Sağlıklı
             </span>
           </div>
 
-          <div className="my-3 flex-1 divide-y divide-white/10">
+          <div className="my-3 flex-1 divide-y divide-[rgba(161,174,220,0.11)]">
             <div className="flex items-center gap-3 py-3">
               <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#7952d52b] text-[#b89aff]">
                 <Tv className="h-4 w-4" />
@@ -645,19 +620,19 @@ export function OverviewPanel({
       </div>
 
       {/* Bottom Grid: Recent Management Activities + Quick Access 2x2 */}
-      <div className="grid gap-4 lg:grid-cols-[1.65fr_1fr]">
-        <article className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-5">
+      <div className="grid gap-[14px] lg:grid-cols-[1.65fr_1fr]">
+        <article className="nexora-card px-[18px] py-[17px]">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-white">Son yönetim aktiviteleri</h3>
-              <p className="mt-0.5 text-[11px] text-[#7f89a8]">
+              <h3 className="font-space text-[13px] font-semibold text-white">Son yönetim aktiviteleri</h3>
+              <p className="mt-[5px] text-[9px] text-[#7f89a8]">
                 Veritabanı ve güvenlik günlüğüne kaydedilen son işlemler
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate("logs")}
-              className="text-xs font-medium text-[#b39aff] transition hover:text-white"
+              className="text-[9px] font-medium text-[#b39aff] transition hover:text-white"
             >
               Tümünü gör →
             </button>
@@ -727,75 +702,62 @@ export function OverviewPanel({
           )}
         </article>
 
-        <article className="rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)] p-5">
+        <article className="nexora-card px-[18px] py-[17px]">
           <div>
-            <h3 className="text-sm font-semibold text-white">Hızlı erişim</h3>
-            <p className="mt-0.5 text-[11px] text-[#7f89a8]">Sık kullanılan yönetim araçları</p>
+            <h3 className="font-space text-[13px] font-semibold text-white">Hızlı erişim</h3>
+            <p className="mt-[5px] text-[9px] text-[#7f89a8]">Sık kullanılan yönetim araçları</p>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <div className="mt-[15px] grid grid-cols-2 gap-[9px]">
             <button
               type="button"
               onClick={() => onNavigate("customers")}
-              className="flex min-h-[86px] flex-col justify-between rounded-xl border border-white/10 bg-[#171d32] p-3 text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
+              className="grid min-h-[85px] grid-cols-[28px_1fr] content-center gap-x-[8px] rounded-[9px] border border-[rgba(161,174,220,0.11)] bg-[#171d32] p-[11px] text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
             >
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#7952d52b] text-[#b89aff]">
+              <span className="row-span-2 grid h-[27px] w-[27px] place-items-center rounded-[7px] bg-[#7952d52b] text-[#b89aff]">
                 <KeyRound className="h-3.5 w-3.5" />
               </span>
-              <div>
-                <div className="text-xs font-semibold text-white">Müşteriler & Paketler</div>
-                <div className="mt-0.5 text-[10px] text-[#818ba8]">Paket oluştur & düzenle</div>
-              </div>
+              <b className="self-end text-[10px] font-semibold text-white">Müşteriler & Paketler</b>
+              <small className="mt-[4px] text-[8px] text-[#818ba8]">Paket oluştur & düzenle</small>
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate("sources")}
-              className="flex min-h-[86px] flex-col justify-between rounded-xl border border-white/10 bg-[#171d32] p-3 text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
+              className="grid min-h-[85px] grid-cols-[28px_1fr] content-center gap-x-[8px] rounded-[9px] border border-[rgba(161,174,220,0.11)] bg-[#171d32] p-[11px] text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
             >
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1a9eae2b] text-[#68d9e7]">
+              <span className="row-span-2 grid h-[27px] w-[27px] place-items-center rounded-[7px] bg-[#1a9eae2b] text-[#68d9e7]">
                 <Plus className="h-3.5 w-3.5" />
               </span>
-              <div>
-                <div className="text-xs font-semibold text-white">İçerik ekle</div>
-                <div className="mt-0.5 text-[10px] text-[#818ba8]">Film, dizi veya kanal</div>
-              </div>
+              <b className="self-end text-[10px] font-semibold text-white">İçerik ekle</b>
+              <small className="mt-[4px] text-[8px] text-[#818ba8]">Yeni kayıt oluştur</small>
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate("inspector")}
-              className="flex min-h-[86px] flex-col justify-between rounded-xl border border-white/10 bg-[#171d32] p-3 text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
+              className="grid min-h-[85px] grid-cols-[28px_1fr] content-center gap-x-[8px] rounded-[9px] border border-[rgba(161,174,220,0.11)] bg-[#171d32] p-[11px] text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
             >
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#219d7629] text-[#6ce1b5]">
+              <span className="row-span-2 grid h-[27px] w-[27px] place-items-center rounded-[7px] bg-[#219d7629] text-[#6ce1b5]">
                 <ShieldAlert className="h-3.5 w-3.5" />
               </span>
-              <div>
-                <div className="text-xs font-semibold text-white">Bağlantı denetimi</div>
-                <div className="mt-0.5 text-[10px] text-[#818ba8]">Link & YouTube tara</div>
-              </div>
+              <b className="self-end text-[10px] font-semibold text-white">Link denetimi</b>
+              <small className="mt-[4px] text-[8px] text-[#818ba8]">Bağlantıları kontrol et</small>
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate("agents")}
-              className="flex min-h-[86px] flex-col justify-between rounded-xl border border-white/10 bg-[#171d32] p-3 text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
+              className="grid min-h-[85px] grid-cols-[28px_1fr] content-center gap-x-[8px] rounded-[9px] border border-[rgba(161,174,220,0.11)] bg-[#171d32] p-[11px] text-left transition hover:border-[#8863d866] hover:bg-[#1c2240]"
             >
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#c18b3529] text-[#f4c477]">
+              <span className="row-span-2 grid h-[27px] w-[27px] place-items-center rounded-[7px] bg-[#c18b3529] text-[#f4c477]">
                 <Bot className="h-3.5 w-3.5" />
               </span>
-              <div>
-                <div className="text-xs font-semibold text-white">7/24 AI Ajanlar</div>
-                <div className="mt-0.5 text-[10px] text-[#818ba8]">Otomatik analiz & onarım</div>
-              </div>
+              <b className="self-end text-[10px] font-semibold text-white">AI Scraper</b>
+              <small className="mt-[4px] text-[8px] text-[#818ba8]">İçerik keşfet & onar</small>
             </button>
           </div>
         </article>
       </div>
-
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-[#5e6887]">
-        <span>© 2026 TG Nexora Control Center</span>
-        <span>Canlı veritabanı & akış altyapısına bağlı</span>
-      </footer>
     </div>
   );
 }
@@ -810,7 +772,7 @@ export function ContentHealthPanel({
 }) {
   if (!overview) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-8 text-center text-xs text-slate-400">
+      <div className="rounded-xl border border-white/10 bg-[#121629] p-8 text-center text-xs text-slate-400">
         Sağlık verileri yükleniyor…
       </div>
     );
@@ -836,7 +798,7 @@ export function ContentHealthPanel({
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Category Distribution */}
-        <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-4">
+        <div className="rounded-xl border border-white/10 bg-[#121629] p-4">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Kategori Yoğunluğu (Aktif)
@@ -857,8 +819,8 @@ export function ContentHealthPanel({
                       {c.count.toLocaleString("tr-TR")}
                     </span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-800">
-                    <div className="h-full rounded-full bg-sky-500" style={{ width: `${pct}%` }} />
+                  <div className="h-2 overflow-hidden rounded-full bg-[#171c32]">
+                    <div className="h-full rounded-full bg-[#8053e8]" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
               );
@@ -867,23 +829,23 @@ export function ContentHealthPanel({
         </div>
 
         {/* Platform Coverage */}
-        <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0F172A]">
-          <div className="border-b border-slate-800 px-4 py-3">
+        <div className="overflow-hidden rounded-xl border border-white/10 bg-[#121629]">
+          <div className="border-b border-white/10 px-4 py-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Platform Kapsamı (Netflix · HBO · Tabii · BluTV · Disney+ · Gain · TOD)
             </h3>
           </div>
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-[#0B1120] text-[11px] text-slate-400">
+            <thead className="border-b border-white/10 bg-[#171c32] text-[11px] text-slate-400">
               <tr>
                 <th className="px-4 py-2 font-medium">Platform</th>
                 <th className="px-4 py-2 text-right font-medium">Aktif İçerik</th>
                 <th className="px-4 py-2 text-right font-medium">Durum</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-white/10">
               {overview.platformCoverage.map((p) => (
-                <tr key={p.platform} className="hover:bg-slate-800/30">
+                <tr key={p.platform} className="hover:bg-[#1a2038]/35">
                   <td className="px-4 py-2.5 font-medium text-slate-200">{p.platform}</td>
                   <td className="px-4 py-2.5 text-right font-mono text-white tabular-nums">
                     {p.count.toLocaleString("tr-TR")}
@@ -909,14 +871,14 @@ export function ContentHealthPanel({
       </div>
 
       {/* Weak Sub-Categories */}
-      <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0F172A]">
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+      <div className="overflow-hidden rounded-xl border border-white/10 bg-[#121629]">
+        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Takviye Gerektiren Alt Kategoriler (&lt; 4 İçerik)
           </h3>
           <button
             onClick={() => onNavigate("agents")}
-            className="text-xs font-medium text-sky-400 hover:text-sky-300"
+            className="text-xs font-medium text-[#b89aff] hover:text-[#d8c8ff]"
           >
             İçerik Ajanını Çalıştır →
           </button>
@@ -926,7 +888,7 @@ export function ContentHealthPanel({
             Tüm film ve dizi alt kategorilerinde yeterli içerik bulunuyor.
           </div>
         ) : (
-          <div className="grid divide-y divide-slate-800 sm:grid-cols-2 sm:divide-x lg:grid-cols-3">
+          <div className="grid divide-y divide-white/10 sm:grid-cols-2 sm:divide-x lg:grid-cols-3">
             {overview.weakCategories.map((w) => (
               <div
                 key={`${w.category}:${w.subCategory}`}
@@ -1132,14 +1094,14 @@ export function ChannelLogoManagerPanel({
           <button
             onClick={handleScanMissingLogos}
             disabled={scanningLogos}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-700/60 bg-sky-950/50 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-900/50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-700/60 bg-sky-950/50 px-3 py-1.5 text-xs font-medium text-[#c8b2ff] hover:bg-sky-900/50 disabled:opacity-50"
           >
             <Wand2 className="h-3.5 w-3.5" />
             {scanningLogos ? "Taranıyor…" : "Eksik Logoları Bul & Öner"}
           </button>
           <button
             onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110"
           >
             <Plus className="h-3.5 w-3.5" /> Kanal Ekle
           </button>
@@ -1162,25 +1124,25 @@ export function ChannelLogoManagerPanel({
       {showAdd && (
         <form
           onSubmit={handleCreateChannel}
-          className="grid gap-3 rounded-xl border border-slate-800 bg-[#0F172A] p-4 sm:grid-cols-[1fr_1.4fr_160px_auto]"
+          className="grid gap-3 rounded-xl border border-white/10 bg-[#121629] p-4 sm:grid-cols-[1fr_1.4fr_160px_auto]"
         >
           <input
             value={newChannel.title}
             onChange={(e) => setNewChannel((f) => ({ ...f, title: e.target.value }))}
             placeholder="Kanal Adı (örn: TRT 1 HD)"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
           />
           <input
             value={newChannel.sourceUrl}
             onChange={(e) => setNewChannel((f) => ({ ...f, sourceUrl: e.target.value }))}
             placeholder="Stream URL (.m3u8)"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-xs text-white outline-none focus:border-sky-500"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
           />
           <input
             value={newChannel.subCategory}
             onChange={(e) => setNewChannel((f) => ({ ...f, subCategory: e.target.value }))}
             placeholder="Grup (Ulusal, Haber)"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
           />
           <button
             type="submit"
@@ -1194,8 +1156,8 @@ export function ChannelLogoManagerPanel({
 
       {/* Pending Logo Approval Queue */}
       {suggestions.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-sky-800/60 bg-[#0F172A]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+        <div className="overflow-hidden rounded-xl border border-sky-800/60 bg-[#121629]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
             <div>
               <span className="text-xs font-semibold text-white">
                 Onay Bekleyen Logo Önerileri ({suggestions.length})
@@ -1209,7 +1171,7 @@ export function ChannelLogoManagerPanel({
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setSuggestions([])}
-                className="rounded border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-800"
+                className="rounded border border-white/15 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-[#1f2642]"
               >
                 Kapat
               </button>
@@ -1222,13 +1184,13 @@ export function ChannelLogoManagerPanel({
               </button>
             </div>
           </div>
-          <div className="max-h-72 overflow-y-auto divide-y divide-slate-800/80">
+          <div className="max-h-72 overflow-y-auto divide-y divide-white/10">
             {suggestions.map((sug) => {
               const checked = selectedIds.has(sug.id);
               return (
                 <label
                   key={sug.id}
-                  className="flex cursor-pointer items-center justify-between gap-3 px-4 py-2 text-xs hover:bg-slate-800/40"
+                  className="flex cursor-pointer items-center justify-between gap-3 px-4 py-2 text-xs hover:bg-[#1a2038]/45"
                 >
                   <div className="flex items-center gap-3">
                     <input
@@ -1242,12 +1204,12 @@ export function ChannelLogoManagerPanel({
                           return next;
                         })
                       }
-                      className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900"
+                      className="h-3.5 w-3.5 rounded border-slate-600 bg-[#121629]"
                     />
                     <img
                       src={sug.suggestedLogo}
                       alt={sug.title}
-                      className="h-7 w-11 rounded border border-slate-700 bg-white/95 object-contain p-0.5"
+                      className="h-7 w-11 rounded border border-white/15 bg-white/95 object-contain p-0.5"
                     />
                     <div>
                       <div className="font-medium text-white">{sug.title}</div>
@@ -1272,10 +1234,10 @@ export function ChannelLogoManagerPanel({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Canlı TV kanalı ara…"
-            className="w-full rounded-lg border border-slate-800 bg-[#0F172A] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-sky-500"
+            className="w-full rounded-lg border border-white/10 bg-[#121629] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-[#9565ff]"
           />
         </div>
-        <div className="flex overflow-hidden rounded-lg border border-slate-800 bg-[#0F172A] text-xs">
+        <div className="flex overflow-hidden rounded-lg border border-white/10 bg-[#121629] text-xs">
           {[
             { id: "all" as const, label: "Tüm Kanallar" },
             { id: "missing_logo" as const, label: "Logosu Eksik" },
@@ -1284,7 +1246,7 @@ export function ChannelLogoManagerPanel({
               key={f.id}
               onClick={() => setFilterMode(f.id)}
               className={`px-3 py-2 font-medium ${
-                filterMode === f.id ? "bg-slate-800 text-white" : "text-slate-400 hover:text-slate-200"
+                filterMode === f.id ? "bg-[#171c32] text-white" : "text-slate-400 hover:text-slate-200"
               }`}
             >
               {f.label}
@@ -1294,9 +1256,9 @@ export function ChannelLogoManagerPanel({
       </div>
 
       {/* High-density channel table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0F172A]">
+      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#121629]">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-800 bg-[#0B1120] text-[11px] text-slate-400">
+          <thead className="border-b border-white/10 bg-[#171c32] text-[11px] text-slate-400">
             <tr>
               <th className="px-4 py-2.5 font-medium">Logo</th>
               <th className="px-4 py-2.5 font-medium">Kanal Adı</th>
@@ -1305,7 +1267,7 @@ export function ChannelLogoManagerPanel({
               <th className="px-4 py-2.5 text-right font-medium">İşlemler</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/80">
+          <tbody className="divide-y divide-white/10">
             {liveChannels.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
@@ -1319,17 +1281,17 @@ export function ChannelLogoManagerPanel({
                   !String(ch.posterUrl).includes("picsum.photos") &&
                   !String(ch.posterUrl).includes("imgur.com");
                 return (
-                  <tr key={ch.id} className="h-11 hover:bg-slate-800/30">
+                  <tr key={ch.id} className="h-11 hover:bg-[#1a2038]/35">
                     <td className="px-4 py-1.5">
                       {hasLogo ? (
                         <img
                           src={ch.posterUrl}
                           alt={ch.title}
                           loading="lazy"
-                          className="h-7 w-11 rounded border border-slate-700 bg-slate-900 object-contain p-0.5"
+                          className="h-7 w-11 rounded border border-white/15 bg-[#121629] object-contain p-0.5"
                         />
                       ) : (
-                        <div className="flex h-7 w-11 items-center justify-center rounded border border-dashed border-slate-700 text-[10px] text-slate-500">
+                        <div className="flex h-7 w-11 items-center justify-center rounded border border-dashed border-white/15 text-[10px] text-slate-500">
                           Yok
                         </div>
                       )}
@@ -1354,15 +1316,15 @@ export function ChannelLogoManagerPanel({
                         <button
                           onClick={() => onPick(streamToMedia(ch))}
                           title="Önizle"
-                          className="rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-800"
+                          className="rounded border border-white/15 px-2 py-1 text-[11px] text-slate-200 hover:bg-[#1f2642]"
                         >
                           <Play className="h-3 w-3" />
                         </button>
                         <button
                           onClick={() => triggerLogoFilePicker(ch.id)}
-                          className="inline-flex items-center gap-1 rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-800"
+                          className="inline-flex items-center gap-1 rounded border border-white/15 px-2 py-1 text-[11px] text-slate-200 hover:bg-[#1f2642]"
                         >
-                          <ImagePlus className="h-3 w-3 text-sky-400" /> Logo Yükle
+                          <ImagePlus className="h-3 w-3 text-[#b89aff]" /> Logo Yükle
                         </button>
                         <button
                           onClick={async () => {
@@ -1380,7 +1342,7 @@ export function ChannelLogoManagerPanel({
                             }
                           }}
                           title="Sil"
-                          className="rounded border border-slate-800 px-2 py-1 text-[11px] text-red-400 hover:bg-red-950/40"
+                          className="rounded border border-white/10 px-2 py-1 text-[11px] text-red-400 hover:bg-red-950/40"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -1504,16 +1466,16 @@ export function EpgManagerPanel() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex overflow-hidden rounded-lg border border-slate-800 bg-[#0F172A] text-xs">
+          <div className="flex overflow-hidden rounded-lg border border-white/10 bg-[#121629] text-xs">
             <button
               onClick={() => setSubTab("tgtv")}
-              className={`px-3 py-1.5 font-medium ${subTab === "tgtv" ? "bg-slate-800 text-white" : "text-slate-400"}`}
+              className={`px-3 py-1.5 font-medium ${subTab === "tgtv" ? "bg-[#171c32] text-white" : "text-slate-400"}`}
             >
               TG TV ({data?.tgTvChannels?.length ?? 15} Kanal)
             </button>
             <button
               onClick={() => setSubTab("livetv")}
-              className={`px-3 py-1.5 font-medium ${subTab === "livetv" ? "bg-slate-800 text-white" : "text-slate-400"}`}
+              className={`px-3 py-1.5 font-medium ${subTab === "livetv" ? "bg-[#171c32] text-white" : "text-slate-400"}`}
             >
               Canlı TV EPG
             </button>
@@ -1521,7 +1483,7 @@ export function EpgManagerPanel() {
           <button
             onClick={handleXmltvSync}
             disabled={syncing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0F172A] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#121629] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-[#1f2642] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
             {syncing ? "Senkronize Ediliyor…" : "XMLTV Senkronize Et"}
@@ -1542,17 +1504,17 @@ export function EpgManagerPanel() {
       )}
 
       {loading && !data ? (
-        <div className="h-48 animate-pulse rounded-xl border border-slate-800 bg-[#0F172A]" />
+        <div className="h-48 animate-pulse rounded-xl border border-white/10 bg-[#121629]" />
       ) : subTab === "tgtv" ? (
         <div className="space-y-4">
           <form
             onSubmit={handleAddTgSlot}
-            className="grid gap-3 rounded-xl border border-slate-800 bg-[#0F172A] p-4 sm:grid-cols-[200px_1fr_1fr_auto]"
+            className="grid gap-3 rounded-xl border border-white/10 bg-[#121629] p-4 sm:grid-cols-[200px_1fr_1fr_auto]"
           >
             <select
               value={slotForm.channelId}
               onChange={(e) => setSlotForm((f) => ({ ...f, channelId: e.target.value }))}
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none"
             >
               {(data?.tgTvChannels || []).map((ch) => (
                 <option key={ch.id} value={ch.id}>
@@ -1564,25 +1526,25 @@ export function EpgManagerPanel() {
               value={slotForm.title}
               onChange={(e) => setSlotForm((f) => ({ ...f, title: e.target.value }))}
               placeholder="Program / Maraton Başlığı"
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
             />
             <input
               value={slotForm.description}
               onChange={(e) => setSlotForm((f) => ({ ...f, description: e.target.value }))}
               placeholder="Kısa açıklama (opsiyonel)"
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
             />
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-1 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              className="inline-flex items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 text-xs font-semibold text-white hover:brightness-110"
             >
               <Calendar className="h-3.5 w-3.5" /> Slot Ekle
             </button>
           </form>
 
-          <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0F172A]">
+          <div className="overflow-hidden rounded-xl border border-white/10 bg-[#121629]">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800 bg-[#0B1120] text-[11px] text-slate-400">
+              <thead className="border-b border-white/10 bg-[#171c32] text-[11px] text-slate-400">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">No</th>
                   <th className="px-4 py-2.5 font-medium">TG TV Kanalı</th>
@@ -1590,11 +1552,11 @@ export function EpgManagerPanel() {
                   <th className="px-4 py-2.5 font-medium">Aktif Özel Slot</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/80">
+              <tbody className="divide-y divide-white/10">
                 {(data?.tgTvChannels || []).map((ch) => {
                   const slot = data?.tgTvSchedule?.find((s) => s.channel_id === ch.id);
                   return (
-                    <tr key={ch.id} className="h-10 hover:bg-slate-800/30">
+                    <tr key={ch.id} className="h-10 hover:bg-[#1a2038]/35">
                       <td className="px-4 py-2 font-mono text-slate-400 tabular-nums">{ch.number}</td>
                       <td className="px-4 py-2 font-medium text-white">{ch.name}</td>
                       <td className="px-4 py-2 text-slate-400">{ch.category}</td>
@@ -1609,20 +1571,20 @@ export function EpgManagerPanel() {
           </div>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0F172A]">
+        <div className="overflow-hidden rounded-xl border border-white/10 bg-[#121629]">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-[#0B1120] text-[11px] text-slate-400">
+            <thead className="border-b border-white/10 bg-[#171c32] text-[11px] text-slate-400">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Kanal Başlığı</th>
                 <th className="px-4 py-2.5 font-medium">Program / Açıklama Notu</th>
                 <th className="px-4 py-2.5 text-right font-medium">İşlem</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-white/10">
               {(data?.liveTvChannels || []).slice(0, 60).map((ch) => {
                 const edit = liveEdits[ch.id] ?? { title: ch.title, description: ch.description || "" };
                 return (
-                  <tr key={ch.id} className="hover:bg-slate-800/30">
+                  <tr key={ch.id} className="hover:bg-[#1a2038]/35">
                     <td className="px-4 py-2">
                       <input
                         value={edit.title}
@@ -1632,7 +1594,7 @@ export function EpgManagerPanel() {
                             [ch.id]: { ...edit, title: e.target.value },
                           }))
                         }
-                        className="w-full rounded border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white"
+                        className="w-full rounded border border-white/15 bg-[#171c32] px-2.5 py-1.5 text-xs text-white"
                       />
                     </td>
                     <td className="px-4 py-2">
@@ -1644,13 +1606,13 @@ export function EpgManagerPanel() {
                             [ch.id]: { ...edit, description: e.target.value },
                           }))
                         }
-                        className="w-full rounded border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-slate-300"
+                        className="w-full rounded border border-white/15 bg-[#171c32] px-2.5 py-1.5 text-xs text-slate-300"
                       />
                     </td>
                     <td className="px-4 py-2 text-right">
                       <button
                         onClick={() => handleSaveLiveChannel(ch)}
-                        className="rounded border border-slate-700 bg-slate-800 px-3 py-1 text-[11px] font-medium text-white hover:bg-sky-600"
+                        className="rounded border border-white/15 bg-[#171c32] px-3 py-1 text-[11px] font-medium text-white hover:brightness-110"
                       >
                         Kaydet
                       </button>
@@ -1781,7 +1743,7 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
   return (
     <div className="space-y-6">
       {/* YouTube Series / Movies / Episodes Auto-Quarantine Section */}
-      <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-4 space-y-4">
+      <div className="rounded-xl border border-white/10 bg-[#121629] p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-white">YouTube Dizi, Film & Bölüm Doğrulayıcı</h2>
@@ -1793,7 +1755,7 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
             <select
               value={ytScope}
               onChange={(e) => setYtScope(e.target.value as any)}
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-1.5 text-xs text-white"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 text-xs text-white"
             >
               <option value="vod">Diziler + Filmler + TV Prog.</option>
               <option value="Series">Yalnızca Diziler</option>
@@ -1803,7 +1765,7 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
             <button
               onClick={() => runYouTubeVodAudit(false)}
               disabled={ytScanning}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-[#1f2642] disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${ytScanning ? "animate-spin" : ""}`} />
               Hızlı 80 Kayıt Tara
@@ -1821,20 +1783,20 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
 
         {ytReport && (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-5 rounded-lg border border-slate-800 bg-[#0B1120] px-4 py-2.5 font-mono text-xs tabular-nums">
+            <div className="flex flex-wrap items-center gap-5 rounded-lg border border-white/10 bg-[#171c32] px-4 py-2.5 font-mono text-xs tabular-nums">
               <span className="text-slate-300">Taranan: {ytReport.scanned} (+{ytReport.episodesScanned} bölüm)</span>
               <span className="text-emerald-400">Açılan: {ytReport.healthy}</span>
               <span className="text-amber-300">Karantinaya Alınan: {ytReport.quarantined + ytReport.episodesQuarantined}</span>
-              <span className="text-sky-400">Geri Açılan: {ytReport.restored}</span>
+              <span className="text-[#b89aff]">Geri Açılan: {ytReport.restored}</span>
               {ytReport.remainingUnchecked > 0 && (
                 <span className="text-slate-400">Kalan Sıra: {ytReport.remainingUnchecked}</span>
               )}
             </div>
 
             {ytReport.results.some((r) => !r.ok) && (
-              <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-800 bg-[#0B1120]">
+              <div className="max-h-56 overflow-y-auto rounded-lg border border-white/10 bg-[#171c32]">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-[11px] text-slate-400">
+                  <thead className="border-b border-white/10 text-[11px] text-slate-400">
                     <tr>
                       <th className="px-3 py-2">İçerik / Bölüm</th>
                       <th className="px-3 py-2">Tür</th>
@@ -1842,7 +1804,7 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
                       <th className="px-3 py-2 text-right">İşlem</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-white/10">
                     {ytReport.results
                       .filter((r) => !r.ok)
                       .slice(0, 40)
@@ -1878,7 +1840,7 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-[#0F172A] px-3 py-1.5 text-xs text-white"
+              className="rounded-lg border border-white/15 bg-[#121629] px-3 py-1.5 text-xs text-white"
             >
               <option value="all">Tüm Kategoriler</option>
               <option value="Live TV">Canlı TV</option>
@@ -1891,7 +1853,7 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
             <select
               value={limit}
               onChange={(e) => setLimit(Number(e.target.value))}
-              className="rounded-lg border border-slate-700 bg-[#0F172A] px-3 py-1.5 font-mono text-xs text-white"
+              className="rounded-lg border border-white/15 bg-[#121629] px-3 py-1.5 font-mono text-xs text-white"
             >
               <option value={15}>15 kayıt</option>
               <option value={30}>30 kayıt</option>
@@ -1901,7 +1863,7 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
             <button
               onClick={runScan}
               disabled={scanning}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3.5 py-1.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`} />
               {scanning ? "Kontrol Ediliyor…" : "Taramayı Başlat"}
@@ -1916,7 +1878,7 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
         )}
 
         {!report ? (
-          <div className="rounded-xl border border-slate-800 bg-[#0F172A] px-6 py-10 text-center">
+          <div className="rounded-xl border border-white/10 bg-[#121629] px-6 py-10 text-center">
             <ShieldAlert className="mx-auto mb-2.5 h-8 w-8 text-slate-500" />
             <p className="text-sm font-medium text-slate-200">Henüz genel akış denetimi başlatılmadı</p>
             <p className="mt-1 text-xs text-slate-400">
@@ -1925,7 +1887,7 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0F172A] px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#121629] px-4 py-3 text-xs">
               <div className="flex items-center gap-5 font-mono tabular-nums">
                 <span className="text-slate-300">Taranan: {report.scanned}</span>
                 <span className="text-emerald-400">Sağlıklı: {report.healthyCount}</span>
@@ -1936,16 +1898,16 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
                 className={`rounded border px-2.5 py-1 text-[11px] font-medium ${
                   onlyBroken
                     ? "border-red-700/70 bg-red-950/40 text-red-200"
-                    : "border-slate-700 text-slate-300"
+                    : "border-white/15 text-slate-300"
                 }`}
               >
                 {onlyBroken ? "Tüm Sonuçları Göster" : "Yalnızca Bozukları Göster"}
               </button>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0F172A]">
+            <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#121629]">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 bg-[#0B1120] text-[11px] text-slate-400">
+                <thead className="border-b border-white/10 bg-[#171c32] text-[11px] text-slate-400">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">Durum</th>
                     <th className="px-4 py-2.5 font-medium">İçerik</th>
@@ -1954,9 +1916,9 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
                     <th className="px-4 py-2.5 text-right font-medium">İşlem</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/80">
+                <tbody className="divide-y divide-white/10">
                   {rows.map((r) => (
-                    <tr key={r.id} className="h-10 hover:bg-slate-800/30">
+                    <tr key={r.id} className="h-10 hover:bg-[#1a2038]/35">
                       <td className="px-4 py-2">
                         <span className={`font-medium ${r.ok ? "text-emerald-400" : "text-red-400"}`}>
                           {r.ok ? "Sağlıklı" : "Bozuk"}
@@ -1972,7 +1934,7 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               onClick={() => handleRowAction(r.id, "approve")}
-                              className="rounded border border-slate-700 px-2 py-1 text-[11px] text-emerald-300 hover:bg-slate-800"
+                              className="rounded border border-white/15 px-2 py-1 text-[11px] text-emerald-300 hover:bg-[#1f2642]"
                             >
                               Aktif Tut
                             </button>
@@ -2003,38 +1965,72 @@ export function LinkInspectorPanel({ onChanged }: { onChanged: () => void }) {
   );
 }
 
-// ---------------- 6. Gemini 4-Agent Console ("Yapay Zeka Ajanları") ----------------
+// ---------------- 6. NVIDIA NIM Multi-Model Control Center ("NVIDIA NIM Ajanlar") ----------------
 type AgentId = "kanal-ajani" | "icerik-ajani" | "epg-ajani" | "denetci-ajani" | "gunluk-ozet";
+
+type NvidiaTaskRoute = {
+  task: string;
+  label: string;
+  description: string;
+  primaryModel: string;
+  fallbackModels: string[];
+};
+
+type NvidiaCatalogEntry = {
+  id: string;
+  group: string;
+  assignedTask?: string;
+};
+
+type NvidiaRoutingStatus = {
+  ok: boolean;
+  provider: string;
+  nvidiaConfigured: boolean;
+  keyCooldownActive: boolean;
+  keyCooldownReason: string | null;
+  cooldownModels: string[];
+  activeGateway: string;
+  catalogCount: number;
+  liveCatalogSynced?: boolean;
+  liveCatalogCount?: number;
+  catalog: NvidiaCatalogEntry[];
+  taskDistribution: NvidiaTaskRoute[];
+};
 
 const AGENTS_LIST: Array<{
   id: Exclude<AgentId, "gunluk-ozet">;
   name: string;
   role: string;
   desc: string;
+  taskKey: string;
 }> = [
   {
     id: "kanal-ajani",
     name: "Kanal Ajanı",
     role: "Canlı TV & Logo Analizi",
     desc: "Eksik kanal logolarını, isim tutarsızlıklarını ve yanıt vermeyen canlı TV akışlarını analiz eder.",
+    taskKey: "stream_health",
   },
   {
     id: "icerik-ajani",
     name: "İçerik Ajanı",
     role: "Katalog & Platform Dengesi",
     desc: "Netflix, HBO, Tabii TV, BluTV, Disney+, Gain ve TOD dağılımı ile eksik film/dizi türlerini raporlar.",
+    taskKey: "categorize",
   },
   {
     id: "epg-ajani",
     name: "EPG Ajanı",
-    role: "XMLTV & 15 TG TV Slotları",
-    desc: "XMLTV yayın akışı kaynaklarını ve 15 TG TV kanalının slot doluluğunu denetler.",
+    role: "XMLTV & 16 TG TV Slotları",
+    desc: "XMLTV yayın akışı kaynaklarını ve TG TV kanallarının slot doluluğunu denetler.",
+    taskKey: "epg",
   },
   {
     id: "denetci-ajani",
     name: "Denetçi Ajan",
     role: "Karantina & Güvenlik Denetimi",
     desc: "Karantina kuyruğunu, bozuk linkleri ve yönetici güvenlik loglarındaki anormallikleri özetler.",
+    taskKey: "security_audit",
   },
 ];
 
@@ -2047,6 +2043,102 @@ export function GeminiAgentsPanel() {
     generatedAt: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [routing, setRouting] = useState<NvidiaRoutingStatus | null>(null);
+  const [showAllModels, setShowAllModels] = useState(false);
+  const [testingAll, setTestingAll] = useState(false);
+  const [testSummary, setTestSummary] = useState<{
+    testedCount: number;
+    workingCount: number;
+    testedAt: string;
+    error?: string;
+  } | null>(null);
+  const [testResults, setTestResults] = useState<
+    Record<string, { ok: boolean; usedModel: string; latencyMs: number; sample: string; error: string | null }>
+  >({});
+
+  const runLiveTests = async () => {
+    setTestingAll(true);
+    setError(null);
+    try {
+      const json = await adminJson("/api/admin/ai/test", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      const map: Record<string, { ok: boolean; usedModel: string; latencyMs: number; sample: string; error: string | null }> = {};
+      for (const r of json?.results || []) {
+        map[r.task] = {
+          ok: Boolean(r.ok),
+          usedModel: String(r.usedModel || "none"),
+          latencyMs: Number(r.latencyMs) || 0,
+          sample: String(r.sample || ""),
+          error: r.error ? String(r.error) : null,
+        };
+      }
+      setTestResults(map);
+      setTestSummary({
+        testedCount: Number(json?.testedCount) || 0,
+        workingCount: Number(json?.workingCount) || 0,
+        testedAt: String(json?.testedAt || new Date().toISOString()),
+        error: json?.error ? String(json.error) : undefined,
+      });
+      loadRouting();
+    } catch (e: any) {
+      setError(e?.message || "Canlı NVIDIA NIM testi çalıştırılamadı.");
+    } finally {
+      setTestingAll(false);
+    }
+  };
+
+  const [auditReport, setAuditReport] = useState<{
+    score: number;
+    grade: string;
+    verdict: string;
+    aiPowered: boolean;
+    supervisorModel: string;
+    fixesApplied: string[];
+    checks: Array<{ id: string; area: string; title: string; status: "pass" | "warn" | "fail"; detail: string }>;
+    auditedAt: string;
+  } | null>(null);
+  const [auditing, setAuditing] = useState(false);
+
+  const loadRouting = useCallback(async () => {
+    try {
+      const json = await adminJson("/api/admin/ai/routing");
+      setRouting(json);
+    } catch {
+      // Routing endpoint may fail when offline
+    }
+  }, []);
+
+  const loadAudit = useCallback(async () => {
+    try {
+      const json = await adminJson("/api/admin/ai/perfection-audit");
+      if (json?.ok) setAuditReport(json);
+    } catch {
+      // Audit endpoint may fail when offline
+    }
+  }, []);
+
+  const runSupervisorAudit = async (autoFix: boolean) => {
+    setAuditing(true);
+    setError(null);
+    try {
+      const json = await adminJson("/api/admin/ai/perfection-audit", {
+        method: "POST",
+        body: JSON.stringify({ autoFix, withAi: true }),
+      });
+      if (json?.ok) setAuditReport(json);
+    } catch (e: any) {
+      setError(e?.message || "Baş Müfettiş denetimi çalıştırılamadı.");
+    } finally {
+      setAuditing(false);
+    }
+  };
+
+  useEffect(() => {
+    loadRouting();
+    loadAudit();
+  }, [loadRouting, loadAudit]);
 
   const runAgent = async (agentId: AgentId) => {
     setRunningId(agentId);
@@ -2057,6 +2149,7 @@ export function GeminiAgentsPanel() {
         body: JSON.stringify({ agentId }),
       });
       setResult(json);
+      loadRouting();
     } catch (e: any) {
       setError(e?.message || "Ajan isteği sırasında hata oluştu.");
     } finally {
@@ -2064,26 +2157,96 @@ export function GeminiAgentsPanel() {
     }
   };
 
+  const taskMap = useMemo(() => {
+    const map = new Map<string, NvidiaTaskRoute>();
+    for (const item of routing?.taskDistribution || []) {
+      map.set(item.task, item);
+    }
+    return map;
+  }, [routing]);
+
+  const groupedCatalog = useMemo(() => {
+    const groups = new Map<string, NvidiaCatalogEntry[]>();
+    for (const entry of routing?.catalog || []) {
+      const list = groups.get(entry.group) || [];
+      list.push(entry);
+      groups.set(entry.group, list);
+    }
+    return Array.from(groups.entries());
+  }, [routing]);
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-white">Gemini 4-Ajan Kontrol Merkezi</h2>
+          <h2 className="text-lg font-semibold text-white">NVIDIA NIM Çoklu Model Kontrol Merkezi</h2>
           <p className="text-xs text-slate-400">
-            Her ajan canlı veritabanı metriklerini okuyarak tek bir operasyon alanını analiz eder.
+            OpenRouter ve Gemini kaldırıldı. Tüm görevler birbirinden farklı uzman NVIDIA NIM modellerine atanmıştır.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          {routing && (
+            <span
+              className={`rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-medium ${
+                routing.nvidiaConfigured && !routing.keyCooldownActive
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                  : "border-amber-500/40 bg-amber-500/10 text-amber-200"
+              }`}
+            >
+              {routing.nvidiaConfigured
+                ? routing.keyCooldownActive
+                  ? `NVIDIA NIM Beklemede (${routing.keyCooldownReason || "cooldown"})`
+                  : `NVIDIA NIM Aktif · ${routing.liveCatalogCount || routing.catalogCount} Model`
+                : "NVIDIA_API_KEY Bekleniyor"}
+            </span>
+          )}
+          <button
+            onClick={runLiveTests}
+            disabled={testingAll}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
+          >
+            <Activity className="h-3.5 w-3.5" />
+            {testingAll ? "Test Ediliyor…" : "11 Modeli Canlı Test Et"}
+          </button>
           <button
             onClick={() => runAgent("gunluk-ozet")}
             disabled={runningId !== null}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
           >
             <Send className="h-3.5 w-3.5" />
             {runningId === "gunluk-ozet" ? "Üretiliyor…" : "Günlük Özet Raporu Al"}
           </button>
         </div>
       </div>
+
+      {testSummary && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+            testSummary.workingCount > 0
+              ? "border-emerald-600/40 bg-emerald-950/35 text-emerald-200"
+              : "border-red-700/50 bg-red-950/40 text-red-200"
+          }`}
+        >
+          <span>
+            {testSummary.error
+              ? testSummary.error
+              : `Canlı Test Tamamlandı: ${testSummary.workingCount}/${testSummary.testedCount} uzman model yanıt verdi.`}
+          </span>
+          <span className="font-mono text-[10px] opacity-80">
+            {new Date(testSummary.testedAt).toLocaleTimeString("tr-TR")}
+          </span>
+        </div>
+      )}
+
+      {routing && !routing.nvidiaConfigured && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-600/50 bg-amber-950/40 px-4 py-3 text-xs text-amber-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Çalışma ortamında <span className="font-mono font-semibold">NVIDIA_API_KEY</span> henüz görünmüyor. Sırlar bölümünde anahtar adının{" "}
+            <span className="font-mono font-semibold">NVIDIA_API_KEY</span> olduğundan emin olup sunucuyu yeniden başlatın.
+          </span>
+        </div>
+      )}
 
       {error && (
         <div className="flex items-start gap-2 rounded-xl border border-red-800/70 bg-red-950/50 px-4 py-3 text-xs text-red-200">
@@ -2092,31 +2255,117 @@ export function GeminiAgentsPanel() {
         </div>
       )}
 
+      {auditReport && (
+        <div className="overflow-hidden rounded-xl border border-white/10 bg-[#121629]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#171c32] px-4 py-3">
+            <div className="flex items-center gap-3">
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-xl border font-mono text-sm font-bold tabular-nums ${
+                  auditReport.score >= 85
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : auditReport.score >= 70
+                      ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                      : "border-red-500/40 bg-red-500/15 text-red-300"
+                }`}
+              >
+                {auditReport.score}
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-semibold text-white">AI Kusursuzluk Denetçisi (Baş Müfettiş)</h3>
+                  <span className="rounded bg-[#7049d7]/25 px-2 py-0.5 text-[10px] font-semibold text-[#c8b2ff]">
+                    {auditReport.grade}
+                  </span>
+                </div>
+                <p className="font-mono text-[10px] text-slate-400">
+                  Model: {auditReport.supervisorModel} ·{" "}
+                  {auditReport.aiPowered ? "Canlı AI Analizi" : "Deterministik Denetim"}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => runSupervisorAudit(false)}
+                disabled={auditing}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#121629] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-[#9565ff]/60 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${auditing ? "animate-spin" : ""}`} />
+                {auditing ? "Denetleniyor…" : "Şimdi Denetle"}
+              </button>
+              <button
+                onClick={() => runSupervisorAudit(true)}
+                disabled={auditing}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                Denetle + Güvenli Onar
+              </button>
+            </div>
+          </div>
+          <div className="space-y-3 p-4">
+            <p className="text-xs leading-relaxed text-slate-200">{auditReport.verdict}</p>
+            {auditReport.fixesApplied?.length > 0 && (
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/25 px-3 py-2 text-[11px] text-emerald-200">
+                Uygulanan Onarımlar: {auditReport.fixesApplied.join(" · ")}
+              </div>
+            )}
+            <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+              {auditReport.checks.map((chk) => (
+                <div
+                  key={chk.id}
+                  className="flex items-start gap-2 rounded-lg border border-white/5 bg-[#0f1324] px-3 py-2 text-[11px]"
+                >
+                  {chk.status === "pass" ? (
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  ) : chk.status === "warn" ? (
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  ) : (
+                    <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-semibold text-white">
+                      {chk.title} <span className="font-normal text-slate-500">({chk.area})</span>
+                    </div>
+                    <div className="text-slate-400">{chk.detail}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2">
         {AGENTS_LIST.map((agent) => {
           const busy = runningId === agent.id;
+          const assignedModel = taskMap.get(agent.taskKey)?.primaryModel;
           return (
             <div
               key={agent.id}
-              className="flex flex-col justify-between rounded-xl border border-slate-800 bg-[#0F172A] p-4"
+              className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#121629] p-4"
             >
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Bot className="h-4 w-4 text-sky-400" />
+                    <Bot className="h-4 w-4 text-[#b89aff]" />
                     <h3 className="text-sm font-semibold text-white">{agent.name}</h3>
                   </div>
                   <span className="font-mono text-[11px] text-slate-500">{agent.role}</span>
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-slate-400">{agent.desc}</p>
+                {assignedModel && (
+                  <p className="mt-2 truncate font-mono text-[10px] text-[#b89aff]">
+                    Model: {assignedModel}
+                  </p>
+                )}
               </div>
               <div className="mt-4 flex justify-end">
                 <button
                   onClick={() => runAgent(agent.id)}
                   disabled={runningId !== null}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-500/60 hover:text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-[#9565ff]/60 hover:text-white disabled:opacity-50"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-sky-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-[#b89aff]" />
                   {busy ? "Analiz Ediliyor…" : "Çalıştır"}
                 </button>
               </div>
@@ -2126,8 +2375,8 @@ export function GeminiAgentsPanel() {
       </div>
 
       {result && (
-        <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0F172A]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#0B1120] px-4 py-3 text-xs">
+        <div className="overflow-hidden rounded-xl border border-white/10 bg-[#121629]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#171c32] px-4 py-3 text-xs">
             <div className="flex items-center gap-2 font-semibold text-white">
               <Bot className="h-4 w-4 text-emerald-400" />
               <span>{result.agentName} Raporu</span>
@@ -2146,6 +2395,104 @@ export function GeminiAgentsPanel() {
           <div className="whitespace-pre-wrap px-4 py-4 text-xs leading-relaxed text-slate-200">
             {result.report}
           </div>
+        </div>
+      )}
+
+      {routing && (
+        <div className="overflow-hidden rounded-xl border border-white/10 bg-[#121629]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#171c32] px-4 py-3">
+            <div>
+              <h3 className="text-xs font-semibold text-white">
+                Görev Bazlı NVIDIA NIM Atamaları ({routing.taskDistribution.length} Uzman Görev)
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                Her görev kendine özel bir birincil NVIDIA NIM modeline ve yedek zincire bağlandı.
+              </p>
+            </div>
+            <button
+              onClick={() => setShowAllModels((v) => !v)}
+              className="rounded-lg border border-white/15 bg-[#121629] px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:border-[#9565ff]/60"
+            >
+              {showAllModels ? "Model Kataloğunu Gizle" : `Tüm Kataloğu Göster (${routing.catalogCount})`}
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/10 bg-[#0f1324] text-[11px] text-slate-400">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Görev Alanı</th>
+                  <th className="px-4 py-2.5 font-medium">Birincil Model</th>
+                  <th className="px-4 py-2.5 font-medium">Yedek Modeller</th>
+                  <th className="px-4 py-2.5 font-medium">Canlı Durum</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {routing.taskDistribution.map((route) => {
+                  const cooled = routing.cooldownModels?.includes(route.primaryModel);
+                  const liveRes = testResults[route.task];
+                  return (
+                    <tr key={route.task} className="hover:bg-white/[0.02]">
+                      <td className="px-4 py-2.5">
+                        <div className="font-medium text-white">{route.label}</div>
+                        <div className="text-[11px] text-slate-500">{route.task}</div>
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-[#c8b2ff]">
+                        <span>{route.primaryModel}</span>
+                        {cooled && (
+                          <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">
+                            beklemede
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-[10px] text-slate-400">
+                        {route.fallbackModels.join(" → ")}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-[10px]">
+                        {!liveRes ? (
+                          <span className="text-slate-500">—</span>
+                        ) : liveRes.ok ? (
+                          <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-300" title={liveRes.usedModel}>
+                            OK · {liveRes.latencyMs}ms
+                          </span>
+                        ) : (
+                          <span className="rounded bg-red-500/15 px-2 py-0.5 text-red-300" title={liveRes.error || ""}>
+                            Hata
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {showAllModels && (
+            <div className="border-t border-white/10 bg-[#0f1324] p-4">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {groupedCatalog.map(([group, entries]) => (
+                  <div key={group} className="rounded-lg border border-white/10 bg-[#121629] p-3">
+                    <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-white">
+                      <span>{group}</span>
+                      <span className="font-mono text-slate-400">{entries.length}</span>
+                    </div>
+                    <ul className="space-y-1">
+                      {entries.map((m) => (
+                        <li key={m.id} className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                          <span className="truncate text-slate-300">{m.id}</span>
+                          {m.assignedTask && (
+                            <span className="shrink-0 rounded bg-[#7049d7]/25 px-1.5 py-0.5 text-[9px] text-[#c8b2ff]">
+                              {m.assignedTask}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -2250,10 +2597,10 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
       <div className="grid gap-5 lg:grid-cols-2">
         <form
           onSubmit={handlePasswordChange}
-          className="space-y-3 rounded-xl border border-slate-800 bg-[#0F172A] p-5"
+          className="space-y-3 rounded-xl border border-white/10 bg-[#121629] p-5"
         >
-          <div className="flex items-center gap-2 border-b border-slate-800 pb-3 text-sm font-semibold text-white">
-            <Lock className="h-4 w-4 text-sky-400" />
+          <div className="flex items-center gap-2 border-b border-white/10 pb-3 text-sm font-semibold text-white">
+            <Lock className="h-4 w-4 text-[#b89aff]" />
             <span>Kullanıcı Adı & Şifre Güncelle</span>
           </div>
 
@@ -2264,7 +2611,7 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
               value={curPassword}
               onChange={(e) => setCurPassword(e.target.value)}
               autoComplete="current-password"
-              className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+              className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
             />
           </label>
 
@@ -2274,7 +2621,7 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
               value={newUsername}
               onChange={(e) => setNewUsername(e.target.value)}
               autoComplete="username"
-              className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+              className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
             />
           </label>
 
@@ -2285,7 +2632,7 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               autoComplete="new-password"
-              className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+              className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
             />
           </label>
 
@@ -2296,7 +2643,7 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               autoComplete="new-password"
-              className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+              className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
             />
           </label>
 
@@ -2315,14 +2662,14 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
           <button
             type="submit"
             disabled={pwBusy}
-            className="w-full rounded-lg bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+            className="w-full rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
           >
             {pwBusy ? "Güncelleniyor…" : "Şifreyi Güncelle"}
           </button>
         </form>
 
-        <div className="space-y-4 rounded-xl border border-slate-800 bg-[#0F172A] p-5">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="space-y-4 rounded-xl border border-white/10 bg-[#121629] p-5">
+          <div className="flex items-center justify-between border-b border-white/10 pb-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-white">
               <KeyRound className="h-4 w-4 text-emerald-400" />
               <span>2FA Authenticator (TOTP)</span>
@@ -2331,7 +2678,7 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
               type="button"
               onClick={handleGenerate2FA}
               disabled={tfaBusy}
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-[#1f2642] disabled:opacity-50"
             >
               {qrPreview ? "Yeni QR Oluştur" : "2FA QR Kur / Yenile"}
             </button>
@@ -2342,10 +2689,10 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
           </p>
 
           {qrPreview && (
-            <form onSubmit={handleEnable2FA} className="space-y-3 rounded-lg border border-slate-800 bg-[#0B1120] p-4">
+            <form onSubmit={handleEnable2FA} className="space-y-3 rounded-lg border border-white/10 bg-[#171c32] p-4">
               <div className="flex flex-col items-center">
                 <img src={qrPreview.qrDataUrl} alt="2FA QR" className="h-40 w-40 rounded bg-white p-1" />
-                <div className="mt-2 flex w-full items-center justify-between gap-2 rounded border border-slate-800 bg-[#0F172A] px-2.5 py-1.5">
+                <div className="mt-2 flex w-full items-center justify-between gap-2 rounded border border-white/10 bg-[#121629] px-2.5 py-1.5">
                   <code className="truncate font-mono text-[11px] text-slate-300">{qrPreview.secret}</code>
                   <button
                     type="button"
@@ -2354,7 +2701,7 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
                       setCopiedSecret(true);
                       setTimeout(() => setCopiedSecret(false), 1500);
                     }}
-                    className="shrink-0 text-[11px] text-sky-400"
+                    className="shrink-0 text-[11px] text-[#b89aff]"
                   >
                     {copiedSecret ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                   </button>
@@ -2366,7 +2713,7 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
                 inputMode="numeric"
                 maxLength={6}
                 placeholder="6 haneli Authenticator kodu"
-                className="w-full rounded-lg border border-slate-700 bg-[#0F172A] px-3 py-2 text-center font-mono text-sm tracking-widest text-white"
+                className="w-full rounded-lg border border-white/15 bg-[#121629] px-3 py-2 text-center font-mono text-sm tracking-widest text-white"
               />
               <button
                 type="submit"
@@ -2383,7 +2730,7 @@ export function SecuritySettingsPanel({ currentUsername }: { currentUsername: st
               <div className="text-xs font-medium text-amber-200">Tek Seferlik Kurtarma Kodları (Kaydedin):</div>
               <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px] text-slate-200 tabular-nums">
                 {recoveryCodes.map((c) => (
-                  <div key={c} className="rounded border border-slate-800 bg-[#0B1120] px-2 py-1 text-center">
+                  <div key={c} className="rounded border border-white/10 bg-[#171c32] px-2 py-1 text-center">
                     {c}
                   </div>
                 ))}

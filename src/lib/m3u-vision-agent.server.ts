@@ -1,6 +1,5 @@
 // SERVER-ONLY: Multimodal Visual AI Channel Identification Agent + Scoped Raw-IP HLS Proxy + Atomic M3U Ingest
 
-import { GoogleGenAI, Type } from "@google/genai";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -509,19 +508,6 @@ const VALID_SUBCATEGORIES = new Set([
   "Yabancı Sinema",
 ]);
 
-function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build",
-      },
-    },
-  });
-}
-
 export async function identifyChannelFromFrame(
   frameBuffer: Buffer,
   fallbackTitle: string,
@@ -548,112 +534,28 @@ Görevlerin:
 3. Alt kategoriyi YALNIZCA şu listeden birini seçerek belirle: Ulusal, Haber, Spor, Sinema, Belgesel, Çocuk, Müzik, Eğitim / EBA TV, Yabancı TV, Yabancı Spor, Yabancı Haber, Yabancı Sinema.
 4. Kanal logosunun ekrandaki konumunu (logoRegion: top-left, top-right, bottom-left, bottom-right, none) ve kısa Türkçe görsel özetini (visualSummary) ile 0-100 arası güven puanını (confidence) ver.`;
 
-  const { callOpenRouterTask, getOpenRouterApiKey } = await import("./openrouter.server.ts");
-  const openRouterKey = getOpenRouterApiKey();
-  if (openRouterKey) {
-    try {
-      const orRes = await callOpenRouterTask({
-        task: "vision",
-        prompt: `${promptText}\n\nYanıtı YALNIZCA şu alanlara sahip geçerli bir JSON objesi olarak döndür: {"channelName":string,"subCategory":string,"isForeign":boolean,"country":string,"visualSummary":string,"logoRegion":"top-left"|"top-right"|"bottom-left"|"bottom-right"|"none","confidence":number}`,
-        systemInstruction:
-          "Sen profesyonel bir canlı IPTV kanal ve yayıncı görsel tanıma uzmanısın. Verilen yayın karesindeki kanal logosunu, alt yazı dilini ve sahneyi analiz edip geçerli JSON döndür.",
-        imageBase64: frameBuffer.toString("base64"),
-        imageMimeType: "image/jpeg",
-        jsonMode: true,
-        timeoutMs: 10_000,
-      });
-      if (orRes.ok && orRes.text) {
-        const cleaned = orRes.text.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-        const parsed = JSON.parse(cleaned);
-        const subRaw = String(parsed.subCategory || "Ulusal").trim();
-        const subCategory = (VALID_SUBCATEGORIES.has(subRaw) ? subRaw : "Ulusal") as VisualChannelAnalysis["subCategory"];
-        const isForeign = Boolean(parsed.isForeign);
-        const regRaw = String(parsed.logoRegion || "none").trim().toLowerCase();
-        const logoRegion = (
-          ["top-left", "top-right", "bottom-left", "bottom-right"].includes(regRaw) ? regRaw : "none"
-        ) as "top-left" | "top-right" | "bottom-left" | "bottom-right" | "none";
-        return {
-          ok: true,
-          channelName: String(parsed.channelName || fallbackTitle).trim(),
-          category: "Live TV",
-          subCategory,
-          isForeign,
-          country: isForeign ? String(parsed.country || "Diğer Ülkeler").trim() : "Türkiye",
-          visualSummary: String(parsed.visualSummary || "").trim(),
-          logoRegion,
-          confidence: Math.max(0, Math.min(100, Number(parsed.confidence) || 65)),
-        };
-      }
-    } catch {
-      // Fallback to direct Gemini schema below
-    }
-  }
-
-  const ai = getGeminiClient();
-  if (!ai) {
+  const { callNvidiaNimTask, getNvidiaNimApiKey } = await import("./nvidia-nim.server.ts");
+  if (!getNvidiaNimApiKey()) {
     return {
       ok: false,
-      error: "OPENROUTER_API_KEY veya GEMINI_API_KEY tanımlı değil; görsel AI tanıma çalıştırılamadı.",
+      error: "NVIDIA_API_KEY tanımlı değil; görsel AI tanıma çalıştırılamadı.",
     };
   }
 
-  const imagePart = {
-    inlineData: {
-      mimeType: "image/jpeg",
-      data: frameBuffer.toString("base64"),
-    },
-  };
-
-  let lastErr = "Bilinmeyen Gemini hatası";
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const response = await ai.models.generateContent({
-        model: "gemini-4-hydrogen",
-        contents: { parts: [imagePart, { text: promptText }] },
-        config: {
-          systemInstruction:
-            "Sen profesyonel bir canlı IPTV kanal ve yayıncı görsel tanıma uzmanısın. Verilen yayın karesindeki kanal logosunu, alt yazı dilini ve sahneyi analiz edip geçerli JSON döndür.",
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              channelName: {
-                type: Type.STRING,
-                description: "Tespit edilen gerçek kanal adı veya net tanımlayıcı Türkçe yayın adı.",
-              },
-              subCategory: {
-                type: Type.STRING,
-                description:
-                  "Kanal alt kategorisi: Ulusal, Haber, Spor, Sinema, Belgesel, Çocuk, Müzik, Eğitim / EBA TV, Yabancı TV, Yabancı Spor, Yabancı Haber veya Yabancı Sinema.",
-              },
-              isForeign: {
-                type: Type.BOOLEAN,
-                description: "Türkçe yayın değilse true, Türkçe/yerli yayın ise false.",
-              },
-              country: {
-                type: Type.STRING,
-                description: "Ülke adı (yerli ise Türkiye).",
-              },
-              visualSummary: {
-                type: Type.STRING,
-                description: "Karede görülen logo ve yayın içeriğinin kısa Türkçe özeti.",
-              },
-              logoRegion: {
-                type: Type.STRING,
-                description: "Ekran içi kanal logosunun konumu: top-left, top-right, bottom-left, bottom-right veya none.",
-              },
-              confidence: {
-                type: Type.INTEGER,
-                description: "0 ile 100 arasında tespit güven puanı.",
-              },
-            },
-            required: ["channelName", "subCategory", "isForeign", "country", "visualSummary", "logoRegion", "confidence"],
-          },
-        },
-      });
-
-      const rawJson = (response.text || "{}").trim();
-      const parsed = JSON.parse(rawJson);
+  try {
+    const nimRes = await callNvidiaNimTask({
+      task: "vision",
+      prompt: `${promptText}\n\nYanıtı YALNIZCA şu alanlara sahip geçerli bir JSON objesi olarak döndür: {"channelName":string,"subCategory":string,"isForeign":boolean,"country":string,"visualSummary":string,"logoRegion":"top-left"|"top-right"|"bottom-left"|"bottom-right"|"none","confidence":number}`,
+      systemInstruction:
+        "Sen profesyonel bir canlı IPTV kanal ve yayıncı görsel tanıma uzmanısın. Verilen yayın karesindeki kanal logosunu, alt yazı dilini ve sahneyi analiz edip geçerli JSON döndür.",
+      imageBase64: frameBuffer.toString("base64"),
+      imageMimeType: "image/jpeg",
+      jsonMode: true,
+      timeoutMs: 14_000,
+    });
+    if (nimRes.ok && nimRes.text) {
+      const cleaned = nimRes.text.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+      const parsed = JSON.parse(cleaned);
       const subRaw = String(parsed.subCategory || "Ulusal").trim();
       const subCategory = (VALID_SUBCATEGORIES.has(subRaw) ? subRaw : "Ulusal") as VisualChannelAnalysis["subCategory"];
       const isForeign = Boolean(parsed.isForeign);
@@ -670,15 +572,13 @@ Görevlerin:
         country: isForeign ? String(parsed.country || "Diğer Ülkeler").trim() : "Türkiye",
         visualSummary: String(parsed.visualSummary || "").trim(),
         logoRegion,
-        confidence: Math.max(0, Math.min(100, Number(parsed.confidence) || 50)),
+        confidence: Math.max(0, Math.min(100, Number(parsed.confidence) || 65)),
       };
-    } catch (err: any) {
-      lastErr = err?.message || String(err);
-      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
     }
+    return { ok: false, error: nimRes.error || "NVIDIA NIM görsel model yanıt üretemedi." };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || String(err) };
   }
-
-  return { ok: false, error: lastErr };
 }
 
 export async function analyzeStreamWithVisualAgent(

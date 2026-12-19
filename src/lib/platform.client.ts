@@ -18,17 +18,85 @@ export type RuntimePlatformInfo = {
   isMobile: boolean;
 };
 
-export function detectRuntimePlatform(): RuntimePlatformInfo {
-  if (typeof navigator === "undefined" || typeof window === "undefined") {
-    return { id: "web", label: "Web App", isTV: false, isDesktop: true, isMobile: false };
-  }
-  const ua = navigator.userAgent || "";
-  const w = window as unknown as { tizen?: unknown; webOS?: unknown; electronAPI?: unknown };
+export type RuntimePlatformEnv = {
+  userAgent?: string;
+  hasTizen?: boolean;
+  hasWebOS?: boolean;
+  capacitorPlatform?: string | null;
+  capacitorIsNative?: boolean;
+  isCoarsePointer?: boolean;
+  width?: number;
+  height?: number;
+};
 
-  if (w.tizen || /Tizen|SMART-TV/i.test(ua)) {
+function readCapacitorInfo(w: Record<string, unknown>): { platform: string | null; isNative: boolean } {
+  const cap = w.Capacitor as
+    | {
+        getPlatform?: () => string;
+        isNativePlatform?: () => boolean;
+        platform?: string;
+      }
+    | undefined;
+  if (!cap) return { platform: null, isNative: false };
+  let platform: string | null = null;
+  let isNative = false;
+  try {
+    if (typeof cap.getPlatform === "function") {
+      platform = String(cap.getPlatform() || "").toLowerCase() || null;
+    } else if (typeof cap.platform === "string") {
+      platform = cap.platform.toLowerCase() || null;
+    }
+    if (typeof cap.isNativePlatform === "function") {
+      isNative = Boolean(cap.isNativePlatform());
+    }
+  } catch {
+    // ignore bridge read errors
+  }
+  return { platform, isNative };
+}
+
+export function isAndroidApkFromEnv(env: RuntimePlatformEnv): boolean {
+  const ua = env.userAgent || "";
+  if (env.hasTizen || env.hasWebOS || /Tizen|SMART-TV|Web0S|WebOS|NetCast/i.test(ua)) {
+    return false;
+  }
+  const capPlat = (env.capacitorPlatform || "").toLowerCase();
+  if (capPlat === "android") {
+    return true;
+  }
+  if (env.capacitorIsNative && /Android/i.test(ua)) {
+    return true;
+  }
+  // Android WebView (APK wrapper) exposes "; wv)" or "Version/x.y ... Chrome/"
+  if (/Android/i.test(ua) && (/;\s*wv\)/i.test(ua) || /\bVersion\/\d+\.\d+/i.test(ua))) {
+    return true;
+  }
+  return false;
+}
+
+export function isAndroidApkRuntime(): boolean {
+  if (typeof navigator === "undefined" || typeof window === "undefined") return false;
+  const w = window as unknown as Record<string, unknown>;
+  const cap = readCapacitorInfo(w);
+  return isAndroidApkFromEnv({
+    userAgent: navigator.userAgent || "",
+    hasTizen: Boolean(w.tizen),
+    hasWebOS: Boolean(w.webOS),
+    capacitorPlatform: cap.platform,
+    capacitorIsNative: cap.isNative,
+  });
+}
+
+export function detectRuntimePlatformFromEnv(env: RuntimePlatformEnv): RuntimePlatformInfo {
+  const ua = env.userAgent || "";
+  const isCoarse = Boolean(env.isCoarsePointer);
+  const width = Number(env.width || 0);
+  const height = Number(env.height || 0);
+
+  if (env.hasTizen || /Tizen|SMART-TV/i.test(ua)) {
     return { id: "tizen", label: "Samsung TizenOS", isTV: true, isDesktop: false, isMobile: false };
   }
-  if (w.webOS || /Web0S|WebOS|NetCast/i.test(ua)) {
+  if (env.hasWebOS || /Web0S|WebOS|NetCast/i.test(ua)) {
     return { id: "webos", label: "LG webOS", isTV: true, isDesktop: false, isMobile: false };
   }
   if (/AndroidTV|GoogleTV|BRAVIA|Aftb|AFT[A-Z0-9]|Mi ?Box|MiTV|Nvidia Shield|Fire ?TV|Hisense|TCL/i.test(ua)) {
@@ -37,9 +105,14 @@ export function detectRuntimePlatform(): RuntimePlatformInfo {
   if (/SmartTV|HbbTV|Viera|PhilipsTV|CrKey/i.test(ua)) {
     return { id: "ott", label: "Smart TV / OTT", isTV: true, isDesktop: false, isMobile: false };
   }
+  if ((env.capacitorPlatform || "").toLowerCase() === "android") {
+    if (!isCoarse && width > height && width >= 540) {
+      return { id: "android-tv", label: "Android TV Box", isTV: true, isDesktop: false, isMobile: false };
+    }
+    return { id: "android", label: "Android", isTV: false, isDesktop: false, isMobile: true };
+  }
   if (/Android/i.test(ua)) {
-    const isCoarse = window.matchMedia?.("(pointer: coarse)").matches;
-    if (!isCoarse && window.innerWidth > window.innerHeight && window.innerWidth >= 540) {
+    if (!isCoarse && width > height && width >= 540) {
       return { id: "android-tv", label: "Android TV Box", isTV: true, isDesktop: false, isMobile: false };
     }
     return { id: "android", label: "Android", isTV: false, isDesktop: false, isMobile: true };
@@ -57,4 +130,22 @@ export function detectRuntimePlatform(): RuntimePlatformInfo {
     return { id: "linux", label: "Linux", isTV: false, isDesktop: true, isMobile: false };
   }
   return { id: "web", label: "Web App", isTV: false, isDesktop: true, isMobile: false };
+}
+
+export function detectRuntimePlatform(): RuntimePlatformInfo {
+  if (typeof navigator === "undefined" || typeof window === "undefined") {
+    return { id: "web", label: "Web App", isTV: false, isDesktop: true, isMobile: false };
+  }
+  const w = window as unknown as Record<string, unknown>;
+  const cap = readCapacitorInfo(w);
+  return detectRuntimePlatformFromEnv({
+    userAgent: navigator.userAgent || "",
+    hasTizen: Boolean(w.tizen),
+    hasWebOS: Boolean(w.webOS),
+    capacitorPlatform: cap.platform,
+    capacitorIsNative: cap.isNative,
+    isCoarsePointer: window.matchMedia?.("(pointer: coarse)").matches,
+    width: window.innerWidth,
+    height: window.innerHeight,
+  });
 }

@@ -12,12 +12,13 @@ import {
   X,
 } from "lucide-react";
 import { ONBOARDING_INTRO_VIDEO_URL, ONBOARDING_SLIDES } from "@/data/onboardingSlides";
-import { detectRuntimePlatform } from "@/lib/platform.client";
+import { detectRuntimePlatform, isAndroidApkRuntime } from "@/lib/platform.client";
 
 const WELCOME_SEEN_KEY = "tg_nexora_welcome_seen_v1";
 
 export function hasSeenWelcomeOnboarding(): boolean {
   if (typeof window === "undefined") return true;
+  if (isAndroidApkRuntime()) return true;
   try {
     return window.localStorage.getItem(WELCOME_SEEN_KEY) === "1";
   } catch {
@@ -36,6 +37,7 @@ export function markWelcomeOnboardingSeen(): void {
 
 export function triggerWelcomeOnboarding(): void {
   if (typeof window === "undefined") return;
+  if (isAndroidApkRuntime()) return;
   window.dispatchEvent(new CustomEvent("tg-open-welcome-onboarding"));
 }
 
@@ -49,8 +51,10 @@ export function WelcomeOnboardingModal({ open, onClose }: WelcomeProps) {
   const [platform] = useState(() => detectRuntimePlatform());
   const [showIosGuideTab, setShowIosGuideTab] = useState(() => detectRuntimePlatform().id === "ios");
 
+  const [isAndroidApk] = useState(() => isAndroidApkRuntime());
+
   useEffect(() => {
-    if (!open) return;
+    if (!open || isAndroidApk) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") {
         e.preventDefault();
@@ -68,9 +72,9 @@ export function WelcomeOnboardingModal({ open, onClose }: WelcomeProps) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open, isAndroidApk, onClose]);
 
-  if (!open) return null;
+  if (!open || isAndroidApk) return null;
 
   const slide = ONBOARDING_SLIDES[slideIdx] || ONBOARDING_SLIDES[0];
 

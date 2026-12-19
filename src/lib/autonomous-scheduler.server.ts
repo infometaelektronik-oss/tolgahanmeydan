@@ -6,7 +6,7 @@ import { getKvSetting, recordAgentRun, setKvSetting, upsertStreamsBatchToSql, de
 import { buildAdminOverview, applySuggestedLogos, runBrokenLinkScan, suggestMissingChannelLogos } from "./admin-agents.server.ts";
 import { recordSystemNotification, runAutonomousAgentNetwork } from "./autonomous-agents.server.ts";
 import { probeUrl } from "./link-health.server.ts";
-import { callOpenRouterTask, type AiTaskDomain } from "./openrouter.server.ts";
+import { callNvidiaNimTask, type AiTaskDomain } from "./nvidia-nim.server.ts";
 import { sweepExpiredCustomers } from "./customers.server.ts";
 import { logAudit } from "./audit.server.ts";
 import { expandVerifiedTurkishChannels, auditYouTubeEmbeds } from "./turksat-expand.server.ts";
@@ -126,11 +126,11 @@ async function generateOptionalAiAdvice(
 ): Promise<{ text: string | null; aiPowered: boolean; model?: string }> {
   try {
     const task = TAB_AI_TASK_MAP[tabScope] || "assistant_ops";
-    const res = await callOpenRouterTask({
+    const res = await callNvidiaNimTask({
       task,
       prompt: `TG NexoRA TV yönetim panelinin "${tabScope}" sekmesindeki ${agentName} için kısa (en fazla 3 madde) teknik aksiyon önerisi yaz:\n${metricsSummary}`,
       systemInstruction: "Sen TG NexoRA TV 7/24 otonom sistem ajanısın. Kısa, net, teknik Türkçe öneriler yaz.",
-      timeoutMs: 7000,
+      timeoutMs: 8000,
       maxTokens: 320,
     });
     return {
@@ -312,9 +312,15 @@ export async function runTabAgent(
       default: {
         const ov = buildAdminOverview();
         const expiredSweep = await sweepExpiredCustomers();
+        const { runPerfectionAudit } = await import("./perfection-auditor.server.ts");
+        const audit = await runPerfectionAudit({
+          autoFix: true,
+          withAi: opts.triggerMode === "scheduler" ? false : true,
+          actorLabel: "7/24-bas-mufettis",
+        });
         scannedCount = ov.kpis.totalStreams;
-        fixedCount = expiredSweep;
-        summary = `Sistem özeti: ${ov.kpis.activeStreams} aktif, ${ov.kpis.quarantinedStreams} karantina, ${ov.kpis.missingLogosCount} eksik logo, ${expiredSweep} süresi dolan müşteri kapatıldı.`;
+        fixedCount = expiredSweep + audit.totalFixes;
+        summary = `Baş Müfettiş ${audit.score}/100 (${audit.grade}) · ${ov.kpis.activeStreams} aktif, ${ov.kpis.quarantinedStreams} karantina, ${expiredSweep} süresi dolan müşteri kapatıldı, ${audit.totalFixes} güvenli onarım.`;
         if (ov.kpis.brokenMarkedCount > 0) {
           recommendations.push(`${ov.kpis.brokenMarkedCount} bozuk işaretli akış Link Denetçisi tarafından izleniyor.`);
         }

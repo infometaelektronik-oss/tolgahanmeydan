@@ -222,7 +222,7 @@ export function QuarantinePanel({ onChanged }: { onChanged?: () => void }) {
     }
     if (reason === "duplicate_merged") {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 text-xs font-bold text-sky-300">
+        <span className="inline-flex items-center gap-1 rounded-full border border-[#9565ff]/40 bg-[#7049d7]/20 px-2.5 py-0.5 text-xs font-bold text-[#c8b2ff]">
           Mükerrer Kopya
         </span>
       );
@@ -296,7 +296,7 @@ export function QuarantinePanel({ onChanged }: { onChanged?: () => void }) {
                 <button
                   type="button"
                   onClick={() => setConfirmBulkDelete(null)}
-                  className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+                  className="rounded-lg bg-[#171c32] px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-[#242c4c]"
                 >
                   İptal
                 </button>
@@ -424,7 +424,7 @@ export function QuarantinePanel({ onChanged }: { onChanged?: () => void }) {
         ) : (
           <div className="overflow-x-auto">
             {selectedIds.size > 0 && (
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/15 bg-[#121629] px-3 py-2 text-xs">
                 <span className="font-semibold text-slate-200 tabular-nums">
                   {selectedIds.size} içerik seçildi
                 </span>
@@ -450,7 +450,7 @@ export function QuarantinePanel({ onChanged }: { onChanged?: () => void }) {
                       <button
                         type="button"
                         onClick={() => setConfirmBulkDelete(null)}
-                        className="rounded-md bg-slate-800 px-2.5 py-1.5 font-semibold text-slate-200 hover:bg-slate-700"
+                        className="rounded-md bg-[#171c32] px-2.5 py-1.5 font-semibold text-slate-200 hover:bg-[#242c4c]"
                       >
                         İptal
                       </button>
@@ -604,7 +604,7 @@ export function QuarantinePanel({ onChanged }: { onChanged?: () => void }) {
       {/* Video Preview Modal */}
       {previewItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-3xl border border-white/20 bg-slate-950 p-6 shadow-2xl">
+          <div className="w-full max-w-2xl rounded-3xl border border-white/20 bg-[#090b14] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-black text-white">{previewItem.title}</h3>

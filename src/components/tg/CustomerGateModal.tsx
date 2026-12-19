@@ -4,6 +4,7 @@ import { AlertTriangle, Crown, KeyRound, Lock, LogOut, Phone, ShieldAlert, UserC
 import { signInWithPopup } from "firebase/auth";
 import { auth, googleAuthProvider } from "@/lib/firebase";
 import { notifyCustomerSessionChanged, setCustomerToken, type CustomerGateState } from "@/lib/customer-session.client";
+import { isAndroidApkRuntime } from "@/lib/platform.client";
 
 type Props = {
   gateState: CustomerGateState;
@@ -19,6 +20,7 @@ export function CustomerGateModal({ gateState, blocking, onSuccess, onClose }: P
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(gateState.reason || null);
+  const isAndroidApk = isAndroidApkRuntime();
 
   const isExpiredState = gateState.expired || gateState.customer?.status === "expired";
 
@@ -305,13 +307,15 @@ export function CustomerGateModal({ gateState, blocking, onSuccess, onClose }: P
               </p>
             </div>
 
-            <div className="flex flex-col items-center gap-1.5 pt-1 text-center text-[11px] text-slate-500">
-              <div>
-                <Link to="/indir" className="font-semibold text-emerald-300 hover:text-emerald-200 underline underline-offset-2">
-                  Platform İndirmeleri (Windows · Android · TV) &amp; Tanıtım Sayfası →
-                </Link>
+            {!isAndroidApk && (
+              <div className="flex flex-col items-center gap-1.5 pt-1 text-center text-[11px] text-slate-500">
+                <div>
+                  <Link to="/indir" className="font-semibold text-emerald-300 hover:text-emerald-200 underline underline-offset-2">
+                    Platform İndirmeleri (Windows · Android · TV) &amp; Tanıtım Sayfası →
+                  </Link>
+                </div>
               </div>
-            </div>
+            )}
           </form>
         </div>
       </div>

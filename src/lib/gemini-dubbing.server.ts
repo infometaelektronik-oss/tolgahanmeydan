@@ -1,11 +1,9 @@
 /**
- * Gemini Live AI Dubbing & Scene Dialogue Analysis Engine
- * Powered by Google Gemini 3.8 Flash (@google/genai)
+ * NVIDIA NIM Live AI Dubbing & Scene Dialogue Analysis Engine
+ * Powered by nvidia/riva-translate-4b-instruct-v2 (with gemma-3-12b-it & qwen4-35b-a3b fallbacks)
  * Genuinely analyzes the active stream, movie plot, and scene timeline to produce
  * authentic, dynamic, non-repetitive Turkish dialogue dubbing lines.
  */
-
-import { GoogleGenAI } from "@google/genai";
 
 export type DubbingRequest = {
   title: string;
@@ -19,12 +17,12 @@ export type DubbingRequest = {
 export type DubbingResponse = {
   ok: boolean;
   dialogue: string;
-  source: "gemini" | "dynamic_scene_engine";
+  source: "nvidia_nim" | "dynamic_scene_engine";
   character?: string;
 };
 
 // Realistic contextual fallback dialogue bank partitioned by genres and themes
-// Used if GEMINI_API_KEY is not configured in the current environment
+// Used if NVIDIA_API_KEY is not configured in the current environment
 const GENRE_DIALOGUES: Record<string, string[][]> = {
   Aksiyon: [
     ["Arka kapıyı tutun, içeride rehineler var!", "Hemen takviye çağırın, zamanımız daralıyor."],
@@ -60,7 +58,7 @@ export async function generateLiveDubbingDialogue(req: DubbingRequest): Promise<
   const { title, category = "Sinema", genre = "Dram", description = "", currentTime = 0, history = [] } = req;
 
   try {
-    const { callOpenRouterTask } = await import("./openrouter.server.ts");
+    const { callNvidiaNimTask } = await import("./nvidia-nim.server.ts");
     const prompt = `Sen profesyonel bir film, dizi ve canlı TV Türkçe seslendirme & dublaj yapay zekasısın.
 İzlenen İçerik: "${title}"
 Kategori/Tür: "${category}" - "${genre}"
@@ -77,11 +75,11 @@ Karakter: Replik metni
 Örnek:
 Ali: Bana gerçeği baştan beri söylemeliydin, şimdi ne yapacağımı bilmiyorum.`;
 
-    const aiRes = await callOpenRouterTask({
+    const aiRes = await callNvidiaNimTask({
       task: "dubbing",
       prompt,
       maxTokens: 180,
-      timeoutMs: 6000,
+      timeoutMs: 8000,
     });
 
     const text = aiRes.text?.trim();
@@ -97,11 +95,11 @@ Ali: Bana gerçeği baştan beri söylemeliydin, şimdi ne yapacağımı bilmiyo
         ok: true,
         character,
         dialogue: dialogue.replace(/^["']|["']$/g, ""),
-        source: "gemini",
+        source: "nvidia_nim",
       };
     }
   } catch (e) {
-    console.error("[AI Live Dubbing Error]", e);
+    console.error("[NVIDIA NIM Live Dubbing Error]", e);
   }
 
   // Dynamic Scene Engine (Context-aware fallback without repetition)

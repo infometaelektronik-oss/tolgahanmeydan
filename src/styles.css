@@ -173,7 +173,43 @@
     38% { opacity: 0.3; transform: scale(0.7) rotate(45deg); }
   }
 
-  /* TG Nexora Control Center (Admin) decorative utilities */
+  /* TG Nexora Control Center (Admin) — exact design tokens from attached styles.css */
+  .font-space {
+    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  }
+  .font-dm {
+    font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  }
+  .nexora-admin-shell {
+    --nx-bg: #090b14;
+    --nx-side: #0d1020;
+    --nx-panel: #121629;
+    --nx-panel2: #171c32;
+    --nx-line: rgba(161, 174, 220, 0.11);
+    --nx-text: #f1f3ff;
+    --nx-muted: #8c94b1;
+    --nx-purple: #9565ff;
+    --nx-cyan: #25c4d7;
+    --nx-green: #3bd6a0;
+    --nx-amber: #f2b85c;
+    font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+    background: var(--nx-bg);
+    color: var(--nx-text);
+  }
+  .nexora-card {
+    background: linear-gradient(145deg, #151a2d, #111629);
+    border: 1px solid rgba(161, 174, 220, 0.11);
+    border-radius: 12px;
+  }
+  .nexora-btn-primary {
+    border: 1px solid #946bff;
+    background: linear-gradient(110deg, #8053e8, #6241c5);
+    box-shadow: 0 7px 22px #7446d933;
+    color: #fff;
+  }
+  .nexora-btn-primary:hover {
+    filter: brightness(1.08);
+  }
   .nexora-ring-a {
     border: 1px solid rgba(165, 138, 255, 0.34);
     border-radius: 9999px;
@@ -190,6 +226,7 @@
   .nexora-n-mark {
     background: linear-gradient(145deg, #a57aff, #4e37a5);
     box-shadow: 0 0 70px rgba(134, 86, 255, 0.48);
+    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
     transform: rotate(-10deg);
   }
   @keyframes nexora-orbit-a {

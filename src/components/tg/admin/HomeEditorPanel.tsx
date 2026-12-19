@@ -32,7 +32,7 @@ type Draft = {
 };
 
 const input =
-  "rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500";
+  "rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]";
 
 export function HomeEditorPanel() {
   const [rows, setRows] = useState<HomeRowWithItems[]>([]);
@@ -147,7 +147,7 @@ export function HomeEditorPanel() {
 
   return (
     <section className="space-y-5">
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-5">
+      <div className="rounded-2xl border border-white/10 bg-[#121629] p-5">
         <div className="flex flex-wrap items-center gap-3">
           <div>
             <h3 className="text-base font-semibold text-white">Ana Sayfa Düzenleyici</h3>
@@ -159,14 +159,14 @@ export function HomeEditorPanel() {
             onClick={() =>
               setEditing({ title: "", kind: "row", mode: "manual", display: "poster", rule: {}, maxItems: 40, enabled: true })
             }
-            className="ml-auto flex items-center gap-2 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+            className="ml-auto flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110"
           >
             <Plus className="h-4 w-4" /> Yeni şerit
           </button>
         </div>
 
         {settings && (
-          <div className="mt-4 flex flex-wrap gap-3 rounded-xl border border-slate-800 bg-[#0B1120] p-3 text-xs text-slate-200">
+          <div className="mt-4 flex flex-wrap gap-3 rounded-xl border border-white/10 bg-[#171c32] p-3 text-xs text-slate-200">
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -188,7 +188,7 @@ export function HomeEditorPanel() {
             </span>
           </div>
         )}
-        {note && <div className="mt-3 text-xs text-sky-300">{note}</div>}
+        {note && <div className="mt-3 text-xs text-[#c8b2ff]">{note}</div>}
       </div>
 
       {loading && <div className="text-xs text-slate-400">Yükleniyor…</div>}
@@ -198,19 +198,19 @@ export function HomeEditorPanel() {
           <div
             key={r.id}
             className={`rounded-xl border p-4 transition ${
-              r.enabled ? "border-slate-800 bg-[#0F172A] hover:border-slate-700" : "border-slate-800/50 bg-[#0B1120] opacity-60"
+              r.enabled ? "border-white/10 bg-[#121629] hover:border-white/15" : "border-white/10 bg-[#171c32] opacity-60"
             }`}
           >
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 font-mono text-xs font-bold text-sky-300">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#171c32] font-mono text-xs font-bold text-[#c8b2ff]">
                   #{i + 1}
                 </span>
                 <div className="flex flex-col gap-0.5">
                   <button
                     onClick={() => move(i, -1)}
                     disabled={i === 0}
-                    className="rounded p-1 hover:bg-slate-800 disabled:opacity-25"
+                    className="rounded p-1 hover:bg-[#1f2642] disabled:opacity-25"
                     title="Yukarı Taşı"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
@@ -218,7 +218,7 @@ export function HomeEditorPanel() {
                   <button
                     onClick={() => move(i, 1)}
                     disabled={i === rows.length - 1}
-                    className="rounded p-1 hover:bg-slate-800 disabled:opacity-25"
+                    className="rounded p-1 hover:bg-[#1f2642] disabled:opacity-25"
                     title="Aşağı Taşı"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
@@ -234,10 +234,10 @@ export function HomeEditorPanel() {
                       ÖNE ÇIKANLAR (HERO)
                     </span>
                   )}
-                  <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                  <span className="rounded bg-[#171c32] px-2 py-0.5 text-[10px] font-medium text-slate-300">
                     {r.mode === "manual" ? "Elle seçim" : "Otomatik kural"}
                   </span>
-                  <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                  <span className="rounded bg-[#171c32] px-2 py-0.5 text-[10px] font-medium text-slate-300">
                     {r.items.length} öğe
                   </span>
                 </div>
@@ -252,10 +252,10 @@ export function HomeEditorPanel() {
                     İçerikleri seç
                   </button>
                 )}
-                <button onClick={() => setEditing({ ...toDraft(r), id: r.id })} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700">
+                <button onClick={() => setEditing({ ...toDraft(r), id: r.id })} className="rounded-lg bg-[#171c32] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#242c4c]">
                   Düzenle
                 </button>
-                <button onClick={() => toggle(r)} className="rounded-lg bg-slate-800 p-2 hover:bg-slate-700" title={r.enabled ? "Gizle" : "Göster"}>
+                <button onClick={() => toggle(r)} className="rounded-lg bg-[#171c32] p-2 hover:bg-[#242c4c]" title={r.enabled ? "Gizle" : "Göster"}>
                   {r.enabled ? <Eye className="h-4 w-4 text-emerald-400" /> : <EyeOff className="h-4 w-4 text-slate-500" />}
                 </button>
                 <button onClick={() => remove(r)} className="rounded-lg bg-red-500/20 p-2 text-red-300 hover:bg-red-500/40" title="Sil">
@@ -310,10 +310,10 @@ function describeRule(rule: HomeRowRule): string {
 function Modal({ children, onClose, title }: { children: React.ReactNode; onClose: () => void; title: string }) {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur">
-      <div className="mt-10 w-full max-w-3xl rounded-2xl border border-slate-700 bg-[#0F172A] p-6">
+      <div className="mt-10 w-full max-w-3xl rounded-2xl border border-white/15 bg-[#121629] p-6">
         <div className="mb-4 flex items-center">
           <h3 className="text-base font-semibold text-white">{title}</h3>
-          <button onClick={onClose} className="ml-auto rounded-lg bg-slate-800 p-2 text-slate-300">
+          <button onClick={onClose} className="ml-auto rounded-lg bg-[#171c32] p-2 text-slate-300">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -380,8 +380,8 @@ function RowEditor({
       </div>
 
       {draft.mode === "rule" && (
-        <div className="mt-4 grid gap-3 rounded-xl border border-slate-800 bg-[#0B1120] p-4 md:grid-cols-2">
-          <div className="text-xs font-bold uppercase tracking-widest text-sky-300 md:col-span-2">Kural</div>
+        <div className="mt-4 grid gap-3 rounded-xl border border-white/10 bg-[#171c32] p-4 md:grid-cols-2">
+          <div className="text-xs font-bold uppercase tracking-widest text-[#c8b2ff] md:col-span-2">Kural</div>
           <label className="block">
             <span className="mb-1 block text-xs text-slate-400">Kategori</span>
             <select className={`${input} w-full`} value={draft.rule.category || ""} onChange={(e) => setRule({ category: e.target.value || undefined })}>
@@ -422,11 +422,11 @@ function RowEditor({
       )}
 
       <div className="mt-5 flex justify-end gap-2">
-        <button onClick={onCancel} className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white">Vazgeç</button>
+        <button onClick={onCancel} className="rounded-lg bg-[#171c32] px-4 py-2 text-xs font-semibold text-white">Vazgeç</button>
         <button
           onClick={onSave}
           disabled={!draft.title.trim()}
-          className="flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
+          className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
         >
           <Save className="h-4 w-4" /> Kaydet
         </button>
@@ -493,15 +493,15 @@ function ItemsPicker({ row, facets, onClose }: { row: HomeRowWithItems; facets: 
       {err && <div className="mb-3 rounded-lg border border-red-800/70 bg-red-950/50 px-3 py-2 text-xs text-red-200">{err}</div>}
       <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-sky-300">Şeritteki sıra ({items.length})</div>
+          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-[#c8b2ff]">Şeritteki sıra ({items.length})</div>
           <div className="max-h-[50vh] space-y-1 overflow-y-auto pr-1">
             {items.map((s, i) => (
-              <div key={s.id} className="flex items-center gap-2 rounded-lg bg-slate-800/70 px-2 py-1.5 text-xs">
+              <div key={s.id} className="flex items-center gap-2 rounded-lg bg-[#1a2038]/75 px-2 py-1.5 text-xs">
                 <span className="w-6 text-right text-slate-400">{i + 1}</span>
                 <span className="min-w-0 flex-1 truncate text-white">{s.title}</span>
-                <button onClick={() => moveItem(i, -1)} className="rounded p-1 hover:bg-slate-700"><ArrowUp className="h-3.5 w-3.5" /></button>
-                <button onClick={() => moveItem(i, 1)} className="rounded p-1 hover:bg-slate-700"><ArrowDown className="h-3.5 w-3.5" /></button>
-                <button onClick={() => setItems(items.filter((x) => x.id !== s.id))} className="rounded p-1 text-red-300 hover:bg-slate-700"><X className="h-3.5 w-3.5" /></button>
+                <button onClick={() => moveItem(i, -1)} className="rounded p-1 hover:bg-[#242c4c]"><ArrowUp className="h-3.5 w-3.5" /></button>
+                <button onClick={() => moveItem(i, 1)} className="rounded p-1 hover:bg-[#242c4c]"><ArrowDown className="h-3.5 w-3.5" /></button>
+                <button onClick={() => setItems(items.filter((x) => x.id !== s.id))} className="rounded p-1 text-red-300 hover:bg-[#242c4c]"><X className="h-3.5 w-3.5" /></button>
               </div>
             ))}
             {items.length === 0 && <div className="text-xs text-slate-400">Sağdan içerik ekle.</div>}
@@ -527,7 +527,7 @@ function ItemsPicker({ row, facets, onClose }: { row: HomeRowWithItems; facets: 
                 key={s.id}
                 disabled={has.has(s.id)}
                 onClick={() => setItems([...items, s])}
-                className="flex w-full items-center gap-2 rounded-lg bg-slate-800/50 px-2 py-1.5 text-left text-xs text-white hover:bg-sky-600/20 disabled:opacity-40"
+                className="flex w-full items-center gap-2 rounded-lg bg-[#1a2038]/55 px-2 py-1.5 text-left text-xs text-white hover:bg-[#7049d7]/20 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{s.title}</span>
@@ -538,8 +538,8 @@ function ItemsPicker({ row, facets, onClose }: { row: HomeRowWithItems; facets: 
         </div>
       </div>
       <div className="mt-5 flex justify-end gap-2">
-        <button onClick={onClose} className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white">Vazgeç</button>
-        <button onClick={save} disabled={busy} className="flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">
+        <button onClick={onClose} className="rounded-lg bg-[#171c32] px-4 py-2 text-xs font-semibold text-white">Vazgeç</button>
+        <button onClick={save} disabled={busy} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">
           <Save className="h-4 w-4" /> Kaydet
         </button>
       </div>

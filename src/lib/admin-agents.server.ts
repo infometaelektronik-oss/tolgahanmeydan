@@ -1,11 +1,11 @@
-// SERVER-ONLY: Admin Dashboard Overview, Missing Logo Suggestions, Broken Link Inspector & Real Gemini 4-Agent Network.
+// SERVER-ONLY: Admin Dashboard Overview, Missing Logo Suggestions, Broken Link Inspector & NVIDIA NIM Agent Network.
 // Zero Vite path aliases — compatible with Node.js native ESM type-stripping (`node server.ts`).
 
 import fs from "node:fs";
 import path from "node:path";
 import { loadStore, saveStore } from "../db/native-db.ts";
 import { logAudit } from "./audit.server.ts";
-import { callOpenRouterTask, type AiTaskDomain } from "./openrouter.server.ts";
+import { callNvidiaNimTask, type AiTaskDomain } from "./nvidia-nim.server.ts";
 import { getChannelLogo } from "./turkishChannelLogos.ts";
 import { validatePublicHttpUrl } from "./url-security.server.ts";
 import { fetchUpstreamWithTlsFallback } from "./m3u-vision-agent.server.ts";
@@ -423,7 +423,7 @@ export async function runBrokenLinkScan(opts: { limit?: number; category?: strin
   };
 }
 
-// ---------- Real @google/genai 4 Single-Purpose Agents + Daily Digest ----------
+// ---------- NVIDIA NIM 4 Single-Purpose Agents + Daily Digest ----------
 function buildDeterministicAgentReport(
   agentName: string,
   agentId: AgentId,
@@ -577,7 +577,7 @@ export async function runSinglePurposeGeminiAgent(opts: {
 
   try {
     const prompt = `Aşağıdaki canlı veritabanı özetini analiz et ve yönetici için Türkçe rapor oluştur:\n\n${JSON.stringify(contextData, null, 2)}`;
-    const aiRes = await callOpenRouterTask({
+    const aiRes = await callNvidiaNimTask({
       task: taskDomain,
       prompt,
       systemInstruction,
@@ -586,7 +586,7 @@ export async function runSinglePurposeGeminiAgent(opts: {
     });
     if (aiRes.ok && aiRes.text) {
       summaryText = aiRes.text;
-      modelUsed = aiRes.provider === "openrouter" ? `openrouter:${aiRes.model}` : aiRes.model;
+      modelUsed = aiRes.provider === "nvidia-nim" ? `nvidia:${aiRes.model}` : aiRes.model;
     }
   } catch (e: any) {
     console.warn(`[Admin Agent ${opts.agentId}] Falling back to local engine:`, e?.message || e);
@@ -597,8 +597,8 @@ export async function runSinglePurposeGeminiAgent(opts: {
   }
 
   await logAudit({
-    action: `gemini.agent.${opts.agentId}`,
-    source: "gemini_agent",
+    action: `nvidia.agent.${opts.agentId}`,
+    source: "nvidia_nim_agent",
     level: "success",
     actorLabel: opts.actorLabel || "admin",
     message: `${agentName} çalıştırıldı (${modelUsed} · ${summaryText.length} karakter analiz üretildi).`,

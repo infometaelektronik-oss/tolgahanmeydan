@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TG Nexora — Admin Control Center</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">N</div>
+      <div><div class="brand-name">TG NEXORA</div><div class="brand-sub">CONTROL CENTER</div></div>
+      <button class="close-menu" id="closeMenu" aria-label="Menüyü kapat">×</button>
+    </div>
+    <div class="workspace"><span class="live-dot"></span><span>Platform yönetimi</span><span class="chevron">⌄</span></div>
+    <div class="nav-label">GENEL</div>
+    <nav>
+      <button class="nav-item active" data-page="dashboard"><span class="nav-icon">◫</span> Genel Bakış <kbd>⌘1</kbd></button>
+      <div class="nav-label">İÇERİK YÖNETİMİ</div>
+      <button class="nav-item" data-page="content"><span class="nav-icon">▤</span> İçerik & Kategoriler</button>
+      <button class="nav-item" data-page="live"><span class="nav-icon">◉</span> Canlı TV & Logolar</button>
+      <button class="nav-item" data-page="series"><span class="nav-icon">▣</span> Film & Dizi Yönetimi</button>
+      <button class="nav-item" data-page="epg"><span class="nav-icon">▦</span> EPG & Yayın Akışı</button>
+      <button class="nav-item" data-page="homepage"><span class="nav-icon">▥</span> Ana Sayfa Düzeni</button>
+      <div class="nav-label">AKILLI ARAÇLAR</div>
+      <button class="nav-item" data-page="scraper"><span class="nav-icon">⌘</span> AI & Smart Scraper <span class="nav-count">3</span></button>
+      <button class="nav-item" data-page="health"><span class="nav-icon">⌁</span> Bağlantı Denetimi</button>
+      <button class="nav-item" data-page="quarantine"><span class="nav-icon">⬡</span> Karantina & Onay</button>
+      <div class="nav-label">SİSTEM</div>
+      <button class="nav-item" data-page="backup"><span class="nav-icon">◴</span> Yedekleme & Aktarım</button>
+      <button class="nav-item" data-page="monitor"><span class="nav-icon">⌁</span> Canlı İzleme</button>
+      <button class="nav-item" data-page="security"><span class="nav-icon">⛨</span> Güvenlik & Yetkiler</button>
+      <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span> Sistem Ayarları</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="help-card"><div class="help-icon">✦</div><strong>Nexora AI Asistan</strong><p>Sistem durumunu analiz etmeye hazır.</p><button>Asistanı Aç <span>↗</span></button></div>
+      <div class="user-row"><div class="avatar">TY</div><div class="user-meta"><strong>Yönetici</strong><small>Super Admin</small></div><button class="dots">···</button></div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <button class="mobile-menu" id="mobileMenu">☰</button>
+      <div class="crumb">Yönetim Merkezi <span>/</span> <b id="crumbTitle">Genel Bakış</b></div>
+      <div class="top-actions"><div class="system-pill"><span class="live-dot"></span> Tüm sistemler çalışıyor</div><button class="icon-btn" title="Bildirimler">♧<i></i></button><div class="top-avatar">TY</div></div>
+    </header>
+    <section class="content">
+      <div class="page-heading"><div><div class="eyebrow">TG NEXORA / ADMINISTRATION</div><h1 id="pageTitle">Kontrol Merkezi</h1><p id="pageDesc">Platformunun genel durumunu tek bir noktadan takip et.</p></div><div class="heading-actions"><button class="btn btn-ghost">Son 7 gün⌄</button><button class="btn btn-primary" id="quickAction">＋ Hızlı İşlem</button></div></div>
+      <div id="dashboardView">
+        <div class="welcome-banner"><div class="banner-orb orb-one"></div><div class="banner-orb orb-two"></div><div class="banner-copy"><span class="banner-tag">● PLATFORM DURUMU: AKTİF</span><h2>Hoş geldin, Yönetici.</h2><p>TG Nexora kontrol merkezi hazır. Platformunun bugünkü genel görünümü burada.</p></div><div class="banner-art"><div class="ring ring-a"></div><div class="ring ring-b"></div><div class="n-mark">N</div></div></div>
+        <div class="section-title"><div><h2>Genel Bakış</h2><p>Örnek arayüz verileri · Canlı sisteme bağlı değildir</p></div><span class="updated">◷ Son güncelleme: şimdi</span></div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-top"><span>Toplam içerik</span><span class="stat-icon purple">▤</span></div><div class="stat-value">12.846</div><div class="stat-foot"><span class="trend">↗ 8,4%</span><span>önceki döneme göre</span><div class="spark spark-purple"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Aktif yayın</span><span class="stat-icon cyan">◉</span></div><div class="stat-value">248</div><div class="stat-foot"><span class="trend">↗ 2,1%</span><span>yayın kaydı</span><div class="spark spark-cyan"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Kontrol bekleyen</span><span class="stat-icon amber">⬡</span></div><div class="stat-value">17</div><div class="stat-foot"><span class="warning">İnceleme gerekli</span><span>karantina kuyruğu</span><div class="spark spark-amber"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></article>
+          <article class="stat-card"><div class="stat-top"><span>Sistem sağlığı</span><span class="stat-icon green">⌁</span></div><div class="stat-value">98,6<span class="unit">%</span></div><div class="stat-foot"><span class="trend">● Stabil</span><span>son sistem kontrolü</span><div class="spark spark-green"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></article>
+        </div>
+        <div class="dashboard-grid">
+          <article class="panel performance"><div class="panel-head"><div><h3>Platform aktivitesi</h3><p>Son 7 günlük yönetim hareketleri</p></div><button class="more">···</button></div><div class="chart-legend"><span><i class="legend-purple"></i> İçerik işlemleri</span><span><i class="legend-cyan"></i> Sistem kontrolleri</span></div><div class="chart"><div class="y-labels"><span>400</span><span>300</span><span>200</span><span>100</span><span>0</span></div><div class="chart-area"><div class="grid-lines"><i></i><i></i><i></i><i></i><i></i></div><svg viewBox="0 0 700 210" preserveAspectRatio="none" aria-label="Örnek aktivite grafiği"><defs><linearGradient id="fillP" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#9565ff" stop-opacity=".28"/><stop offset="1" stop-color="#9565ff" stop-opacity="0"/></linearGradient></defs><path d="M0 150 C45 140 55 95 100 110 S165 150 200 95 S260 80 300 105 S360 130 400 70 S465 90 500 60 S560 85 600 42 S660 65 700 25 L700 210 L0 210Z" fill="url(#fillP)"/><path d="M0 150 C45 140 55 95 100 110 S165 150 200 95 S260 80 300 105 S360 130 400 70 S465 90 500 60 S560 85 600 42 S660 65 700 25" fill="none" stroke="#9b70ff" stroke-width="3"/><path d="M0 175 C55 165 70 150 100 158 S165 125 200 150 S260 145 300 135 S360 160 400 125 S465 140 500 115 S560 125 600 100 S660 115 700 90" fill="none" stroke="#26c6da" stroke-width="2.5" stroke-dasharray="5 5"/></svg><div class="x-labels"><span>Pzt</span><span>Sal</span><span>Çar</span><span>Per</span><span>Cum</span><span>Cmt</span><span>Paz</span></div></div></div></article>
+          <article class="panel health-panel"><div class="panel-head"><div><h3>Sistem bileşenleri</h3><p>Örnek durum görünümü</p></div><span class="healthy">● Sağlıklı</span></div><div class="health-list"><div class="health-item"><div class="health-symbol purple">▦</div><div class="health-info"><strong>API Servisleri</strong><small>Yanıt süresi: 84 ms</small></div><span class="status-dot"></span></div><div class="health-item"><div class="health-symbol cyan">◫</div><div class="health-info"><strong>Veritabanı</strong><small>Bağlantı durumu</small></div><span class="status-dot"></span></div><div class="health-item"><div class="health-symbol green">⇧</div><div class="health-info"><strong>Depolama</strong><small>Kullanım: %62</small></div><span class="status-dot"></span></div><div class="health-item"><div class="health-symbol amber">⌘</div><div class="health-info"><strong>AI Servisleri</strong><small>Görev kuyruğu: 3</small></div><span class="status-dot"></span></div></div><button class="text-link" data-go="monitor">Tüm sistem ayrıntıları <span>→</span></button></article>
+        </div>
+        <div class="bottom-grid">
+          <article class="panel activity-panel"><div class="panel-head"><div><h3>Son yönetim aktiviteleri</h3><p>Panelde gerçekleşen son işlemler · demo</p></div><button class="text-link">Tümünü gör →</button></div><div class="activity-table"><div class="table-row table-head"><span>İŞLEM</span><span>KULLANICI</span><span>ZAMAN</span><span>DURUM</span></div><div class="table-row"><span><b class="activity-dot purple-bg"></b> Kategori ağacı güncellendi</span><span>Yönetici</span><span>10:42</span><span class="tag success">Tamamlandı</span></div><div class="table-row"><span><b class="activity-dot cyan-bg"></b> Yayın bağlantısı kontrol edildi</span><span>Otomasyon</span><span>10:18</span><span class="tag success">Başarılı</span></div><div class="table-row"><span><b class="activity-dot amber-bg"></b> Yeni içerik incelemeye alındı</span><span>AI Asistan</span><span>09:56</span><span class="tag pending">Bekliyor</span></div></div></article>
+          <article class="panel quick-panel"><div class="panel-head"><div><h3>Hızlı erişim</h3><p>Sık kullanılan yönetim araçları</p></div></div><div class="quick-grid"><button data-go="content"><span class="quick-icon purple">＋</span><b>İçerik ekle</b><small>Yeni kayıt oluştur</small></button><button data-go="health"><span class="quick-icon cyan">⌁</span><b>Link denetimi</b><small>Bağlantıları kontrol et</small></button><button data-go="backup"><span class="quick-icon green">◴</span><b>Yedekleme</b><small>Yedekleri yönet</small></button><button data-go="scraper"><span class="quick-icon amber">✦</span><b>AI Scraper</b><small>İçerik keşfet</small></button></div></article>
+        </div>
+      </div>
+      <div id="moduleView" class="module-view hidden"><div class="module-placeholder"><div class="placeholder-icon">◈</div><h2 id="moduleTitle">Modül tasarım alanı</h2><p>Bu ekran, seçilen yönetim modülünün görsel tasarım başlangıç sayfasıdır. Bu paket yalnızca arayüz prototipidir; gerçek API veya veritabanına bağlı değildir.</p><div class="placeholder-cards"><div><span>01</span><b>Genel görünüm</b><small>Modül özeti ve durum kartları</small></div><div><span>02</span><b>Yönetim alanı</b><small>Filtreler, tablolar ve işlemler</small></div><div><span>03</span><b>İşlem geçmişi</b><small>Aktivite ve denetim kayıtları</small></div></div><button class="btn btn-primary" data-go="dashboard">← Genel bakışa dön</button></div></div>
+      <footer>© 2026 TG Nexora Admin Concept <span>Görsel prototip · Gerçek sisteme bağlı değildir</span></footer>
+    </section>
+  </main>
+</div>
+<div class="overlay" id="overlay"></div>
+<div class="toast" id="toast">Bu bir görsel prototiptir; işlem gerçek sisteme gönderilmedi.</div>
+</body></html>

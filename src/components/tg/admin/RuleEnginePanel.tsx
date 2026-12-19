@@ -134,10 +134,10 @@ export function RuleEnginePanel() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-5">
+      <div className="rounded-xl border border-white/10 bg-[#121629] p-5">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#7049d7]/25 text-[#c8b2ff]">
               <Wand2 className="h-6 w-6" />
             </div>
             <div>
@@ -150,7 +150,7 @@ export function RuleEnginePanel() {
           <button
             onClick={applyExisting}
             disabled={busy}
-            className="flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
             Mevcut kayıtlara uygula
@@ -162,12 +162,12 @@ export function RuleEnginePanel() {
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             placeholder="Kural adı"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           />
           <select
             value={draft.matchField}
             onChange={(e) => setDraft({ ...draft, matchField: e.target.value as Draft["matchField"] })}
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           >
             {FIELDS.map((f) => (
               <option key={f.id} value={f.id}>EĞER {f.label}</option>
@@ -176,7 +176,7 @@ export function RuleEnginePanel() {
           <select
             value={draft.matchOperator}
             onChange={(e) => setDraft({ ...draft, matchOperator: e.target.value as Draft["matchOperator"] })}
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           >
             {OPS.map((o) => (
               <option key={o.id} value={o.id}>{o.label}</option>
@@ -186,13 +186,13 @@ export function RuleEnginePanel() {
             value={draft.matchValue}
             onChange={(e) => setDraft({ ...draft, matchValue: e.target.value })}
             placeholder="Değer (örn. trt.net.tr)"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           />
 
           <select
             value={draft.setCategory}
             onChange={(e) => setDraft({ ...draft, setCategory: e.target.value })}
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           >
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>{c ? `İSE Kategori: ${c}` : "İSE Kategori: değiştirme"}</option>
@@ -202,19 +202,19 @@ export function RuleEnginePanel() {
             value={draft.setSubCategory}
             onChange={(e) => setDraft({ ...draft, setSubCategory: e.target.value })}
             placeholder="İSE Alt kategori (örn. Spor, Belgesel)"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           />
           <input
             value={draft.setCountry}
             onChange={(e) => setDraft({ ...draft, setCountry: e.target.value })}
             placeholder="İSE Ülke (örn. Türkiye)"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
           />
           <div className="grid grid-cols-3 gap-2">
             <select
               value={draft.setIsForeign}
               onChange={(e) => setDraft({ ...draft, setIsForeign: e.target.value as Draft["setIsForeign"] })}
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-2 py-2 text-xs text-white"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-2 py-2 text-xs text-white"
             >
               <option value="">Yabancı: —</option>
               <option value="true">Yabancı: evet</option>
@@ -223,7 +223,7 @@ export function RuleEnginePanel() {
             <select
               value={draft.setIsActive}
               onChange={(e) => setDraft({ ...draft, setIsActive: e.target.value as Draft["setIsActive"] })}
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-2 py-2 text-xs text-white"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-2 py-2 text-xs text-white"
             >
               <option value="">Yayın: —</option>
               <option value="true">Yayına al</option>
@@ -233,7 +233,7 @@ export function RuleEnginePanel() {
               type="number"
               value={draft.priority}
               onChange={(e) => setDraft({ ...draft, priority: Number(e.target.value) || 0 })}
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-2 py-2 font-mono text-xs text-white"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-2 py-2 font-mono text-xs text-white"
               title="Öncelik"
             />
           </div>
@@ -242,15 +242,15 @@ export function RuleEnginePanel() {
         <button
           onClick={save}
           disabled={busy}
-          className="mt-3 flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+          className="mt-3 flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1f2642] disabled:opacity-50"
         >
           <Plus className="h-3.5 w-3.5" /> Kuralı Kaydet
         </button>
         {note && <div className="mt-3 text-xs text-emerald-300">{note}</div>}
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-[#0F172A]">
-        <div className="border-b border-slate-800 px-4 py-3 text-xs font-semibold text-white">
+      <div className="rounded-xl border border-white/10 bg-[#121629]">
+        <div className="border-b border-white/10 px-4 py-3 text-xs font-semibold text-white">
           Kurallar ({rules.length})
         </div>
         {loading ? (
@@ -258,15 +258,15 @@ export function RuleEnginePanel() {
         ) : rules.length === 0 ? (
           <div className="p-6 text-center text-xs text-slate-500">Henüz kural yok.</div>
         ) : (
-          <div className="divide-y divide-slate-800">
+          <div className="divide-y divide-white/10">
             {rules.map((r) => (
               <div key={r.id} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
                 <div className="min-w-0">
                   <div className="truncate font-semibold text-white">{r.name}</div>
                   <div className="mt-1 truncate text-[11px] text-slate-400">
-                    EĞER <span className="text-sky-300">{r.match_field}</span>{" "}
+                    EĞER <span className="text-[#c8b2ff]">{r.match_field}</span>{" "}
                     {OPS.find((o) => o.id === r.match_operator)?.label ?? r.match_operator}{" "}
-                    <span className="text-sky-300">"{r.match_value}"</span> İSE →{" "}
+                    <span className="text-[#c8b2ff]">"{r.match_value}"</span> İSE →{" "}
                     {[
                       r.set_category && `kategori: ${r.set_category}`,
                       r.set_sub_category && `alt: ${r.set_sub_category}`,
@@ -304,7 +304,7 @@ export function RuleEnginePanel() {
                     <button
                       type="button"
                       onClick={() => setConfirmRuleId(null)}
-                      className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] text-slate-300 hover:bg-slate-700"
+                      className="rounded-lg border border-white/15 bg-[#171c32] px-2.5 py-1.5 text-[11px] text-slate-300 hover:bg-[#242c4c]"
                     >
                       İptal
                     </button>
@@ -313,7 +313,7 @@ export function RuleEnginePanel() {
                   <button
                     type="button"
                     onClick={() => setConfirmRuleId(r.id)}
-                    className="rounded-lg border border-slate-800 p-2 text-red-400 hover:bg-red-950/40"
+                    className="rounded-lg border border-white/10 p-2 text-red-400 hover:bg-red-950/40"
                     title="Kuralı Sil"
                   >
                     <Trash2 className="h-3.5 w-3.5" />

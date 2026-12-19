@@ -142,9 +142,9 @@ export function SmartToolsPanel({ onChanged }: { onChanged?: () => void }) {
       icon: Copy,
       title: "Mükerrer İçerik Birleştirici",
       desc: "Aynı isimli yayınları tek başlık altında toplar, diğerlerini yedek kaynak olarak bağlar.",
-      color: "from-sky-950/60",
-      border: "border-sky-500/30",
-      button: "bg-sky-400 hover:bg-sky-300",
+      color: "from-[#1d173a]/80",
+      border: "border-[#9565ff]/35",
+      button: "bg-[#9565ff] hover:bg-[#a67dff]",
       action: async () => runBackendAction("dedupe", { action: "dedupe" }),
     },
     {
@@ -186,10 +186,10 @@ export function SmartToolsPanel({ onChanged }: { onChanged?: () => void }) {
       )}
 
       {/* Header and Master Button */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-purple-500/30 bg-gradient-to-r from-purple-950/40 via-slate-900/60 to-indigo-950/40 p-6 backdrop-blur">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#8864db40] bg-[linear-gradient(105deg,#1b1735_0%,#171b35_55%,#102c3c_100%)] p-6">
         <div>
-          <h2 className="text-xl font-black text-white">Akıllı Optimizasyon & AI Araçları</h2>
-          <p className="text-xs text-white/60">
+          <h2 className="text-xl font-semibold tracking-tight text-white">Akıllı Optimizasyon & AI Araçları</h2>
+          <p className="mt-1 text-xs text-[#a3aac5]">
             Tüm işlemler arka planda asenkron çalışır; arayüz donmaz ve anlık bildirimler üretir.
           </p>
         </div>

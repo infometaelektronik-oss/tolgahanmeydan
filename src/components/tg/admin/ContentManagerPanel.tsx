@@ -14,7 +14,7 @@ const CATS: { v: StreamCategory; l: string }[] = [
 ];
 const PAGE = 60;
 const input =
-  "rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500";
+  "rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]";
 
 type Facets = { countries: { value: string; n: number }[]; subCategories: { value: string; n: number }[] };
 
@@ -209,7 +209,7 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
 
   return (
     <section className="space-y-4">
-      <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-5">
+      <div className="rounded-2xl border border-white/10 bg-[#121629] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-semibold text-white">İçerik Yöneticisi &amp; Kategori Ağacı</h3>
@@ -220,13 +220,13 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
           <button
             onClick={handleAiCategorize}
             disabled={busy}
-            className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
           >
             AI ile Kanalları Ayrıştır
           </button>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-1.5 border-t border-slate-800 pt-3">
+        <div className="mt-4 flex flex-wrap gap-1.5 border-t border-white/10 pt-3">
           {[
             { id: "all", label: "Tümü" },
             { id: "tr-national", label: "Türk Ulusal TV" },
@@ -244,7 +244,7 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
               key={p.id}
               onClick={() => applyPreset(p.id)}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                activePreset === p.id ? "bg-sky-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                activePreset === p.id ? "bg-gradient-to-r from-[#8053e8] to-[#6241c5] text-white" : "bg-[#171c32] text-slate-300 hover:bg-[#242c4c]"
               }`}
             >
               {p.label}
@@ -281,7 +281,7 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-[#0F172A] p-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#121629] p-3">
         <button
           onClick={() =>
             setSelected((p) => {
@@ -290,9 +290,9 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
               return n;
             })
           }
-          className="flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white"
+          className="flex items-center gap-2 rounded-lg bg-[#171c32] px-3 py-1.5 text-xs font-medium text-white"
         >
-          {allOnPage ? <CheckSquare className="h-4 w-4 text-sky-400" /> : <Square className="h-4 w-4" />} Sayfadakileri seç
+          {allOnPage ? <CheckSquare className="h-4 w-4 text-[#b89aff]" /> : <Square className="h-4 w-4" />} Sayfadakileri seç
         </button>
         <span className="text-xs text-slate-400">{selected.size} seçili</span>
         <select className={input} value={bCat} onChange={(e) => setBCat(e.target.value)}>
@@ -311,7 +311,7 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
         <button
           disabled={busy || !ids.length || (!bCat && !bCountry && !bSub && !bOrigin)}
           onClick={applyBulk}
-          className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+          className="rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
         >
           Uygula
         </button>
@@ -347,21 +347,21 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
         >
           <Trash2 className="h-3.5 w-3.5" /> Kalıcı sil
         </button>
-        {note && <span className="w-full text-xs text-sky-300">{note}</span>}
+        {note && <span className="w-full text-xs text-[#c8b2ff]">{note}</span>}
       </div>
 
       <div className="space-y-2">
         {items.map((s) => {
           const sel = selected.has(s.id);
           return (
-            <div key={s.id} className={`flex items-center gap-3 rounded-xl border p-3 ${sel ? "border-sky-500 bg-sky-600/15" : "border-slate-800 bg-[#0F172A]"}`}>
+            <div key={s.id} className={`flex items-center gap-3 rounded-xl border p-3 ${sel ? "border-[#9565ff] bg-[#7049d7]/15" : "border-white/10 bg-[#121629]"}`}>
               <button onClick={() => toggle(s.id)} className="text-slate-300" aria-label="Seç">
-                {sel ? <CheckSquare className="h-5 w-5 text-sky-400" /> : <Square className="h-5 w-5" />}
+                {sel ? <CheckSquare className="h-5 w-5 text-[#b89aff]" /> : <Square className="h-5 w-5" />}
               </button>
               {s.posterUrl ? (
-                <img loading="lazy" src={s.posterUrl} alt="" className="h-10 w-10 rounded-lg bg-slate-900 object-contain" />
+                <img loading="lazy" src={s.posterUrl} alt="" className="h-10 w-10 rounded-lg bg-[#121629] object-contain" />
               ) : (
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-800 text-xs font-bold">{s.title.slice(0, 1)}</div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#171c32] text-xs font-bold">{s.title.slice(0, 1)}</div>
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 truncate text-sm font-semibold text-white">
@@ -374,28 +374,28 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
                   {s.isActive ? "" : " · karantina"}
                 </div>
               </div>
-              <button onClick={() => onPick(streamToMedia(s))} className="rounded-lg bg-slate-800 p-2 text-slate-200 hover:bg-slate-700" title="Oynat">
+              <button onClick={() => onPick(streamToMedia(s))} className="rounded-lg bg-[#171c32] p-2 text-slate-200 hover:bg-[#242c4c]" title="Oynat">
                 <Play className="h-4 w-4" />
               </button>
-              <button onClick={() => setEditing(s)} className="rounded-lg bg-sky-600/30 p-2 text-sky-200 hover:bg-sky-600/50" title="Düzenle">
+              <button onClick={() => setEditing(s)} className="rounded-lg bg-[#7049d7]/30 p-2 text-[#d8c8ff] hover:bg-[#7049d7]/55" title="Düzenle">
                 <Pencil className="h-4 w-4" />
               </button>
             </div>
           );
         })}
         {items.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-400">Sonuç yok.</div>
+          <div className="rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-slate-400">Sonuç yok.</div>
         )}
       </div>
 
       <div className="flex items-center justify-center gap-3 text-xs">
-        <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="rounded-lg bg-slate-800 px-4 py-2 text-white disabled:opacity-30">
+        <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="rounded-lg bg-[#171c32] px-4 py-2 text-white disabled:opacity-30">
           ‹ Önceki
         </button>
         <span className="font-mono text-slate-400">
           {total === 0 ? 0 : offset + 1}–{Math.min(offset + PAGE, total)} / {total}
         </span>
-        <button disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} className="rounded-lg bg-slate-800 px-4 py-2 text-white disabled:opacity-30">
+        <button disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)} className="rounded-lg bg-[#171c32] px-4 py-2 text-white disabled:opacity-30">
           Sonraki ›
         </button>
       </div>
@@ -461,10 +461,10 @@ function EditDialog({ stream, facets, onClose }: { stream: AdminStream; facets: 
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur">
-      <div className="mt-10 w-full max-w-2xl rounded-2xl border border-slate-700 bg-[#0F172A] p-6">
+      <div className="mt-10 w-full max-w-2xl rounded-2xl border border-white/15 bg-[#121629] p-6">
         <div className="mb-4 flex items-center">
           <h3 className="text-base font-semibold text-white">Kaydı düzenle</h3>
-          <button onClick={() => onClose(false)} className="ml-auto rounded-lg bg-slate-800 p-2 text-slate-300"><X className="h-4 w-4" /></button>
+          <button onClick={() => onClose(false)} className="ml-auto rounded-lg bg-[#171c32] p-2 text-slate-300"><X className="h-4 w-4" /></button>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           {field("Ad", <input className={`${input} w-full`} value={f.title} onChange={(e) => set({ title: e.target.value })} />, true)}
@@ -514,8 +514,8 @@ function EditDialog({ stream, facets, onClose }: { stream: AdminStream; facets: 
         </div>
         {err && <div className="mt-3 rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-200">{err}</div>}
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={() => onClose(false)} className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white">Vazgeç</button>
-          <button onClick={save} disabled={busy} className="flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">
+          <button onClick={() => onClose(false)} className="rounded-lg bg-[#171c32] px-4 py-2 text-xs font-semibold text-white">Vazgeç</button>
+          <button onClick={save} disabled={busy} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">
             <Save className="h-4 w-4" /> Kaydet
           </button>
         </div>

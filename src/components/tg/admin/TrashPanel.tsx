@@ -38,7 +38,7 @@ export function TrashPanel({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0F172A] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#121629] p-5">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-500/20 text-rose-300">
             <Undo2 className="h-6 w-6" />
@@ -72,7 +72,7 @@ export function TrashPanel({ onChanged }: { onChanged?: () => void }) {
             <button
               type="button"
               onClick={() => setConfirmEmpty(false)}
-              className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-700"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 text-xs text-slate-300 hover:bg-[#242c4c]"
             >
               İptal
             </button>
@@ -100,8 +100,8 @@ export function TrashPanel({ onChanged }: { onChanged?: () => void }) {
         </div>
       )}
 
-      <div className="rounded-xl border border-slate-800 bg-[#0F172A]">
-        <div className="border-b border-slate-800 px-4 py-3 text-xs font-semibold text-white">
+      <div className="rounded-xl border border-white/10 bg-[#121629]">
+        <div className="border-b border-white/10 px-4 py-3 text-xs font-semibold text-white">
           Silinen kayıtlar ({items.length})
         </div>
         {loading ? (
@@ -109,12 +109,12 @@ export function TrashPanel({ onChanged }: { onChanged?: () => void }) {
         ) : items.length === 0 ? (
           <div className="p-6 text-center text-xs text-slate-500">Geri dönüşüm kutusu boş.</div>
         ) : (
-          <div className="divide-y divide-slate-800">
+          <div className="divide-y divide-white/10">
             {items.map((it) => (
               <div key={`${it.kind}-${it.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
                 <div className="min-w-0">
                   <div className="truncate font-semibold text-white">
-                    <span className="mr-2 rounded border border-slate-700 bg-[#0B1120] px-1.5 py-0.5 text-[10px] uppercase text-slate-400">
+                    <span className="mr-2 rounded border border-white/15 bg-[#171c32] px-1.5 py-0.5 text-[10px] uppercase text-slate-400">
                       {it.kind === "stream" ? "yayın" : "tohum"}
                     </span>
                     {it.title}
@@ -169,7 +169,7 @@ export function TrashPanel({ onChanged }: { onChanged?: () => void }) {
                       <button
                         type="button"
                         onClick={() => setConfirmPurgeKey(null)}
-                        className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-700"
+                        className="rounded-lg border border-white/15 bg-[#171c32] px-2.5 py-1.5 text-xs text-slate-300 hover:bg-[#242c4c]"
                       >
                         İptal
                       </button>
@@ -178,7 +178,7 @@ export function TrashPanel({ onChanged }: { onChanged?: () => void }) {
                     <button
                       type="button"
                       onClick={() => setConfirmPurgeKey(`${it.kind}-${it.id}`)}
-                      className="rounded-lg border border-slate-800 p-2 text-red-400 hover:bg-red-950/40"
+                      className="rounded-lg border border-white/10 p-2 text-red-400 hover:bg-red-950/40"
                       title="Kalıcı sil"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

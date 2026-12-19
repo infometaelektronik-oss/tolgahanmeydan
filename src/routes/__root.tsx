@@ -17,7 +17,7 @@ import "@fontsource/audiowide/400.css";
 
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { OfflineIndicator } from "../components/tg/OfflineIndicator";
-import { detectRuntimePlatform } from "../lib/platform.client";
+import { detectRuntimePlatform, isAndroidApkRuntime } from "../lib/platform.client";
 
 function NotFoundComponent() {
   return (
@@ -121,6 +121,9 @@ function RootComponent() {
     document.documentElement.dataset.platform = platform.id;
     if (platform.isTV) {
       document.documentElement.dataset.tv = "1";
+    }
+    if (isAndroidApkRuntime()) {
+      document.documentElement.dataset.androidApk = "1";
     }
 
     // Register Samsung Tizen TV remote keys safely when running inside Tizen WebEngine

@@ -72,7 +72,7 @@ export function LayoutBuilderPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0F172A] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#121629] p-4">
         <div>
           <h3 className="text-base font-semibold text-white">Canlı Görsel Düzenleyici</h3>
           <p className="text-xs text-slate-400">
@@ -82,7 +82,7 @@ export function LayoutBuilderPanel() {
         <button
           onClick={save}
           disabled={saving}
-          className="flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+          className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Kaydet
         </button>
@@ -94,7 +94,7 @@ export function LayoutBuilderPanel() {
         </div>
       )}
 
-      <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-[#0F172A]">
+      <div className="divide-y divide-white/10 rounded-xl border border-white/10 bg-[#121629]">
         {sections.map((s, i) => (
           <div key={s.id} className={`flex items-center gap-3 p-3 ${s.enabled ? "" : "opacity-50"}`}>
             <span className="w-6 text-center font-mono text-xs text-slate-400 tabular-nums">{i + 1}</span>
@@ -103,21 +103,21 @@ export function LayoutBuilderPanel() {
               onChange={(e) =>
                 setSections((prev) => prev.map((p) => (p.id === s.id ? { ...p, title: e.target.value } : p)))
               }
-              className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white"
+              className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white"
             />
-            <span className="hidden rounded border border-slate-800 bg-[#0B1120] px-2 py-1 font-mono text-[10px] text-slate-400 sm:block">
+            <span className="hidden rounded border border-white/10 bg-[#171c32] px-2 py-1 font-mono text-[10px] text-slate-400 sm:block">
               {s.key}
             </span>
             <button
               onClick={() => setSections((prev) => prev.map((p) => (p.id === s.id ? { ...p, enabled: !p.enabled } : p)))}
-              className="rounded-lg border border-slate-700 bg-[#0B1120] p-2 hover:bg-slate-800"
+              className="rounded-lg border border-white/15 bg-[#171c32] p-2 hover:bg-[#1f2642]"
             >
               {s.enabled ? <Eye className="h-4 w-4 text-emerald-400" /> : <EyeOff className="h-4 w-4 text-slate-500" />}
             </button>
-            <button onClick={() => move(i, -1)} className="rounded-lg border border-slate-700 bg-[#0B1120] p-2 hover:bg-slate-800">
+            <button onClick={() => move(i, -1)} className="rounded-lg border border-white/15 bg-[#171c32] p-2 hover:bg-[#1f2642]">
               <ArrowUp className="h-4 w-4" />
             </button>
-            <button onClick={() => move(i, 1)} className="rounded-lg border border-slate-700 bg-[#0B1120] p-2 hover:bg-slate-800">
+            <button onClick={() => move(i, 1)} className="rounded-lg border border-white/15 bg-[#171c32] p-2 hover:bg-[#1f2642]">
               <ArrowDown className="h-4 w-4" />
             </button>
           </div>

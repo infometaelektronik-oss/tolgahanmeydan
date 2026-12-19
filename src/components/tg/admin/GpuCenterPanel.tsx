@@ -413,7 +413,7 @@ export function GpuCenterPanel() {
 
   if (loading && !state) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-8 text-center text-xs text-slate-400">
+      <div className="rounded-xl border border-white/10 bg-[#121629] p-8 text-center text-xs text-slate-400">
         Google Colab GPU köprü durumu yükleniyor…
       </div>
     );
@@ -422,11 +422,11 @@ export function GpuCenterPanel() {
   return (
     <div className="space-y-6">
       {/* Architecture Rule & Status Header */}
-      <section className="rounded-xl border border-slate-800 bg-[#0F172A] p-5">
+      <section className="rounded-xl border border-white/10 bg-[#121629] p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <Cpu className="h-5 w-5 text-sky-400" />
+              <Cpu className="h-5 w-5 text-[#b89aff]" />
               <h2 className="text-base font-semibold text-white">
                 Google Colab NVIDIA GPU Donanım Hızlandırma Merkezi
               </h2>
@@ -436,7 +436,7 @@ export function GpuCenterPanel() {
                     ? "bg-emerald-950/70 text-emerald-300 border border-emerald-800/70"
                     : config.enabled
                       ? "bg-amber-950/70 text-amber-300 border border-amber-800/70"
-                      : "bg-slate-800 text-slate-300 border border-slate-700"
+                      : "bg-[#171c32] text-slate-300 border border-white/15"
                 }`}
               >
                 {isHardwareReady
@@ -458,7 +458,7 @@ export function GpuCenterPanel() {
                 void loadStatus();
                 void loadLogs();
               }}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+              className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs font-medium text-slate-200 hover:bg-[#1f2642]"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Yenile
             </button>
@@ -466,7 +466,7 @@ export function GpuCenterPanel() {
               type="button"
               onClick={handleVerifyGpu}
               disabled={testing || !config.workerUrl.trim()}
-              className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               <Zap className="h-3.5 w-3.5" />
               {testing ? "Doğrulanıyor…" : "GPU & NVENC Test Et"}
@@ -475,13 +475,13 @@ export function GpuCenterPanel() {
         </div>
 
         {/* Summary Metrics Strip */}
-        <div className="mt-4 grid gap-3 border-t border-slate-800 pt-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border border-slate-800 bg-[#0B1120] p-3">
+        <div className="mt-4 grid gap-3 border-t border-white/10 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg border border-white/10 bg-[#171c32] p-3">
             <div className="text-[11px] font-medium text-slate-400">Ana Mimari</div>
             <div className="mt-1 text-xs font-semibold text-white">Google Cloud Birincil</div>
             <div className="mt-0.5 text-[11px] text-slate-500">Canlı TV Colab&apos;a yönlendirilmez</div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#0B1120] p-3">
+          <div className="rounded-lg border border-white/10 bg-[#171c32] p-3">
             <div className="text-[11px] font-medium text-slate-400">Tespit Edilen GPU</div>
             <div className="mt-1 truncate font-mono text-xs font-semibold text-white">
               {report?.gpuName || "Tespit edilmedi"}
@@ -490,7 +490,7 @@ export function GpuCenterPanel() {
               {report?.vramTotalMb ? `${report.vramTotalMb.toLocaleString("tr-TR")} MB VRAM` : "VRAM bilgisi yok"}
             </div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#0B1120] p-3">
+          <div className="rounded-lg border border-white/10 bg-[#171c32] p-3">
             <div className="text-[11px] font-medium text-slate-400">NVENC / NVDEC Desteği</div>
             <div className="mt-1 font-mono text-xs font-semibold text-white">
               {report?.nvencH264 ? "H.264 ✓" : "H.264 ✗"} · {report?.nvencHevc ? "HEVC ✓" : "HEVC ✗"}
@@ -499,7 +499,7 @@ export function GpuCenterPanel() {
               NVDEC: {report?.nvdecH264 ? "h264_cuvid Aktif" : "Pasif"}
             </div>
           </div>
-          <div className="rounded-lg border border-slate-800 bg-[#0B1120] p-3">
+          <div className="rounded-lg border border-white/10 bg-[#171c32] p-3">
             <div className="text-[11px] font-medium text-slate-400">Yazılımsal CPU Geçişi</div>
             <div className="mt-1 text-xs font-semibold text-white">
               {config.allowSoftwareFallback ? "Açık (Açık İzinli)" : "Kapalı (Katı GPU Kuralı)"}
@@ -527,15 +527,15 @@ export function GpuCenterPanel() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Left Column: Bridge Config & Bearer Auth */}
-        <section className="space-y-4 rounded-xl border border-slate-800 bg-[#0F172A] p-5">
-          <div className="border-b border-slate-800 pb-3">
+        <section className="space-y-4 rounded-xl border border-white/10 bg-[#121629] p-5">
+          <div className="border-b border-white/10 pb-3">
             <h3 className="text-sm font-semibold text-white">Colab Tünel & Donanım Ayarları</h3>
             <p className="text-xs text-slate-400">
               Ücretsiz Colab oturumunda başlattığınız FastAPI GPU işçisinin HTTPS adresini girin.
             </p>
           </div>
 
-          <label className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-[#0B1120] px-3 py-2.5">
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#171c32] px-3 py-2.5">
             <div>
               <div className="text-xs font-medium text-white">İsteğe Bağlı Colab GPU Hızlandırmayı Etkinleştir</div>
               <div className="text-[11px] text-slate-400">Kapalıyken tüm işlemler standart bulut modunda kalır.</div>
@@ -556,7 +556,7 @@ export function GpuCenterPanel() {
               value={config.workerUrl}
               onChange={(e) => setConfig((c) => ({ ...c, workerUrl: e.target.value }))}
               placeholder="https://xxxx.trycloudflare.com veya https://xxxx.ngrok-free.app"
-              className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-xs text-white outline-none focus:border-sky-500"
+              className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
             />
           </label>
 
@@ -571,7 +571,7 @@ export function GpuCenterPanel() {
                     defaultCodec: e.target.value === "hevc_nvenc" ? "hevc_nvenc" : "h264_nvenc",
                   }))
                 }
-                className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+                className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
               >
                 <option value="h264_nvenc">NVIDIA H.264 (h264_nvenc)</option>
                 <option value="hevc_nvenc">NVIDIA HEVC / H.265 (hevc_nvenc)</option>
@@ -590,7 +590,7 @@ export function GpuCenterPanel() {
                 onChange={(e) =>
                   setConfig((c) => ({ ...c, timeoutSec: Math.min(600, Math.max(15, Number(e.target.value) || 120)) }))
                 }
-                className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-xs text-white outline-none focus:border-sky-500"
+                className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
               />
             </label>
           </div>
@@ -633,17 +633,17 @@ export function GpuCenterPanel() {
             type="button"
             onClick={handleSaveConfig}
             disabled={saving}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
             {saving ? "Kaydediliyor…" : "GPU Ayarlarını Kaydet"}
           </button>
 
           {/* Bridge Bearer Token Section */}
-          <div className="border-t border-slate-800 pt-4">
+          <div className="border-t border-white/10 pt-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                <KeyRound className="h-4 w-4 text-sky-400" />
+                <KeyRound className="h-4 w-4 text-[#b89aff]" />
                 <span>Colab Köprü Gizli Anahtarı (Bearer Token)</span>
               </div>
               <span className="font-mono text-[11px] text-slate-400">
@@ -668,7 +668,7 @@ export function GpuCenterPanel() {
               <button
                 type="button"
                 onClick={handleRotateToken}
-                className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-[#1f2642]"
               >
                 <KeyRound className="h-3.5 w-3.5" /> Token Üret / Yenile
               </button>
@@ -686,8 +686,8 @@ export function GpuCenterPanel() {
         </section>
 
         {/* Right Column: Real Hardware Verification Report & Script */}
-        <section className="space-y-4 rounded-xl border border-slate-800 bg-[#0F172A] p-5">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <section className="space-y-4 rounded-xl border border-white/10 bg-[#121629] p-5">
+          <div className="flex items-center justify-between border-b border-white/10 pb-3">
             <div>
               <h3 className="text-sm font-semibold text-white">Gerçek Donanım Doğrulama Raporu</h3>
               <p className="text-xs text-slate-400">
@@ -702,7 +702,7 @@ export function GpuCenterPanel() {
           </div>
 
           {!report ? (
-            <div className="rounded-lg border border-slate-800 bg-[#0B1120] p-6 text-center text-xs text-slate-400">
+            <div className="rounded-lg border border-white/10 bg-[#171c32] p-6 text-center text-xs text-slate-400">
               Henüz donanım testi çalıştırılmadı. Colab tünel adresini kaydedip &quot;GPU &amp; NVENC Test Et&quot; butonuna basın.
             </div>
           ) : (
@@ -720,25 +720,25 @@ export function GpuCenterPanel() {
               )}
 
               <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <div className="rounded-lg border border-slate-800 bg-[#0B1120] p-2.5">
+                <div className="rounded-lg border border-white/10 bg-[#171c32] p-2.5">
                   <span className="text-[11px] text-slate-500">Colab Erişimi</span>
                   <div className="mt-0.5 font-semibold text-white">
                     {report.reachable ? "Erişilebilir" : "Bağlantı Yok"}
                   </div>
                 </div>
-                <div className="rounded-lg border border-slate-800 bg-[#0B1120] p-2.5">
+                <div className="rounded-lg border border-white/10 bg-[#171c32] p-2.5">
                   <span className="text-[11px] text-slate-500">NVIDIA Sürücü / CUDA</span>
                   <div className="mt-0.5 truncate font-mono text-white">
                     {report.driverVersion || "—"} / {report.cudaVersion || "—"}
                   </div>
                 </div>
-                <div className="rounded-lg border border-slate-800 bg-[#0B1120] p-2.5">
+                <div className="rounded-lg border border-white/10 bg-[#171c32] p-2.5">
                   <span className="text-[11px] text-slate-500">h264_nvenc / hevc_nvenc</span>
                   <div className="mt-0.5 font-mono text-white">
                     {report.nvencH264 ? "Aktif" : "Yok"} · {report.nvencHevc ? "Aktif" : "Yok"}
                   </div>
                 </div>
-                <div className="rounded-lg border border-slate-800 bg-[#0B1120] p-2.5">
+                <div className="rounded-lg border border-white/10 bg-[#171c32] p-2.5">
                   <span className="text-[11px] text-slate-500">1 sn NVENC Duman Testi</span>
                   <div className="mt-0.5 font-semibold text-white">
                     {report.smokeTestPassed ? "Başarılı (Gerçek GPU)" : "Başarısız / Yapılmadı"}
@@ -747,7 +747,7 @@ export function GpuCenterPanel() {
               </div>
 
               {report.ffmpegVersion && (
-                <div className="truncate rounded-lg border border-slate-800 bg-[#0B1120] px-3 py-2 font-mono text-[11px] text-slate-400">
+                <div className="truncate rounded-lg border border-white/10 bg-[#171c32] px-3 py-2 font-mono text-[11px] text-slate-400">
                   {report.ffmpegVersion}
                 </div>
               )}
@@ -755,11 +755,11 @@ export function GpuCenterPanel() {
           )}
 
           {/* One-Click Auto Colab Setup + Script Box */}
-          <div className="border-t border-slate-800 pt-4 space-y-3">
+          <div className="border-t border-white/10 pt-4 space-y-3">
             <div className="rounded-lg border border-sky-800/60 bg-sky-950/25 p-3.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-sky-200">
-                  <Sparkles className="h-4 w-4 text-sky-400" />
+                  <Sparkles className="h-4 w-4 text-[#b89aff]" />
                   <span>1-Tık Hazır Google Colab Kurulumu (Otomatik Tünel &amp; Bağlantı)</span>
                 </div>
                 {waitingHandshake && !isHardwareReady && (
@@ -774,7 +774,7 @@ export function GpuCenterPanel() {
                   type="button"
                   onClick={handleCopyReadyColabCell}
                   disabled={copyingCell}
-                  className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                  className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   {copyingCell
@@ -787,7 +787,7 @@ export function GpuCenterPanel() {
                   href="https://colab.research.google.com/#create=true"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                  className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs font-medium text-slate-200 hover:bg-[#1f2642]"
                 >
                   <ExternalLink className="h-3.5 w-3.5" /> Google Colab&apos;ı Aç
                 </a>
@@ -796,14 +796,14 @@ export function GpuCenterPanel() {
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                <Terminal className="h-4 w-4 text-sky-400" />
+                <Terminal className="h-4 w-4 text-[#b89aff]" />
                 <span>Ham İşçi Betiği (colab_gpu_worker.py)</span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleLoadScript}
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+                  className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-[#1f2642]"
                 >
                   <Code2 className="h-3.5 w-3.5" />
                   {showScript ? "Gizle" : "Betiği Göster"}
@@ -813,7 +813,7 @@ export function GpuCenterPanel() {
                     <button
                       type="button"
                       onClick={() => copyValue("script", scriptText)}
-                      className="flex items-center gap-1 rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+                      className="flex items-center gap-1 rounded-lg border border-white/15 bg-[#171c32] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-[#1f2642]"
                     >
                       <Copy className="h-3.5 w-3.5" />
                       {copiedId === "script" ? "Kopyalandı" : "Kopyala"}
@@ -821,7 +821,7 @@ export function GpuCenterPanel() {
                     <button
                       type="button"
                       onClick={downloadScript}
-                      className="flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-slate-700"
+                      className="flex items-center gap-1 rounded-lg bg-[#171c32] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[#242c4c]"
                     >
                       <Download className="h-3.5 w-3.5" /> İndir (.py)
                     </button>
@@ -834,16 +834,16 @@ export function GpuCenterPanel() {
               <code className="font-mono text-slate-300">TG_GPU_BRIDGE_TOKEN</code> değişkeniyle başlatın; otomatik Cloudflared tünel adresi konsolda basılır.
             </p>
             {showScript && scriptText && (
-              <pre className="mt-3 max-h-64 overflow-auto rounded-lg border border-slate-800 bg-[#0B1120] p-3 font-mono text-[11px] leading-relaxed text-slate-300">
+              <pre className="mt-3 max-h-64 overflow-auto rounded-lg border border-white/10 bg-[#171c32] p-3 font-mono text-[11px] leading-relaxed text-slate-300">
                 {scriptText}
               </pre>
             )}
           </div>
 
           {/* Live Streaming Right-Hand Colab & GPU Terminal */}
-          <div className="border-t border-slate-800 pt-4">
-            <div className="rounded-xl border border-slate-800 bg-[#070B14] p-3.5">
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <div className="border-t border-white/10 pt-4">
+            <div className="rounded-xl border border-white/10 bg-[#090b14] p-3.5">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-white">
                   <span
                     className={`h-2 w-2 rounded-full ${
@@ -855,7 +855,7 @@ export function GpuCenterPanel() {
                     }`}
                   />
                   <span>Canlı Colab &amp; GPU İşlem Terminali</span>
-                  <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                  <span className="rounded border border-white/15 bg-[#121629] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
                     {workerReachable ? "BAĞLI · CANLI AKIŞ" : config.workerUrl ? "BEKLEMEDE" : "TÜNEL BEKLENİYOR"}
                   </span>
                 </div>
@@ -872,14 +872,14 @@ export function GpuCenterPanel() {
                   <button
                     type="button"
                     onClick={() => void loadLogs()}
-                    className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800"
+                    className="rounded border border-white/15 bg-[#121629] px-2 py-1 text-[11px] text-slate-300 hover:bg-[#1f2642]"
                   >
                     Çek
                   </button>
                   <button
                     type="button"
                     onClick={() => setLocalLogs([])}
-                    className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-400 hover:text-white"
+                    className="rounded border border-white/15 bg-[#121629] px-2 py-1 text-[11px] text-slate-400 hover:text-white"
                   >
                     Temizle
                   </button>
@@ -928,8 +928,8 @@ export function GpuCenterPanel() {
       </div>
 
       {/* Optional Batch VOD/M3U GPU Task Dispatcher & Job History */}
-      <section className="rounded-xl border border-slate-800 bg-[#0F172A] p-5">
-        <div className="mb-4 border-b border-slate-800 pb-3">
+      <section className="rounded-xl border border-white/10 bg-[#121629] p-5">
+        <div className="mb-4 border-b border-white/10 pb-3">
           <h3 className="text-sm font-semibold text-white">
             İsteğe Bağlı VOD / M3U Toplu Donanım Görevi Başlat
           </h3>
@@ -943,13 +943,13 @@ export function GpuCenterPanel() {
             value={jobForm.title}
             onChange={(e) => setJobForm((j) => ({ ...j, title: e.target.value }))}
             placeholder="Görev Başlığı (örn: Belgesel Remux)"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
           />
           <input
             value={jobForm.sourceUrl}
             onChange={(e) => setJobForm((j) => ({ ...j, sourceUrl: e.target.value }))}
             placeholder="https://.../video.mp4 veya .m3u8"
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-xs text-white outline-none focus:border-sky-500"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
           />
           <select
             value={jobForm.codec}
@@ -959,7 +959,7 @@ export function GpuCenterPanel() {
                 codec: e.target.value === "hevc_nvenc" ? "hevc_nvenc" : "h264_nvenc",
               }))
             }
-            className="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs text-white outline-none focus:border-sky-500"
+            className="rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-xs text-white outline-none focus:border-[#9565ff]"
           >
             <option value="h264_nvenc">h264_nvenc</option>
             <option value="hevc_nvenc">hevc_nvenc</option>
@@ -968,7 +968,7 @@ export function GpuCenterPanel() {
             type="button"
             onClick={handleDispatchJob}
             disabled={dispatching}
-            className="flex items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
           >
             <Play className="h-3.5 w-3.5" />
             {dispatching ? "Çalışıyor…" : "GPU Görevi Başlat"}
@@ -976,9 +976,9 @@ export function GpuCenterPanel() {
         </div>
 
         {/* Job History Table */}
-        <div className="mt-5 overflow-x-auto rounded-lg border border-slate-800">
+        <div className="mt-5 overflow-x-auto rounded-lg border border-white/10">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-[#0B1120] text-[11px] font-medium text-slate-400">
+            <thead className="border-b border-white/10 bg-[#171c32] text-[11px] font-medium text-slate-400">
               <tr>
                 <th className="px-3 py-2.5">Görev ID</th>
                 <th className="px-3 py-2.5">Başlık</th>
@@ -988,7 +988,7 @@ export function GpuCenterPanel() {
                 <th className="px-3 py-2.5">Sonuç / Hata Kodu</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-white/10">
               {jobs.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
@@ -997,7 +997,7 @@ export function GpuCenterPanel() {
                 </tr>
               ) : (
                 jobs.map((job) => (
-                  <tr key={job.jobId} className="hover:bg-slate-800/30">
+                  <tr key={job.jobId} className="hover:bg-[#1a2038]/35">
                     <td className="px-3 py-2.5 font-mono text-[11px] text-slate-300">{job.jobId}</td>
                     <td className="max-w-[200px] truncate px-3 py-2.5 font-medium text-white">
                       {job.title}
@@ -1012,7 +1012,7 @@ export function GpuCenterPanel() {
                             ? "bg-emerald-950/70 text-emerald-300"
                             : job.status === "failed"
                               ? "bg-red-950/70 text-red-300"
-                              : "bg-slate-800 text-slate-300"
+                              : "bg-[#171c32] text-slate-300"
                         }`}
                       >
                         {job.status === "completed" ? "Tamamlandı" : job.status === "failed" ? "Başarısız" : job.status}

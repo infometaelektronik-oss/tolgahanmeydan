@@ -81,7 +81,7 @@ export function EpisodeManager({ streams }: { streams: UserStream[] }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-      <section className="rounded-xl border border-slate-800 bg-[#0F172A] p-4">
+      <section className="rounded-xl border border-white/10 bg-[#121629] p-4">
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
           Diziler ({series.length})
         </h3>
@@ -97,8 +97,8 @@ export function EpisodeManager({ streams }: { streams: UserStream[] }) {
                 onClick={() => setContentId(s.id)}
                 className={`w-full truncate rounded-lg px-3 py-2 text-left text-xs font-medium transition ${
                   contentId === s.id
-                    ? "bg-sky-600 text-white"
-                    : "text-slate-300 hover:bg-slate-800"
+                    ? "bg-gradient-to-r from-[#8053e8] to-[#6241c5] text-white"
+                    : "text-slate-300 hover:bg-[#1f2642]"
                 }`}
               >
                 {s.title}
@@ -108,7 +108,7 @@ export function EpisodeManager({ streams }: { streams: UserStream[] }) {
         </ul>
       </section>
 
-      <section className="rounded-xl border border-slate-800 bg-[#0F172A] p-5">
+      <section className="rounded-xl border border-white/10 bg-[#121629] p-5">
         {!contentId ? (
           <p className="text-xs text-slate-400">Bölümlerini yönetmek için soldan bir dizi seçin.</p>
         ) : (
@@ -121,7 +121,7 @@ export function EpisodeManager({ streams }: { streams: UserStream[] }) {
                   min={0}
                   value={form.season}
                   onChange={(e) => setForm((f) => ({ ...f, season: Number(e.target.value) }))}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-xs text-white outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
                 />
               </label>
               <label className="block">
@@ -131,7 +131,7 @@ export function EpisodeManager({ streams }: { streams: UserStream[] }) {
                   min={0}
                   value={form.episodeNumber}
                   onChange={(e) => setForm((f) => ({ ...f, episodeNumber: Number(e.target.value) }))}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-xs text-white outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
                 />
               </label>
               <label className="block md:col-span-2">
@@ -140,7 +140,7 @@ export function EpisodeManager({ streams }: { streams: UserStream[] }) {
                   value={form.streamUrl}
                   onChange={(e) => setForm((f) => ({ ...f, streamUrl: e.target.value }))}
                   placeholder="https://.../bolum.m3u8"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-xs text-white outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[#9565ff]"
                 />
               </label>
             </div>
@@ -155,13 +155,13 @@ export function EpisodeManager({ streams }: { streams: UserStream[] }) {
               <button
                 onClick={submit}
                 disabled={busy}
-                className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" /> {busy ? "Ekleniyor…" : "Bölüm Ekle"}
               </button>
               <button
                 onClick={reload}
-                className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-4 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                className="flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-4 py-2 text-xs font-medium text-slate-200 hover:bg-[#1f2642]"
               >
                 <RefreshCcw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Yenile
               </button>
@@ -177,9 +177,9 @@ export function EpisodeManager({ streams }: { streams: UserStream[] }) {
                 .map((ep) => (
                   <div
                     key={ep.id}
-                    className="flex items-center gap-3 rounded-lg border border-slate-800 bg-[#0B1120] px-3 py-2"
+                    className="flex items-center gap-3 rounded-lg border border-white/10 bg-[#171c32] px-3 py-2"
                   >
-                    <div className="w-16 font-mono text-xs font-semibold text-sky-300 tabular-nums">
+                    <div className="w-16 font-mono text-xs font-semibold text-[#c8b2ff] tabular-nums">
                       S{ep.season}E{ep.episode_num}
                     </div>
                     <div className="min-w-0 flex-1 truncate font-mono text-xs text-slate-300">
@@ -210,7 +210,7 @@ export function EpisodeManager({ streams }: { streams: UserStream[] }) {
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-700"
+                          className="rounded border border-white/15 bg-[#171c32] px-2 py-1 text-[11px] text-slate-300 hover:bg-[#242c4c]"
                         >
                           İptal
                         </button>
@@ -219,7 +219,7 @@ export function EpisodeManager({ streams }: { streams: UserStream[] }) {
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(ep.id)}
-                        className="rounded border border-slate-800 p-1.5 text-red-400 hover:bg-red-950/40"
+                        className="rounded border border-white/10 p-1.5 text-red-400 hover:bg-red-950/40"
                         title="Bölümü Sil"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

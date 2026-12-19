@@ -15,6 +15,7 @@ import {
   Sparkles as GuideIcon,
 } from "lucide-react";
 import { triggerWelcomeOnboarding } from "@/components/tg/WelcomeOnboardingModal";
+import { isAndroidApkRuntime } from "@/lib/platform.client";
 
 type Slider = { id: string; label: string; value: number; min?: number; max?: number; icon?: any };
 
@@ -363,7 +364,7 @@ export function SettingsView({
           <div className="mt-1 text-white/70">
             TG NexoRA TV v1.0 · Dolby Atmos™ Sertifikalı · 4K HDR10+ Hazır
           </div>
-          {(() => {
+          {!isAndroidApkRuntime() && (() => {
             const guideKey = key();
             const isFocus = focusedKey === guideKey;
             return (

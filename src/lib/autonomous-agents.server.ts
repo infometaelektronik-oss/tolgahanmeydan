@@ -7,7 +7,7 @@
 
 import { loadStore, saveStore } from "../db/native-db.ts";
 import { logAudit } from "./audit.server.ts";
-import { callOpenRouterTask, getOpenRouterApiKey, type AiTaskDomain } from "./openrouter.server.ts";
+import { callNvidiaNimTask, getNvidiaNimApiKey, type AiTaskDomain } from "./nvidia-nim.server.ts";
 import { refineTurkishSubCategory } from "./turksat-expand.server.ts";
 
 export type AgentReport = {
@@ -219,9 +219,9 @@ export async function runAutonomousAgentNetwork(): Promise<NetworkScanResult> {
     saveStore(store);
   }
 
-  // Cooperative OpenRouter Flagship Verification (bounded, non-blocking fallback)
+  // Cooperative NVIDIA NIM Multi-Model Verification (bounded, non-blocking fallback)
   const aiDelegation: Array<{ agent: string; task: AiTaskDomain; model: string; provider: string; summary: string }> = [];
-  if (getOpenRouterApiKey() || process.env.GEMINI_API_KEY?.trim()) {
+  if (getNvidiaNimApiKey()) {
     const activeCount = streams.filter((s: any) => !s.deleted_at && s.is_active !== false && !s.quarantine_reason).length;
     const quarantinedCount = streams.filter((s: any) => !s.deleted_at && (s.is_active === false || Boolean(s.quarantine_reason))).length;
     const brokenCount = streams.filter((s: any) => !s.deleted_at && (s.status === "dead" || (s.failure_count || 0) >= 2)).length;
@@ -242,11 +242,11 @@ export async function runAutonomousAgentNetwork(): Promise<NetworkScanResult> {
 
     const settled = await Promise.allSettled(
       checks.map((c) =>
-        callOpenRouterTask({
+        callNvidiaNimTask({
           task: c.task,
           prompt: `${c.role}: ${snapshotPrompt}`,
           systemInstruction: "Sen TG NexoRA TV otonom yayın ağı denetçisisin. En fazla 2 kısa Türkçe cümleyle değerlendir.",
-          timeoutMs: 7000,
+          timeoutMs: 8000,
           maxTokens: 160,
         }).then((res) => ({ check: c, res })),
       ),
@@ -275,13 +275,13 @@ export async function runAutonomousAgentNetwork(): Promise<NetworkScanResult> {
   let reportMessage = "";
   const aiTag =
     aiDelegation.length > 0
-      ? ` [OpenRouter: ${Array.from(new Set(aiDelegation.map((d) => d.model))).slice(0, 3).join(", ")}]`
+      ? ` [NVIDIA NIM: ${Array.from(new Set(aiDelegation.map((d) => d.model))).slice(0, 3).join(", ")}]`
       : "";
   if (reports.length > 0) {
     const mainReport = reports[0];
     reportMessage = `${mainReport.agent}: ${mainReport.issue} — ${mainReport.solution}. (${totalFixed} düzeltme)${aiTag}`;
   } else {
-    reportMessage = `Tüm otonom ajanlar (Gemini, Claude, ChatGPT) taramayı tamamladı; tüm kanallar ve kategoriler sağlıklı.${aiTag}`;
+    reportMessage = `Tüm NVIDIA NIM otonom ajanları taramayı tamamladı; tüm kanallar ve kategoriler sağlıklı.${aiTag}`;
   }
 
   recordSystemNotification("Otonom Ajan Ağı Raporu", reportMessage);

@@ -8,10 +8,11 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import {
   AI_TASK_ROUTING,
-  callOpenRouterTask,
-  getOpenRouterRoutingStatus,
+  callNvidiaNimTask,
+  fetchLiveNvidiaModels,
+  getNvidiaNimRoutingStatus,
   type AiTaskDomain,
-} from "./src/lib/openrouter.server.ts";
+} from "./src/lib/nvidia-nim.server.ts";
 import { loadStore, saveStore } from "./src/db/native-db.ts";
 import {
   authenticateAdminLogin,
@@ -928,8 +929,171 @@ async function startServer() {
     }
   });
 
-  app.get("/api/admin/ai/routing", requireAdminMiddleware, (_req, res) => {
-    res.json(getOpenRouterRoutingStatus());
+  app.get("/api/admin/ai/routing", requireAdminMiddleware, async (_req, res) => {
+    const status = getNvidiaNimRoutingStatus();
+    if (status.nvidiaConfigured) {
+      try {
+        const liveModels = await fetchLiveNvidiaModels(false);
+        return res.json({
+          ...status,
+          liveCatalogSynced: liveModels.length > 0,
+          liveCatalogCount: liveModels.length,
+        });
+      } catch {
+        // Return static catalog status if live lookup fails
+      }
+    }
+    res.json(status);
+  });
+
+  app.get("/api/ai/status", (_req, res) => {
+    const s = getNvidiaNimRoutingStatus();
+    res.json({
+      ok: true,
+      provider: s.provider,
+      activeGateway: s.activeGateway,
+      nvidiaConfigured: s.nvidiaConfigured,
+      keyCooldownActive: s.keyCooldownActive,
+      catalogCount: s.catalogCount,
+      taskCount: s.taskDistribution.length,
+    });
+  });
+
+  app.post("/api/admin/ai/test", requireAdminMiddleware, async (req, res) => {
+    const status = getNvidiaNimRoutingStatus();
+    if (!status.nvidiaConfigured) {
+      return res.json({
+        ok: false,
+        nvidiaConfigured: false,
+        error: "NVIDIA_API_KEY sunucu ortamında tanımlı değil.",
+        testedCount: 0,
+        workingCount: 0,
+        results: [],
+        testedAt: new Date().toISOString(),
+      });
+    }
+
+    const reqTask = typeof req.body?.task === "string" ? req.body.task : "";
+    const allTasks = Object.keys(AI_TASK_ROUTING) as AiTaskDomain[];
+    const tasksToTest: AiTaskDomain[] =
+      reqTask && reqTask in AI_TASK_ROUTING ? [reqTask as AiTaskDomain] : allTasks;
+
+    const settled = await Promise.all(
+      tasksToTest.map(async (task) => {
+        const route = AI_TASK_ROUTING[task];
+        const started = Date.now();
+        const result = await callNvidiaNimTask({
+          task,
+          prompt: "Sadece tek kelime yaz: OK",
+          systemInstruction: "Yanıtın yalnızca OK olsun.",
+          timeoutMs: 12_000,
+          maxTokens: 24,
+        });
+        return {
+          task,
+          label: route.label,
+          primaryModel: route.primaryModel,
+          usedModel: result.model,
+          provider: result.provider,
+          ok: result.ok,
+          latencyMs: Date.now() - started,
+          sample: (result.text || "").slice(0, 60),
+          error: result.error || null,
+        };
+      }),
+    );
+
+    const workingCount = settled.filter((r) => r.ok).length;
+    res.json({
+      ok: workingCount > 0,
+      nvidiaConfigured: true,
+      testedCount: settled.length,
+      workingCount,
+      results: settled,
+      testedAt: new Date().toISOString(),
+    });
+  });
+
+  app.post("/api/ai/semantic-search", async (req, res) => {
+    const ip = getClientIp(req);
+    const rl = checkIpRateLimit("semantic-search", ip, 30, 60_000);
+    if (!rl.allowed) {
+      res.setHeader("Retry-After", String(rl.retryAfterSec));
+      return res.status(429).json({ ok: false, error: "Çok fazla arama isteği." });
+    }
+
+    const custToken = extractCustomerToken(req);
+    const gateConfig = await getCustomerGateConfig().catch(() => ({ gateEnabled: false }));
+    const adminPayload = verifyAdminTokenSync(extractBearerToken(req));
+    const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
+
+    if (gateConfig.gateEnabled && !adminPayload && (!custCheck || !custCheck.valid)) {
+      return res.status(401).json({ ok: false, error: "Semantik aramayı kullanmak için giriş yapın." });
+    }
+
+    const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
+    const limit = Math.max(1, Math.min(24, Number(req.body?.limit) || 12));
+    if (!query) {
+      return res.status(400).json({ ok: false, error: "query parametresi zorunludur." });
+    }
+
+    try {
+      const store = loadStore();
+      let activeStreams = (store.user_streams || []).filter((s: any) => s.is_active !== false && !s.deleted_at);
+      if (!adminPayload && custCheck?.valid && custCheck.customer) {
+        activeStreams = activeStreams.filter((s: any) => isStreamAllowedForCustomer(s, custCheck.customer!));
+      }
+      const { semanticSearchCatalog } = await import("./src/lib/nvidia-rag.server.ts");
+      const out = await semanticSearchCatalog(query, activeStreams, limit);
+      res.json(out);
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "Semantik arama başarısız." });
+    }
+  });
+
+  app.post("/api/admin/ai/safety-check", requireAdminMiddleware, async (req, res) => {
+    const text = typeof req.body?.text === "string" ? req.body.text : "";
+    if (!text.trim()) {
+      return res.status(400).json({ ok: false, error: "text parametresi zorunludur." });
+    }
+    try {
+      const { checkContentSafety } = await import("./src/lib/nvidia-safety.server.ts");
+      const out = await checkContentSafety(text);
+      res.json(out);
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "Güvenlik denetimi başarısız." });
+    }
+  });
+
+  app.get("/api/admin/ai/perfection-audit", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const { getLastPerfectionAuditReport, runPerfectionAudit } = await import("./src/lib/perfection-auditor.server.ts");
+      const cached = getLastPerfectionAuditReport();
+      if (cached) return res.json(cached);
+      const fresh = await runPerfectionAudit({ autoFix: false, withAi: false, actorLabel: "admin-view" });
+      res.json(fresh);
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "Sistem denetimi alınamadı." });
+    }
+  });
+
+  app.post("/api/admin/ai/perfection-audit", requireAdminMiddleware, async (req, res) => {
+    try {
+      const autoFix = Boolean(req.body?.autoFix);
+      const withAi = req.body?.withAi !== false;
+      const { runPerfectionAudit } = await import("./src/lib/perfection-auditor.server.ts");
+      const report = await runPerfectionAudit({
+        autoFix,
+        withAi,
+        actorLabel: (req as any).adminUser?.username || "admin",
+      });
+      if (autoFix && report.totalFixes > 0) {
+        invalidateBootstrapCache();
+      }
+      res.json(report);
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "Sistem denetimi çalıştırılamadı." });
+    }
   });
 
   // Live XMLTV EPG Schedule & Sync API (enforces customer EPG & foreign-channel entitlements)
@@ -1536,10 +1700,10 @@ async function startServer() {
     }
   });
 
-  // Multi-AI Flagship Text Generation Proxy (OpenRouter task-routed + Gemini fallback, gated & rate-limited)
-  app.post("/api/gemini", async (req, res) => {
+  // NVIDIA NIM Multi-Model Text Generation Proxy (gated & rate-limited; /api/gemini kept as alias)
+  const handleNvidiaProxy: express.RequestHandler = async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkIpRateLimit("gemini", ip, 30, 60_000);
+    const rl = checkIpRateLimit("nvidia-nim", ip, 30, 60_000);
     if (!rl.allowed) {
       res.setHeader("Retry-After", String(rl.retryAfterSec));
       return res.status(429).json({ error: "Çok fazla istek. Lütfen biraz bekleyin.", text: null });
@@ -1567,7 +1731,7 @@ async function startServer() {
       typeof task === "string" && allowedTasks.has(task) ? (task as AiTaskDomain) : "assistant_ops";
 
     try {
-      const result = await callOpenRouterTask({
+      const result = await callNvidiaNimTask({
         task: resolvedTask,
         prompt: prompt.slice(0, 6000),
         systemInstruction: typeof systemInstruction === "string" ? systemInstruction.slice(0, 2000) : undefined,
@@ -1580,10 +1744,12 @@ async function startServer() {
         ...(result.error ? { note: result.error } : {}),
       });
     } catch (err: any) {
-      console.error("[Server AI Proxy] Error:", err?.message || err);
-      return res.json({ text: null, error: err?.message || "AI gateway error" });
+      console.error("[Server NVIDIA NIM Proxy] Error:", err?.message || err);
+      return res.json({ text: null, error: err?.message || "NVIDIA NIM gateway error" });
     }
-  });
+  };
+  app.post("/api/ai/nvidia", handleNvidiaProxy);
+  app.post("/api/gemini", handleNvidiaProxy);
 
   // Google Gemini Real-Time Turkish Dubbing & Scene Analysis Endpoint (gated & rate-limited)
   app.post("/api/ai/live-dubbing", async (req, res) => {
@@ -1627,7 +1793,7 @@ async function startServer() {
     }
   });
 
-  // AI Assistant Chat API using Live Catalog + Google Cloud Gemini (honors customer AI entitlement)
+  // AI Assistant Chat API using Live Catalog + NVIDIA NIM (honors customer AI entitlement & safety guard)
   app.post("/api/chat", async (req, res) => {
     const ip = getClientIp(req);
     const rl = checkIpRateLimit("chat", ip, 40, 60_000);
@@ -1653,10 +1819,17 @@ async function startServer() {
     const { messages, contextView } = req.body || {};
     const msgs = Array.isArray(messages) ? messages : [];
     const lastMsg = msgs[msgs.length - 1];
-    const userPrompt =
+    const userPrompt = String(
       typeof lastMsg === "string"
         ? lastMsg
-        : lastMsg?.text || lastMsg?.content || (Array.isArray(lastMsg?.parts) ? lastMsg?.parts[0]?.text : "") || "";
+        : lastMsg?.text || lastMsg?.content || (Array.isArray(lastMsg?.parts) ? lastMsg?.parts[0]?.text : "") || "",
+    ).slice(0, 1200);
+
+    if (/<script\b|javascript:|onerror\s*=|drop\s+table|union\s+select/i.test(userPrompt)) {
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("x-vercel-ai-data-stream", "v1");
+      return res.send(`0:${JSON.stringify("Güvenlik politikası gereği bu mesaj işlenemedi. Lütfen kanal, film veya dizi araması yazın.")}\n`);
+    }
 
     const store = loadStore();
     let activeStreams = (store.user_streams || []).filter((s: any) => s.is_active !== false && !s.deleted_at);
@@ -1694,7 +1867,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
     let reply = "";
     try {
-      const aiRes = await callOpenRouterTask({
+      const aiRes = await callNvidiaNimTask({
         task: "assistant_ops",
         prompt: userPrompt || "Merhaba",
         systemInstruction: SYSTEM_PROMPT,
@@ -1704,7 +1877,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         reply = aiRes.text;
       }
     } catch (e) {
-      console.error("[Chat] OpenRouter error:", e);
+      console.error("[Chat] NVIDIA NIM error:", e);
     }
 
     if (!reply) {
@@ -2253,7 +2426,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         saveStore(store);
         invalidateBootstrapCache();
 
-        const aiReview = await callOpenRouterTask({
+        const aiReview = await callNvidiaNimTask({
           task: "categorize",
           prompt: `TG NexoRA TV katalog sınıflandırması tamamlandı: ${updatedCount} kayıt güncellendi, toplam ${trCount} Türk/Ulusal, ${foreignCount} Yabancı, ${newsCount} Haber kanalı. Tek kısa Türkçe doğrulama notu yaz.`,
           systemInstruction: "Sen katalog & kategori doğrulama ajanısın. Yalnızca 1 kısa Türkçe özet cümlesi yaz.",
@@ -2302,7 +2475,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         saveStore(store);
         invalidateBootstrapCache();
 
-        const aiReview = await callOpenRouterTask({
+        const aiReview = await callNvidiaNimTask({
           task: "quarantine",
           prompt: `TG NexoRA TV karantina denetimi: ${recovery.restored} çalışan yayın kurtarıldı, ${quarantined} kesin bozuk (3+ hata) link karantinaya alındı. Tek kısa Türkçe güvenlik/sağlık değerlendirmesi yaz.`,
           systemInstruction: "Sen Karantina & Kurtarma Muhafızı ajanısın. Yalnızca 1 kısa Türkçe özet cümlesi yaz.",

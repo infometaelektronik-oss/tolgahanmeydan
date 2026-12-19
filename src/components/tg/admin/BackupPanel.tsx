@@ -343,27 +343,27 @@ export function BackupPanel({ onChanged }: { onChanged: () => void }) {
 
         {note && <div className="mt-4 rounded-xl bg-purple-500/15 p-3 text-xs text-purple-200">{note}</div>}
         {m3uReport && (
-          <div className="mt-4 rounded-xl border border-slate-800 bg-[#0B1120] p-4">
+          <div className="mt-4 rounded-xl border border-white/10 bg-[#171c32] p-4">
             <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-5">
-              <div className="rounded-lg border border-slate-800 bg-[#0F172A] p-3">
+              <div className="rounded-lg border border-white/10 bg-[#121629] p-3">
                 <div className="text-[11px] text-slate-400">Eklenen</div>
                 <div className="mt-1 text-xl font-bold text-emerald-400 tabular-nums">{m3uReport.added}</div>
               </div>
-              <div className="rounded-lg border border-slate-800 bg-[#0F172A] p-3">
+              <div className="rounded-lg border border-white/10 bg-[#121629] p-3">
                 <div className="text-[11px] text-slate-400">Güncellenen</div>
-                <div className="mt-1 text-xl font-bold text-sky-400 tabular-nums">{m3uReport.updated}</div>
+                <div className="mt-1 text-xl font-bold text-[#b89aff] tabular-nums">{m3uReport.updated}</div>
               </div>
-              <div className="rounded-lg border border-slate-800 bg-[#0F172A] p-3">
+              <div className="rounded-lg border border-white/10 bg-[#121629] p-3">
                 <div className="text-[11px] text-slate-400">Aktifleştirilen</div>
                 <div className="mt-1 text-xl font-bold text-teal-400 tabular-nums">{m3uReport.activated}</div>
               </div>
-              <div className="rounded-lg border border-slate-800 bg-[#0F172A] p-3">
+              <div className="rounded-lg border border-white/10 bg-[#121629] p-3">
                 <div className="text-[11px] text-slate-400">AI / Kare</div>
                 <div className="mt-1 text-xl font-bold text-cyan-400 tabular-nums">
                   {m3uReport.identified}/{m3uReport.framesCaptured}
                 </div>
               </div>
-              <div className="rounded-lg border border-slate-800 bg-[#0F172A] p-3">
+              <div className="rounded-lg border border-white/10 bg-[#121629] p-3">
                 <div className="text-[11px] text-slate-400">Hatalı</div>
                 <div className="mt-1 text-xl font-bold text-rose-400 tabular-nums">{m3uReport.failed}</div>
               </div>
@@ -375,7 +375,7 @@ export function BackupPanel({ onChanged }: { onChanged: () => void }) {
               </div>
             )}
             {m3uReport.errors.length > 0 && (
-              <div className="mt-3 max-h-40 overflow-y-auto rounded-lg border border-slate-800 bg-[#0F172A] p-3 text-xs">
+              <div className="mt-3 max-h-40 overflow-y-auto rounded-lg border border-white/10 bg-[#121629] p-3 text-xs">
                 <div className="mb-1.5 font-semibold text-rose-300">Hatalı Satır Detayları</div>
                 <ul className="space-y-1 font-mono text-[11px] text-slate-300">
                   {m3uReport.errors.map((err, i) => (
@@ -393,7 +393,7 @@ export function BackupPanel({ onChanged }: { onChanged: () => void }) {
       {/* M3U Import Modal */}
       {showM3uModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-3xl border border-white/20 bg-slate-950 p-6 shadow-2xl">
+          <div className="w-full max-w-xl rounded-3xl border border-white/20 bg-[#090b14] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FileCode className="h-5 w-5 text-cyan-400" />

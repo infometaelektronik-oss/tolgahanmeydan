@@ -692,7 +692,7 @@ export function CustomerManagerPanel() {
                 setCopiedId(ownerUnlimitedAccount.id);
                 setTimeout(() => setCopiedId(null), 1500);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-[#1f2642]"
             >
               {copiedId === ownerUnlimitedAccount.id ? (
                 <>
@@ -721,8 +721,8 @@ export function CustomerManagerPanel() {
 
       {/* Global Gate & KPI Row */}
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div className="rounded-xl border border-white/10 bg-[#121629] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
             <div className="flex items-center gap-2.5">
               {gateConfig.gateEnabled ? (
                 <Lock className="h-4 w-4 text-emerald-400" />
@@ -743,7 +743,7 @@ export function CustomerManagerPanel() {
               className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                 gateConfig.gateEnabled
                   ? "bg-emerald-600 text-white hover:bg-emerald-500"
-                  : "border border-slate-700 bg-[#0B1120] text-slate-300 hover:bg-slate-800"
+                  : "border border-white/15 bg-[#171c32] text-slate-300 hover:bg-[#1f2642]"
               }`}
             >
               {gateConfig.gateEnabled ? "Zorunlu Giriş: AÇIK" : "Zorunlu Giriş: KAPALI"}
@@ -755,19 +755,19 @@ export function CustomerManagerPanel() {
               value={gateConfig.contactMessage}
               onChange={(e) => setGateConfig((g) => ({ ...g, contactMessage: e.target.value }))}
               placeholder="Süre dolunca gösterilecek uyarı mesajı"
-              className="rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white sm:col-span-2"
+              className="rounded-lg border border-white/15 bg-[#171c32] px-2.5 py-1.5 text-xs text-white sm:col-span-2"
             />
             <div className="flex gap-2">
               <input
                 value={gateConfig.renewalPhone || ""}
                 onChange={(e) => setGateConfig((g) => ({ ...g, renewalPhone: e.target.value }))}
                 placeholder="WhatsApp / Tel"
-                className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-xs text-white"
+                className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#171c32] px-2.5 py-1.5 text-xs text-white"
               />
               <button
                 type="button"
                 onClick={() => saveGateConfig({})}
-                className="shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
+                className="shrink-0 rounded-lg border border-white/15 bg-[#171c32] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#242c4c]"
               >
                 Kaydet
               </button>
@@ -775,7 +775,7 @@ export function CustomerManagerPanel() {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 divide-x divide-slate-800 overflow-hidden rounded-xl border border-slate-800 bg-[#0F172A]">
+        <div className="grid grid-cols-3 divide-x divide-white/10 overflow-hidden rounded-xl border border-white/10 bg-[#121629]">
           <div className="p-4">
             <div className="text-[11px] font-medium text-slate-400">Aktif Müşteri</div>
             <div className="mt-1 font-mono text-2xl font-semibold text-emerald-400 tabular-nums">
@@ -920,7 +920,7 @@ export function CustomerManagerPanel() {
                         <button
                           type="button"
                           onClick={() => setConfirmRowAction(null)}
-                          className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300"
+                          className="rounded bg-[#171c32] px-1.5 py-0.5 text-[10px] text-slate-300"
                         >
                           Vazgeç
                         </button>
@@ -959,10 +959,10 @@ export function CustomerManagerPanel() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Müşteri adı, erişim kodu (NX-...), kullanıcı adı veya paket ara…"
-            className="w-full rounded-lg border border-slate-800 bg-[#0F172A] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-sky-500"
+            className="w-full rounded-lg border border-white/10 bg-[#121629] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-[#9565ff]"
           />
         </div>
-        <div className="flex overflow-hidden rounded-lg border border-slate-800 bg-[#0F172A] text-xs">
+        <div className="flex overflow-hidden rounded-lg border border-white/10 bg-[#121629] text-xs">
           {[
             { id: "all" as const, label: "Tümü" },
             { id: "active" as const, label: "Aktif" },
@@ -974,7 +974,7 @@ export function CustomerManagerPanel() {
               type="button"
               onClick={() => setStatusFilter(f.id)}
               className={`px-3 py-2 font-medium ${
-                statusFilter === f.id ? "bg-slate-800 text-white" : "text-slate-400 hover:text-slate-200"
+                statusFilter === f.id ? "bg-[#171c32] text-white" : "text-slate-400 hover:text-slate-200"
               }`}
             >
               {f.label}
@@ -984,7 +984,7 @@ export function CustomerManagerPanel() {
         <button
           type="button"
           onClick={loadAll}
-          className="rounded-lg border border-slate-800 bg-[#0F172A] p-2 text-slate-300 hover:bg-slate-800"
+          className="rounded-lg border border-white/10 bg-[#121629] p-2 text-slate-300 hover:bg-[#1f2642]"
           title="Yenile"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -992,9 +992,9 @@ export function CustomerManagerPanel() {
       </div>
 
       {/* Customers Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0F172A]">
+      <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#121629]">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-800 bg-[#0B1120] text-[11px] text-slate-400">
+          <thead className="border-b border-white/10 bg-[#171c32] text-[11px] text-slate-400">
             <tr>
               <th className="px-4 py-2.5 font-medium">Müşteri</th>
               <th className="px-4 py-2.5 font-medium">Erişim Kodu</th>
@@ -1003,7 +1003,7 @@ export function CustomerManagerPanel() {
               <th className="px-4 py-2.5 text-right font-medium">Hızlı İşlem</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/80">
+          <tbody className="divide-y divide-white/10">
             {loading && customers.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
@@ -1026,7 +1026,7 @@ export function CustomerManagerPanel() {
                 const isExpiredNow = !unl && (c.status === "expired" || Boolean(c.isExpiredNow || c.isExpired));
                 const code = getCode(c);
                 return (
-                  <tr key={c.id} className="hover:bg-slate-800/30">
+                  <tr key={c.id} className="hover:bg-[#1a2038]/35">
                     <td className="px-4 py-2.5">
                       <div className="font-medium text-white">{c.fullName}</div>
                       <div className="mt-0.5 text-[11px] text-slate-400">
@@ -1036,7 +1036,7 @@ export function CustomerManagerPanel() {
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-1.5">
-                        <code className="rounded border border-slate-700 bg-[#0B1120] px-2 py-1 font-mono text-[11px] text-sky-300 tabular-nums">
+                        <code className="rounded border border-white/15 bg-[#171c32] px-2 py-1 font-mono text-[11px] text-[#c8b2ff] tabular-nums">
                           {code}
                         </code>
                         <button
@@ -1046,7 +1046,7 @@ export function CustomerManagerPanel() {
                             setCopiedId(c.id);
                             setTimeout(() => setCopiedId(null), 1500);
                           }}
-                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                          className="rounded p-1 text-slate-400 hover:bg-[#1f2642] hover:text-white"
                           title="Kodu kopyala"
                         >
                           {copiedId === c.id ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
@@ -1109,7 +1109,7 @@ export function CustomerManagerPanel() {
                           type="button"
                           onClick={() => handleExtend(c.id, 30)}
                           disabled={busyId === `ext-${c.id}`}
-                          className="rounded border border-slate-700 bg-[#0B1120] px-2 py-1 font-mono text-[11px] text-emerald-300 hover:bg-slate-800"
+                          className="rounded border border-white/15 bg-[#171c32] px-2 py-1 font-mono text-[11px] text-emerald-300 hover:bg-[#1f2642]"
                           title="30 gün uzat"
                         >
                           +30g
@@ -1127,7 +1127,7 @@ export function CustomerManagerPanel() {
                             <button
                               type="button"
                               onClick={() => setConfirmRowAction(null)}
-                              className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300"
+                              className="rounded bg-[#171c32] px-1.5 py-0.5 text-[10px] text-slate-300"
                             >
                               İptal
                             </button>
@@ -1146,7 +1146,7 @@ export function CustomerManagerPanel() {
                         <button
                           type="button"
                           onClick={() => openEditCustomer(c)}
-                          className="rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-800"
+                          className="rounded border border-white/15 px-2 py-1 text-[11px] text-slate-200 hover:bg-[#1f2642]"
                         >
                           Düzenle
                         </button>
@@ -1163,7 +1163,7 @@ export function CustomerManagerPanel() {
                             <button
                               type="button"
                               onClick={() => setConfirmRowAction(null)}
-                              className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300"
+                              className="rounded bg-[#171c32] px-1.5 py-0.5 text-[10px] text-slate-300"
                             >
                               İptal
                             </button>
@@ -1173,7 +1173,7 @@ export function CustomerManagerPanel() {
                             type="button"
                             onClick={() => setConfirmRowAction(`delete-${c.id}`)}
                             disabled={busyId === `del-${c.id}`}
-                            className="rounded border border-slate-800 p-1 text-red-400 hover:bg-red-950/40"
+                            className="rounded border border-white/10 p-1 text-red-400 hover:bg-red-950/40"
                             title="Sil"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -1192,10 +1192,10 @@ export function CustomerManagerPanel() {
       {/* Add / Edit Customer Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm">
-          <div className="my-auto w-full max-w-2xl rounded-xl border border-slate-800 bg-[#0F172A] p-6">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="my-auto w-full max-w-2xl rounded-xl border border-white/10 bg-[#121629] p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-sky-400" />
+                <ShieldCheck className="h-5 w-5 text-[#b89aff]" />
                 <h3 className="text-base font-semibold text-white">
                   {editingCustomer ? `Müşteriyi Düzenle · ${editingCustomer.fullName}` : "Yeni Müşteri Hesabı Oluştur"}
                 </h3>
@@ -1203,7 +1203,7 @@ export function CustomerManagerPanel() {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="rounded p-1 text-slate-400 hover:bg-[#1f2642] hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1218,7 +1218,7 @@ export function CustomerManagerPanel() {
                     value={form.fullName}
                     onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
                     placeholder="Örn: Ahmet Yılmaz"
-                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-white outline-none focus:border-[#9565ff]"
                   />
                 </label>
                 <label className="block">
@@ -1226,7 +1226,7 @@ export function CustomerManagerPanel() {
                   <select
                     value={form.packageName}
                     onChange={(e) => applyPackageToForm(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white outline-none"
+                    className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-white outline-none"
                   >
                     {packages.map((p) => (
                       <option key={p.slug} value={p.name}>
@@ -1242,7 +1242,7 @@ export function CustomerManagerPanel() {
                     value={form.username}
                     onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
                     placeholder="ahmet34"
-                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-white outline-none focus:border-[#9565ff]"
                   />
                 </label>
                 <label className="block">
@@ -1254,7 +1254,7 @@ export function CustomerManagerPanel() {
                     value={form.password}
                     onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                     placeholder="••••••"
-                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-white outline-none focus:border-[#9565ff]"
                   />
                 </label>
                 <label className="block">
@@ -1263,7 +1263,7 @@ export function CustomerManagerPanel() {
                     value={form.phone}
                     onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                     placeholder="05XX XXX XX XX"
-                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white outline-none"
+                    className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-white outline-none"
                   />
                 </label>
                 <label className="block sm:col-span-2">
@@ -1275,7 +1275,7 @@ export function CustomerManagerPanel() {
                     value={form.email}
                     onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                     placeholder="ornek@gmail.com (yalnızca bu mail Google ile giriş yapabilir)"
-                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-white outline-none focus:border-[#9565ff]"
                   />
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -1289,7 +1289,7 @@ export function CustomerManagerPanel() {
                         disabled={form.unlimited}
                         value={form.unlimited ? 36500 : form.durationDays}
                         onChange={(e) => setForm((f) => ({ ...f, durationDays: Number(e.target.value) || 30 }))}
-                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-white disabled:opacity-50"
+                        className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-white disabled:opacity-50"
                       />
                     </label>
                   ) : (
@@ -1298,7 +1298,7 @@ export function CustomerManagerPanel() {
                       <select
                         value={form.status}
                         onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as any }))}
-                        className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white"
+                        className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-white"
                       >
                         <option value="active">Aktif</option>
                         <option value="expired">Süresi Doldu</option>
@@ -1314,7 +1314,7 @@ export function CustomerManagerPanel() {
                       max={50}
                       value={form.maxDevices}
                       onChange={(e) => setForm((f) => ({ ...f, maxDevices: Number(e.target.value) || 1 }))}
-                      className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 font-mono text-white"
+                      className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 font-mono text-white"
                     />
                   </label>
                 </div>
@@ -1349,8 +1349,8 @@ export function CustomerManagerPanel() {
                         onClick={() => setForm((f) => ({ ...f, allowedCategories: toggleArr(f.allowedCategories, cat.id) }))}
                         className={`rounded-lg border px-2.5 py-1.5 font-medium ${
                           active
-                            ? "border-sky-500 bg-sky-600/20 text-white"
-                            : "border-slate-700 bg-[#0B1120] text-slate-400"
+                            ? "border-[#9565ff] bg-[#7049d7]/20 text-white"
+                            : "border-white/15 bg-[#171c32] text-slate-400"
                         }`}
                       >
                         {cat.label}
@@ -1378,7 +1378,7 @@ export function CustomerManagerPanel() {
                         className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
                           active
                             ? "border-emerald-500 bg-emerald-600/20 text-emerald-200"
-                            : "border-slate-800 bg-[#0B1120] text-slate-400"
+                            : "border-white/10 bg-[#171c32] text-slate-400"
                         }`}
                       >
                         {sub}
@@ -1403,8 +1403,8 @@ export function CustomerManagerPanel() {
                         }
                         className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
                           active
-                            ? "border-sky-500 bg-sky-600/20 text-sky-200"
-                            : "border-slate-800 bg-[#0B1120] text-slate-400"
+                            ? "border-[#9565ff] bg-[#7049d7]/20 text-sky-200"
+                            : "border-white/10 bg-[#171c32] text-slate-400"
                         }`}
                       >
                         {feat.label}
@@ -1420,22 +1420,22 @@ export function CustomerManagerPanel() {
                   value={form.notes}
                   onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
                   placeholder="Ödeme / bayi notu…"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-white outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3 py-2 text-white outline-none"
                 />
               </label>
 
-              <div className="flex justify-end gap-2 border-t border-slate-800 pt-4">
+              <div className="flex justify-end gap-2 border-t border-white/10 pt-4">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-700 bg-[#0B1120] px-4 py-2 font-medium text-slate-300 hover:bg-slate-800"
+                  className="rounded-lg border border-white/15 bg-[#171c32] px-4 py-2 font-medium text-slate-300 hover:bg-[#1f2642]"
                 >
                   İptal
                 </button>
                 <button
                   type="submit"
                   disabled={busyId === "save-customer"}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2 font-semibold text-white hover:brightness-110 disabled:opacity-50"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
                   {busyId === "save-customer" ? "Kaydediliyor…" : editingCustomer ? "Güncelle" : "Müşteri Oluştur"}
@@ -1465,7 +1465,7 @@ export function CustomerManagerPanel() {
                   setPkgModalOpen(false);
                   setEditingPkg(null);
                 }}
-                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="rounded p-1 text-slate-400 hover:bg-[#1f2642] hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>

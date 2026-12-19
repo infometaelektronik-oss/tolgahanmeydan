@@ -323,11 +323,13 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
 
   if (!status) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0B1120] p-6">
-        <div className="w-full max-w-md rounded-xl border border-slate-800 bg-[#0F172A] p-8">
-          <div className="h-5 w-40 animate-pulse rounded bg-slate-800" />
-          <div className="mt-4 h-10 w-full animate-pulse rounded bg-slate-800/80" />
-          <div className="mt-3 h-10 w-full animate-pulse rounded bg-slate-800/80" />
+      <div className="nexora-admin-shell relative flex min-h-screen items-center justify-center overflow-hidden p-6">
+        <div className="pointer-events-none absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-[#7b4be51c] blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-40 right-1/4 h-96 w-96 rounded-full bg-[#1ec2d31a] blur-3xl" />
+        <div className="nexora-card relative z-10 w-full max-w-md rounded-2xl p-8 shadow-[0_24px_80px_rgba(4,6,14,0.75)]">
+          <div className="h-5 w-40 animate-pulse rounded bg-[#1d2440]" />
+          <div className="mt-4 h-10 w-full animate-pulse rounded-lg bg-[#171c32]" />
+          <div className="mt-3 h-10 w-full animate-pulse rounded-lg bg-[#171c32]" />
           {statusError && (
             <div className="mt-4 rounded-lg border border-red-800/60 bg-red-950/50 px-3 py-2 text-xs text-red-200">
               {statusError}
@@ -340,33 +342,44 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
 
   return (
     <div
-      className="flex min-h-screen items-center justify-center bg-[#0B1120] px-4 py-10"
+      className="nexora-admin-shell relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10"
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-[#0F172A] p-7">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-3">
-            <img
-              src="/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png"
-              alt="TG NexoRA TV"
-              className="h-10 w-10 rounded-lg border border-slate-700 bg-[#0B1120] object-contain p-0.5"
-            />
+      {/* Ambient orbital accents matching TG NEXORA CONTROL CENTER */}
+      <div className="pointer-events-none absolute -left-32 -top-32 h-[420px] w-[420px] rounded-full bg-[#7b4be51f] blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-32 -right-32 h-[420px] w-[420px] rounded-full bg-[#1ec2d31c] blur-3xl" />
+      <div className="pointer-events-none absolute right-[8%] top-[12%] hidden h-72 w-72 place-items-center opacity-30 lg:grid">
+        <div className="nexora-ring-a absolute h-44 w-64" />
+        <div className="nexora-ring-b absolute h-64 w-44" />
+      </div>
+
+      <div className="nexora-card relative z-10 w-full max-w-md rounded-[14px] p-7 shadow-[0_24px_80px_rgba(4,6,14,0.75)] backdrop-blur-xl">
+        <div className="flex items-center justify-between border-b border-[rgba(161,174,220,0.11)] pb-5">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[12px] bg-[linear-gradient(135deg,#a06bff,#5634bc)] font-space text-[24px] font-bold text-white shadow-[0_8px_25px_#7447d94d]">
+              N
+            </div>
             <div>
-              <h1 className="text-base font-semibold tracking-tight text-white">
+              <div className="font-space text-[9px] font-bold uppercase tracking-[2.4px] text-[#9a78ed]">
+                TG NEXORA · CONTROL CENTER
+              </div>
+              <h1 className="mt-0.5 font-space text-[17px] font-semibold tracking-[-0.3px] text-white">
                 {status.setupRequired
                   ? "İlk Yönetici Kurulumu"
                   : recoveryMode
                     ? "Kurtarma Kodu ile Şifre Sıfırla"
                     : "TG NexoRA TV Yönetim Studio"}
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="text-[11px] text-[#8c94b1]">
                 {status.setupRequired
                   ? "Yönetici şifresi ve 2FA doğrulaması tanımlayın"
                   : "Yetkili masaüstü kontrol konsolu"}
               </p>
             </div>
           </div>
-          <ShieldCheck className="h-4 w-4 text-sky-400" />
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[#9565ff]/35 bg-[#171c32] text-[#b89aff]">
+            <ShieldCheck className="h-4 w-4" />
+          </span>
         </div>
 
         {status.setupRequired ? (
@@ -381,10 +394,10 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                   key={item.step}
                   className={`rounded-md border px-2 py-1.5 ${
                     setupStep === item.step
-                      ? "border-sky-500/60 bg-sky-500/10 text-sky-300"
+                      ? "border-[#9565ff]/60 bg-[#7049d7]/15 text-[#c8b2ff]"
                       : setupStep > item.step
                         ? "border-emerald-700/50 bg-emerald-950/40 text-emerald-300"
-                        : "border-slate-800 bg-slate-900/60 text-slate-500"
+                        : "border-white/10 bg-[#151a2e]/65 text-slate-500"
                   }`}
                 >
                   {item.label}
@@ -405,7 +418,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                     onChange={(e) => setSetupUsername(e.target.value)}
                     autoComplete="username"
                     placeholder="admin"
-                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 text-sm text-white outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#9565ff]"
                   />
                 </div>
                 <div>
@@ -416,7 +429,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                     <button
                       type="button"
                       onClick={handleGenerateRandomPassword}
-                      className="inline-flex items-center gap-1 rounded border border-slate-700 bg-[#0B1120] px-2 py-0.5 text-[11px] text-sky-300 hover:bg-slate-800"
+                      className="inline-flex items-center gap-1 rounded border border-white/15 bg-[#171c32] px-2 py-0.5 text-[11px] text-[#c8b2ff] hover:bg-[#1f2642]"
                     >
                       <Wand2 className="h-3 w-3" />
                       {copiedGenPw ? "Üretildi & Kopyalandı" : "Güçlü Şifre Üret"}
@@ -431,7 +444,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                       onChange={(e) => setSetupPassword(e.target.value)}
                       autoComplete="new-password"
                       placeholder="••••••••••••"
-                      className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 pr-10 text-sm text-white outline-none focus:border-sky-500"
+                      className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 pr-10 text-sm text-white outline-none focus:border-[#9565ff]"
                     />
                     <button
                       type="button"
@@ -454,7 +467,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                     onChange={(e) => setSetupPasswordConfirm(e.target.value)}
                     autoComplete="new-password"
                     placeholder="••••••••••••"
-                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 text-sm text-white outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#9565ff]"
                   />
                 </div>
                 {setupErr && (
@@ -466,7 +479,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 <button
                   type="submit"
                   disabled={setupBusy}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-500 disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
                 >
                   <KeyRound className="h-4 w-4" />
                   {setupBusy ? "QR Oluşturuluyor…" : "2FA QR Kodu Oluştur"}
@@ -479,20 +492,20 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 <p className="text-xs leading-relaxed text-slate-300">
                   Google Authenticator veya Authy uygulamanızla aşağıdaki QR kodu tarayın, ardından üretilen 6 haneli kodu girin.
                 </p>
-                <div className="flex flex-col items-center rounded-lg border border-slate-800 bg-[#0B1120] p-4">
+                <div className="flex flex-col items-center rounded-lg border border-white/10 bg-[#171c32] p-4">
                   <img
                     src={setupPreview.qrDataUrl}
                     alt="2FA Authenticator QR"
                     className="h-44 w-44 rounded-md bg-white p-1"
                   />
-                  <div className="mt-3 flex w-full items-center justify-between gap-2 rounded-md border border-slate-800 bg-[#0F172A] px-2.5 py-1.5">
+                  <div className="mt-3 flex w-full items-center justify-between gap-2 rounded-md border border-white/10 bg-[#121629] px-2.5 py-1.5">
                     <code className="truncate font-mono text-[11px] text-slate-300">
                       {setupPreview.secret}
                     </code>
                     <button
                       type="button"
                       onClick={() => copyText(setupPreview.secret, setCopiedSecret)}
-                      className="shrink-0 rounded px-2 py-1 text-[11px] font-medium text-sky-400 hover:bg-slate-800"
+                      className="shrink-0 rounded px-2 py-1 text-[11px] font-medium text-[#b89aff] hover:bg-[#1f2642]"
                     >
                       {copiedSecret ? (
                         <span className="flex items-center gap-1 text-emerald-400">
@@ -517,7 +530,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                     inputMode="numeric"
                     maxLength={6}
                     placeholder="000000"
-                    className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 text-center font-mono text-lg tracking-[0.35em] text-white tabular-nums outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 text-center font-mono text-lg tracking-[0.35em] text-white tabular-nums outline-none focus:border-[#9565ff]"
                   />
                 </div>
                 {setupErr && (
@@ -530,7 +543,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                   <button
                     type="button"
                     onClick={() => setSetupStep(1)}
-                    className="rounded-lg border border-slate-700 bg-slate-800/70 px-3.5 py-2.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+                    className="rounded-lg border border-white/15 bg-[#1a2038]/75 px-3.5 py-2.5 text-xs font-medium text-slate-300 hover:bg-[#1f2642]"
                   >
                     Geri
                   </button>
@@ -550,11 +563,11 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 <div className="rounded-lg border border-amber-700/50 bg-amber-950/30 p-3 text-xs text-amber-200">
                   Şifrenizi unuttuğunuzda veya 2FA cihazınıza erişemediğinizde kullanabileceğiniz tek seferlik kurtarma kodları aşağıdadır. Güvenli bir yere kaydedin; giriş yaptıktan sonra "Şifre & 2FA Ayarları" sekmesinden istediğiniz zaman şifrenizi değiştirebilirsiniz.
                 </div>
-                <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-[#0B1120] p-3">
+                <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/10 bg-[#171c32] p-3">
                   {recoveryCodes.map((code) => (
                     <div
                       key={code}
-                      className="rounded border border-slate-800 bg-[#0F172A] px-2.5 py-1.5 text-center font-mono text-xs text-slate-200 tabular-nums"
+                      className="rounded border border-white/10 bg-[#121629] px-2.5 py-1.5 text-center font-mono text-xs text-slate-200 tabular-nums"
                     >
                       {code}
                     </div>
@@ -563,7 +576,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 <button
                   type="button"
                   onClick={() => copyText(recoveryCodes.join("\n"), setCopiedRecovery)}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800/70 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#1a2038]/75 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-[#1f2642]"
                 >
                   {copiedRecovery ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                   {copiedRecovery ? "Tüm Kodlar Kopyalandı" : "Kurtarma Kodlarını Kopyala"}
@@ -571,7 +584,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 <button
                   type="button"
                   onClick={handleProceedToLogin}
-                  className="w-full rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-500"
+                  className="w-full rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110"
                 >
                   Giriş Ekranına Geç
                 </button>
@@ -589,7 +602,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="admin"
-                className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 text-sm text-white outline-none focus:border-sky-500"
+                className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#9565ff]"
               />
             </div>
             <div>
@@ -601,7 +614,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 value={recCode}
                 onChange={(e) => setRecCode(e.target.value.trim().toUpperCase())}
                 placeholder="XXXXX-XXXXX"
-                className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 font-mono text-sm tracking-wider text-white outline-none focus:border-sky-500"
+                className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 font-mono text-sm tracking-wider text-white outline-none focus:border-[#9565ff]"
               />
             </div>
             <div>
@@ -614,7 +627,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 value={recNewPw}
                 onChange={(e) => setRecNewPw(e.target.value)}
                 autoComplete="new-password"
-                className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 text-sm text-white outline-none focus:border-sky-500"
+                className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#9565ff]"
               />
             </div>
             <div>
@@ -627,7 +640,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 value={recConfirmPw}
                 onChange={(e) => setRecConfirmPw(e.target.value)}
                 autoComplete="new-password"
-                className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 text-sm text-white outline-none focus:border-sky-500"
+                className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#9565ff]"
               />
             </div>
             {recMsg && (
@@ -649,14 +662,14 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                   setRecoveryMode(false);
                   setRecMsg(null);
                 }}
-                className="rounded-lg border border-slate-700 bg-slate-800/70 px-3.5 py-2.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+                className="rounded-lg border border-white/15 bg-[#1a2038]/75 px-3.5 py-2.5 text-xs font-medium text-slate-300 hover:bg-[#1f2642]"
               >
                 Girişe Dön
               </button>
               <button
                 type="submit"
                 disabled={recBusy}
-                className="flex-1 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                className="flex-1 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
               >
                 {recBusy ? "Güncelleniyor…" : "Şifreyi Sıfırla"}
               </button>
@@ -675,7 +688,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="username"
                 placeholder="admin"
-                className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 text-sm text-white outline-none focus:border-sky-500"
+                className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#9565ff]"
               />
             </div>
 
@@ -687,7 +700,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 <button
                   type="button"
                   onClick={() => setRecoveryMode(true)}
-                  className="text-[11px] text-sky-400 hover:text-sky-300"
+                  className="text-[11px] text-[#b89aff] hover:text-[#d8c8ff]"
                 >
                   Kurtarma kodu ile sıfırla
                 </button>
@@ -701,7 +714,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                   onChange={(e) => setPassword(e.target.value)}
                   autoComplete="current-password"
                   placeholder="••••••••"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 pr-10 text-sm text-white outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 pr-10 text-sm text-white outline-none focus:border-[#9565ff]"
                 />
                 <button
                   type="button"
@@ -727,7 +740,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.trim().slice(0, 11))}
                   placeholder="6 haneli kod"
-                  className="w-full rounded-lg border border-slate-700 bg-[#0B1120] px-3.5 py-2.5 font-mono text-sm tracking-widest text-white tabular-nums outline-none focus:border-sky-500"
+                  className="w-full rounded-lg border border-white/15 bg-[#171c32] px-3.5 py-2.5 font-mono text-sm tracking-widest text-white tabular-nums outline-none focus:border-[#9565ff]"
                 />
               </div>
             )}
@@ -737,7 +750,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                 Güvenlik Doğrulaması
               </label>
               <div className="flex items-center gap-2.5">
-                <div className="flex h-12 w-44 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-700 bg-[#0B1120]">
+                <div className="flex h-12 w-44 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/15 bg-[#171c32]">
                   {captcha?.imageDataUrl ? (
                     <img
                       src={captcha.imageDataUrl}
@@ -752,7 +765,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                   type="button"
                   onClick={refreshCaptcha}
                   title="Soruyu yenile"
-                  className="flex h-12 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/70 text-slate-300 hover:bg-slate-800"
+                  className="flex h-12 w-10 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#1a2038]/75 text-slate-300 hover:bg-[#1f2642]"
                 >
                   <RefreshCw className="h-4 w-4" />
                 </button>
@@ -763,7 +776,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
                   onChange={(e) => setCaptchaAnswer(e.target.value)}
                   inputMode="numeric"
                   placeholder="Sonuç"
-                  className="h-12 min-w-0 flex-1 rounded-lg border border-slate-700 bg-[#0B1120] px-3 text-center font-mono text-sm text-white tabular-nums outline-none focus:border-sky-500"
+                  className="h-12 min-w-0 flex-1 rounded-lg border border-white/15 bg-[#171c32] px-3 text-center font-mono text-sm text-white tabular-nums outline-none focus:border-[#9565ff]"
                 />
               </div>
             </div>
@@ -784,7 +797,7 @@ export function AdminAuthGate({ onAuthenticated }: Props) {
             <button
               type="submit"
               disabled={loginBusy || lockSeconds > 0}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-500 disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#8053e8] to-[#6241c5] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
             >
               <Lock className="h-4 w-4" />
               {loginBusy ? "Doğrulanıyor…" : "Güvenli Giriş Yap"}

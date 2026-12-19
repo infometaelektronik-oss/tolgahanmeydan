@@ -4,6 +4,7 @@ import * as schema from "./schema.ts";
 
 declare global {
   var _postgresPool: Pool | undefined;
+  var _lastSqlIdleWarnAt: number | undefined;
 }
 
 export function isSqlConfigured(): boolean {
@@ -24,14 +25,24 @@ export const createPool = () => {
       password: process.env.SQL_PASSWORD,
       database: process.env.SQL_DB_NAME,
       max: 15,
-      idleTimeoutMillis: 20_000,
+      idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 15_000,
+      allowExitOnIdle: true,
       keepAlive: true,
-      keepAliveInitialDelayMillis: 10_000,
+      keepAliveInitialDelayMillis: 5_000,
     });
 
-    global._postgresPool.on("error", (err) => {
-      console.error("[CloudSQL Pool] Idle client error:", err?.message || err);
+    const pool = global._postgresPool;
+    pool.on("error", (err) => {
+      if (isTransientSqlError(err)) {
+        const now = Date.now();
+        if (!global._lastSqlIdleWarnAt || now - global._lastSqlIdleWarnAt > 60_000) {
+          global._lastSqlIdleWarnAt = now;
+          console.warn("[CloudSQL Pool] Idle connection closed by server (will reconnect automatically):", err?.message || err);
+        }
+        return;
+      }
+      console.error("[CloudSQL Pool] Unexpected idle client error:", err?.message || err);
     });
   }
   return global._postgresPool;
