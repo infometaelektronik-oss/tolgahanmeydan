@@ -306,9 +306,12 @@ export async function callNvidiaNimTask(opts: NvidiaNimCallOptions): Promise<Nvi
   const models = [route.primaryModel, ...route.fallbackModels];
   const messages: Array<{ role: string; content: any }> = [];
 
-  if (opts.systemInstruction) {
-    messages.push({ role: "system", content: opts.systemInstruction });
-  }
+  const guardrailRules =
+    "TG NEXORA TV KORUMA KURALLARI (ZORUNLU): Çalışan yayınlar (Canlı TV Türk + Yabancı, Radyo, Film, Dizi), TV Programları, TG NexoRA TV ana kanalı ve manual_lock:true kayıtları DOKUNULMAZDIR; ASLA silme, gizleme veya kategori taşıma önerme. Sadece çalışmadığı çoklu doğrulama ve yedek kontrolüyle kanıtlanan kalıcı ölü linkler (404/410/ENOTFOUND, geçici timeout/403/5xx hariç) denetlenip karantinaya veya 30 günlük geri dönüşümlü Çöp Kutusuna önerilebilir. Şüphe durumunda yayını koru. Sır/API anahtarı veya şifre yazma.";
+  messages.push({
+    role: "system",
+    content: opts.systemInstruction ? `${guardrailRules}\n\n${opts.systemInstruction}` : guardrailRules,
+  });
   if (opts.imageBase64) {
     const mime = opts.imageMimeType || "image/jpeg";
     messages.push({

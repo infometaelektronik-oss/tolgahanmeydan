@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadStore, saveStore } from "../db/native-db.ts";
 import { logAudit } from "./audit.server.ts";
+import { upsertStreamsBatchToSql } from "./cloudsql-sync.server.ts";
 import { callNvidiaNimTask, type AiTaskDomain } from "./nvidia-nim.server.ts";
 import { getChannelLogo } from "./turkishChannelLogos.ts";
 import { validatePublicHttpUrl } from "./url-security.server.ts";
@@ -219,21 +220,35 @@ export async function applySuggestedLogos(
   const store = loadStore();
   const streams = store.user_streams || [];
   const byId = new Map<string, any>(streams.map((s: any) => [s.id, s]));
+  const isAutomatedActor = actorLabel.startsWith("7/24-") || actorLabel.includes("ajan");
+  const touchedRows: any[] = [];
   let applied = 0;
 
   for (const u of updates) {
     const row = byId.get(u.id);
-    if (!row || !u.logoUrl || typeof u.logoUrl !== "string") continue;
+    if (!row || row.deleted_at || row.manual_lock || !u.logoUrl || typeof u.logoUrl !== "string") continue;
     const cleanUrl = u.logoUrl.trim();
     if (!cleanUrl.startsWith("/assets/") && !/^https?:\/\//i.test(cleanUrl)) continue;
+    if (isAutomatedActor) {
+      const cur = String(row.logo_url || row.poster_url || "").trim().toLowerCase();
+      const isMissing =
+        !cur ||
+        cur === "none" ||
+        cur.includes("picsum.photos") ||
+        cur.includes("imgur.com") ||
+        cur.includes("unsplash.com");
+      if (!isMissing) continue;
+    }
     row.logo_url = cleanUrl;
     row.poster_url = cleanUrl;
     row.updated_at = new Date().toISOString();
+    touchedRows.push(row);
     applied++;
   }
 
   if (applied > 0) {
     saveStore(store);
+    await upsertStreamsBatchToSql(touchedRows).catch(() => 0);
     await logAudit({
       action: "channels.logos_applied",
       source: "admin",

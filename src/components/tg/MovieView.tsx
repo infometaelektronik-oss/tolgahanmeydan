@@ -121,14 +121,16 @@ export function MovieView({ focusedKey, registerRef, onPick, streams, getEnrichm
     setShown(60);
   }, [mainCat, yerliSubCat, foreignSubCat, platformSubCat]);
 
-  // Filter movies: strictly VOD movies (exclude live .m3u8 channels, trailers/snippets, TGTV, and Education content)
+  // Filter movies: strictly VOD movies (exclude live .m3u8 channels, trailers/snippets, TGTV, Education, and dead external preview proxies)
   const movies = useMemo(() => {
     const snippetRe = /fragman|trailer|teaser|\bkesit\b|\bklip\b/i;
     return streams
       .filter((s) => {
         if (s.category !== "Movies") return false;
         if (s.id === "tgtv-official-channel") return false;
-        if (/\.m3u8(\?|$)/i.test(s.sourceUrl || "")) return false;
+        const url = s.sourceUrl || "";
+        if (/\.m3u8(\?|$)/i.test(url)) return false;
+        if (url.includes("ais-dev-huuxdzemgo7ekmtcd74fbq")) return false;
         if (snippetRe.test(s.title)) return false;
         const m = streamToMedia(s);
         if (isEducationMovie(m)) return false;

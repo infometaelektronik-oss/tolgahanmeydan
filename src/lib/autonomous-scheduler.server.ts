@@ -82,7 +82,8 @@ export async function getTabAgentToggles(): Promise<Record<string, boolean>> {
   const saved = await getKvSetting<Record<string, boolean>>(TOGGLES_KV_KEY, {});
   const merged: Record<string, boolean> = {};
   for (const tab of ALL_ADMIN_TABS) {
-    merged[tab] = saved?.[tab] !== undefined ? Boolean(saved[tab]) : true;
+    // Safe-by-default: background catalog agents are OFF unless explicitly enabled by admin.
+    merged[tab] = saved?.[tab] === true;
   }
   return merged;
 }
@@ -180,11 +181,29 @@ export async function runTabAgent(
           includeEpisodes: true,
         });
         const linkScan = await runBrokenLinkScan({ limit: opts.runDeepProbe ? 25 : 12 });
-        const recovered = await recoverQuarantinedStreams(opts.runDeepProbe ? 30 : 15);
-        scannedCount = ytAudit.scanned + ytAudit.episodesScanned + linkScan.scanned + recovered.checked;
-        fixedCount = ytAudit.quarantined + ytAudit.episodesQuarantined + ytAudit.restored + recovered.restored;
-        summary = `YouTube (${ytAudit.scanned} VOD, ${ytAudit.episodesScanned} bölüm) + Akış (${linkScan.scanned}) + Karantina Kurtarma (${recovered.checked}) tarandı: ${recovered.restored + ytAudit.restored} çalışan yayın otomatik kurtarıldı.`;
-        recommendations.push("Çoklu doğrulama ve yedek akış yükseltme ile çalışan yayınların karantinaya alınması engellendi.");
+        const { verifyAndHandleDeadStreamsOnly } = await import("./dead-stream-guard.server.ts");
+        const freshStore = loadStore(true);
+        const guardOutcome = await verifyAndHandleDeadStreamsOnly(freshStore.user_streams || [], {
+          limit: opts.runDeepProbe ? 20 : 12,
+          allowSoftDelete: true,
+        });
+        if (guardOutcome.rescued > 0 || guardOutcome.promotedBackup > 0 || guardOutcome.quarantined > 0 || guardOutcome.softDeleted > 0) {
+          saveStore(freshStore);
+          const touchedIds = new Set(guardOutcome.actions.map((a) => a.id));
+          const touchedRows = (freshStore.user_streams || []).filter((s: any) => touchedIds.has(String(s.id)));
+          if (touchedRows.length > 0) {
+            await upsertStreamsBatchToSql(touchedRows).catch(() => 0);
+          }
+        }
+        scannedCount = ytAudit.scanned + ytAudit.episodesScanned + linkScan.scanned + guardOutcome.checked;
+        fixedCount =
+          ytAudit.restored +
+          guardOutcome.rescued +
+          guardOutcome.promotedBackup +
+          guardOutcome.quarantined +
+          guardOutcome.softDeleted;
+        summary = `Koruma kalkanlı denetim: ${guardOutcome.rescued + guardOutcome.promotedBackup + ytAudit.restored} çalışan yayın kurtarıldı/yedekten açıldı, ${guardOutcome.quarantined} kesin ölü link karantinaya alındı, ${guardOutcome.softDeleted} 24s+ ölü kayıt Çöp Kutusuna taşındı.${guardOutcome.abortedBySafetyBreaker ? " (Sigorta limiti devrede — toplu işlem durduruldu)" : ""}`;
+        recommendations.push("Çalışan yayınlar, TV Programları ve kilitli kayıtlar koruma kalkanıyla dokunulmaz tutuldu.");
         break;
       }
 
@@ -215,10 +234,18 @@ export async function runTabAgent(
 
       case "epg": {
         const { getLiveEpgScheduleData } = await import("./epg.server.ts");
+        const { getAllTGTVCurrentData } = await import("./tgtv-schedule.server.ts");
+        const tgTv = getAllTGTVCurrentData();
+        const tgCount = Object.keys(tgTv.items || {}).length;
         const epg = await getLiveEpgScheduleData(Boolean(opts.runDeepProbe));
-        scannedCount = epg.channels?.length || 0;
+        const freshStore = loadStore();
+        const xmlSourcesCount = Array.isArray(freshStore.epg_sources) ? freshStore.epg_sources.length : 0;
+        scannedCount = (epg.channels?.length || 0) + tgCount;
         fixedCount = opts.runDeepProbe ? scannedCount : 0;
-        summary = `Canlı EPG senkronu kontrol edildi: ${scannedCount} kanalın TSİ yayın akışı güncel.`;
+        summary = `Canlı EPG senkronu: ${epg.channels?.length || 0} XMLTV kanalı (${xmlSourcesCount} kaynak), ${tgCount} TG TV yayın akışı slotu güncel.`;
+        if (xmlSourcesCount === 0) {
+          recommendations.push("Henüz harici XMLTV EPG kaynağı eklenmemiş; EPG sekmesinden kaynak ekleyebilirsiniz.");
+        }
         break;
       }
 
@@ -298,7 +325,10 @@ export async function runTabAgent(
         const recovered = await recoverQuarantinedStreams(opts.runDeepProbe ? 30 : 15);
         scannedCount = streams.length;
         fixedCount = net.totalIssuesFixed + recovered.restored;
-        summary = `${net.reports.map((r) => `${r.agent}: ${r.fixedCount}`).join(" · ") || "Tüm içerikler sağlıklı"} · ${recovered.restored} karantina yayını otomatik kurtarıldı.`;
+        if (Array.isArray(net.recommendations) && net.recommendations.length > 0) {
+          recommendations.push(...net.recommendations.slice(0, 4));
+        }
+        summary = `Koruma kalkanlı tarama: ${net.totalIssuesFixed + recovered.restored} yanlış karantina yayını kurtarıldı, ${net.totalAdvisories} salt-okunur öneri raporlandı (çalışan yayınlara dokunulmadı).`;
         break;
       }
 
@@ -314,7 +344,7 @@ export async function runTabAgent(
         const expiredSweep = await sweepExpiredCustomers();
         const { runPerfectionAudit } = await import("./perfection-auditor.server.ts");
         const audit = await runPerfectionAudit({
-          autoFix: true,
+          autoFix: false,
           withAi: opts.triggerMode === "scheduler" ? false : true,
           actorLabel: "7/24-bas-mufettis",
         });
@@ -383,6 +413,7 @@ export async function recoverQuarantinedStreams(limit = 20): Promise<{ checked: 
     .filter(
       (s: any) =>
         !s.deleted_at &&
+        !s.manual_lock &&
         (s.is_active === false || Boolean(s.quarantine_reason)) &&
         !SKIP_REASONS.has(String(s.quarantine_reason || "")),
     )
@@ -460,11 +491,6 @@ export function start247AutonomousScheduler() {
 
   const CYCLE_TABS: AdminTabScope[] = [
     "customers",
-    "channels",
-    "inspector",
-    "epg",
-    "smart",
-    "backup",
     "overview",
   ];
   let cursor = 0;
@@ -481,9 +507,13 @@ export function start247AutonomousScheduler() {
         const toggles = await getTabAgentToggles();
         const tab = CYCLE_TABS[cursor % CYCLE_TABS.length];
         cursor++;
-        if (!toggles[tab]) return;
+        if (toggles[tab] !== true) return;
 
-        const res = await runTabAgent(tab, { triggerMode: "scheduler", runDeepProbe: false });
+        const res = await runTabAgent(tab, {
+          triggerMode: "scheduler",
+          runDeepProbe: false,
+          skipAiAdvice: true,
+        });
         if (res.fixedCount > 0) {
           recordSystemNotification(`7/24 Otonom Ajan (${res.agentName})`, res.summary);
         }

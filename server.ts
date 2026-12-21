@@ -50,6 +50,7 @@ import { detectGpuAcceleration } from "./src/lib/gpu-accel.server.ts";
 import {
   deleteStreamsFromSql,
   hydrateKvFromSql,
+  hydrateStreamsFromSql,
   listRecentAgentRuns,
   listSqlUsersAndRoles,
   setKvSetting,
@@ -214,6 +215,10 @@ async function startServer() {
           ];
           saveStore(initialStore);
         }
+        const sqlHydration = await hydrateStreamsFromSql().catch((err) => {
+          console.warn("[TG NexoRA TV] Stream hydration warning:", err?.message || err);
+          return { ok: false, sqlCount: 0, mergedCount: 0, restoredCount: 0 };
+        });
         await Promise.allSettled([
           hydrateKvFromSql(),
           ensureDefaultPackages(),
@@ -223,10 +228,18 @@ async function startServer() {
         await normalizeCatalogAndRepairs(isSqlConfigured()).catch((err) =>
           console.warn("[TG NexoRA TV] Catalog repair warning:", err?.message || err),
         );
+        try {
+          const { getAllTGTVCurrentData } = await import("./src/lib/tgtv-schedule.server.ts");
+          getAllTGTVCurrentData();
+        } catch (err) {
+          console.warn("[TG NexoRA TV] TG TV schedule warmup warning:", (err as Error)?.message || err);
+        }
+        invalidateBootstrapCache();
         start247AutonomousScheduler();
         warmupDone = true;
+        const warmedStore = loadStore(true);
         console.log(
-          `[TG NexoRA TV] Warmup complete (${initialStore.user_streams?.length || 0} streams, GPU=${gpuStatus.accelerator}, region=${gpuStatus.region}).`,
+          `[TG NexoRA TV] Warmup complete (${warmedStore.user_streams?.length || 0} streams, restoredFromSql=${sqlHydration.restoredCount}, GPU=${gpuStatus.accelerator}, region=${gpuStatus.region}).`,
         );
       })().catch((err) => {
         warmupDone = true;

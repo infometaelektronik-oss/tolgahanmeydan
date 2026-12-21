@@ -292,7 +292,6 @@ const DOC_MOVED_FROM_EDU_IDS = new Set([
 const SERIES_VIDEO_REPAIRS: Record<string, string> = {
   "series-tod-sarmasik-zamani": "https://www.youtube.com/watch?v=pTM9xwJ7vn4",
   "series-tod-zehirli-sarmasik": "https://www.youtube.com/watch?v=Q9qgGzgJ2po",
-  "series-netflix-kulup": "https://www.youtube.com/watch?v=jxb1uZ0dKCI",
   "series-tabii-sebeke": "https://www.youtube.com/watch?v=wrz-bCqBYfQ",
   "series-blutv-deneme-cekimi": "https://www.youtube.com/watch?v=QRJ98J69a64",
 };
@@ -314,21 +313,32 @@ export async function normalizeCatalogAndRepairs(syncSql = false): Promise<{
   const retiredIds: string[] = [];
   const now = new Date().toISOString();
 
-  // 1. Ensure "Yeni Eklenen İçerikler" home row exists right after hero/national
-  const hasRecentRow = store.home_rows.some((r: any) => r && r.id === "row-recent-m3u");
-  if (!hasRecentRow) {
+  // 1. Ensure "Yeni Eklenen İçerikler" home row exists and strictly includes ONLY Series & Movies
+  const recentRow = store.home_rows.find((r: any) => r && r.id === "row-recent-m3u");
+  if (!recentRow) {
     store.home_rows.splice(1, 0, {
       id: "row-recent-m3u",
       title: "Yeni Eklenen İçerikler",
       kind: "row",
       mode: "rule",
       display: "poster",
-      rule: { sort: "newest" },
-      max_items: 24,
+      rule: { categories: ["Series", "Movies"], sort: "newest" },
+      max_items: 40,
       position: 1,
       enabled: true,
     });
     changed = true;
+  } else {
+    const rRule = recentRow.rule || {};
+    const cats = Array.isArray(rRule.categories) ? rRule.categories : [];
+    const hasOnlyVod =
+      cats.length === 2 && cats.includes("Series") && cats.includes("Movies") && !rRule.category;
+    if (!hasOnlyVod || rRule.sort !== "newest") {
+      recentRow.rule = { categories: ["Series", "Movies"], sort: "newest" };
+      recentRow.display = "poster";
+      recentRow.updated_at = now;
+      changed = true;
+    }
   }
 
   for (const s of store.user_streams) {
@@ -352,12 +362,13 @@ export async function normalizeCatalogAndRepairs(syncSql = false): Promise<{
       streamChanged = true;
     }
 
-    // 3. Move linear .m3u8 live cinema & linear series channels out of Movies/Series -> Live TV
+    // 3. Move linear .m3u8 live cinema & linear series channels out of Movies/Series -> Live TV (skip manual_lock)
     const url = String(s.source_url || "").toLowerCase();
     const title = String(s.title || "");
     const isHlsOrRawLive = /\.m3u8(\?|$)/i.test(url) || /:\d{2,5}\/stream\//i.test(url);
     const isCuratedVodId = typeof s.id === "string" && (s.id.startsWith("tr-dizi-") || s.id.startsWith("series-"));
     if (
+      !s.manual_lock &&
       (s.category === "Movies" || s.category === "Series") &&
       (isHlsOrRawLive || LINEAR_CINEMA_RE.test(title)) &&
       !isCuratedVodId &&
@@ -510,7 +521,7 @@ export async function normalizeCatalogAndRepairs(syncSql = false): Promise<{
       },
     ];
     for (const fix of verifiedStreamFixes) {
-      if (!fix.match) continue;
+      if (!fix.match || s.manual_lock) continue;
       if (s.source_url !== fix.primary || s.is_active === false || s.status !== "active") {
         s.source_url = fix.primary;
         if (fix.backups) s.backup_urls = fix.backups;
@@ -547,8 +558,8 @@ export async function normalizeCatalogAndRepairs(syncSql = false): Promise<{
       streamChanged = true;
     }
 
-    // 4c. Fill missing subcategories & verified local/cinema logos on Turkish Live TV channels
-    if (s.category === "Live TV" && !s.is_foreign) {
+    // 4c. Fill missing subcategories & verified local/cinema logos on unlocked Turkish Live TV channels
+    if (!s.manual_lock && s.category === "Live TV" && !s.is_foreign) {
       if (!s.sub_category && /^360\b/i.test(title.trim())) {
         s.sub_category = "Ulusal";
         s.channel_group = "Ulusal";
@@ -633,18 +644,19 @@ export async function normalizeCatalogAndRepairs(syncSql = false): Promise<{
     }
 
     // 7. Retire legacy fake Live TV education stubs (tr-edu-*) replaced by edu-yt-* YouTube VOD lessons
-    if (typeof s.id === "string" && s.id.startsWith("tr-edu-") && s.category === "Live TV") {
+    if (!s.manual_lock && typeof s.id === "string" && s.id.startsWith("tr-edu-") && s.category === "Live TV") {
       retiredIds.push(s.id);
       continue;
     }
 
-    // 7b. Move TRT Belgesel / TRT 2 documentary items out of Eğitim into Belgesel
+    // 7b. Move TRT Belgesel / TRT 2 documentary items out of Eğitim into Belgesel (skip manual_lock)
     const eduHay = `${title} ${String(s.description || "")}`.toLowerCase();
     const isActuallyDocInEdu =
-      (s.id && DOC_MOVED_FROM_EDU_IDS.has(s.id)) ||
-      ((s.sub_category === "Eğitim" || s.channel_group === "Eğitim") &&
-        s.category !== "Live TV" &&
-        /\b(trt\s*belgesel|belgesel|bbc\s*earth|national\s*geographic|documentary|trt\s*2)\b/i.test(eduHay));
+      !s.manual_lock &&
+      ((s.id && DOC_MOVED_FROM_EDU_IDS.has(s.id)) ||
+        ((s.sub_category === "Eğitim" || s.channel_group === "Eğitim") &&
+          s.category !== "Live TV" &&
+          /\b(trt\s*belgesel|belgesel|bbc\s*earth|national\s*geographic|documentary|trt\s*2)\b/i.test(eduHay)));
     if (isActuallyDocInEdu) {
       if (s.sub_category !== "Belgesel" || s.channel_group !== "Belgesel") {
         s.sub_category = "Belgesel";

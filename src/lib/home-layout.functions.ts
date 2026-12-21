@@ -10,6 +10,7 @@ import { rowToStream, SELECT_COLS, type Row, type UserStream } from "@/lib/strea
 
 export type HomeRowRule = {
   category?: string;
+  categories?: string[];
   sub_category?: string;
   country?: string;
   is_foreign?: boolean;
@@ -76,8 +77,80 @@ async function resolveRowItems(db: Db, row: HomeRow, includeInactive = false): P
     return ids.map((id) => byId.get(id)).filter(Boolean).map((r) => rowToStream(r as Row));
   }
   const rule = row.rule || {};
+  const isRecentRow =
+    row.id === "row-recent-m3u" ||
+    row.title.toLowerCase().includes("yeni eklenen");
+  const allowedCategories =
+    Array.isArray(rule.categories) && rule.categories.length > 0
+      ? rule.categories
+      : isRecentRow && !rule.category
+        ? ["Series", "Movies"]
+        : undefined;
+  const maxItems = Math.min(Math.max(row.maxItems, 1), 200);
+  const snippetRe = /fragman|trailer|teaser|\bkesit\b|\bklip\b/i;
+
+  const isCleanRowStream = (r: Row) => {
+    if (snippetRe.test(r.title)) return false;
+    if ((r.source_url || "").includes("ais-dev-huuxdzemgo7ekmtcd74fbq")) return false;
+    if (allowedCategories && !allowedCategories.includes(r.category)) return false;
+    return true;
+  };
+
+  // For multi-category "newest" rows (e.g. Yeni Eklenen İçerikler: Series + Movies),
+  // strictly sort by created_at DESC and ensure both categories are represented when available.
+  if (allowedCategories && allowedCategories.length > 1 && rule.sort === "newest") {
+    const perCatLists = await Promise.all(
+      allowedCategories.map(async (cat) => {
+        let cq = db
+          .from("user_streams")
+          .select(SELECT_COLS)
+          .is("deleted_at", null)
+          .eq("is_active", true)
+          .eq("category", cat);
+        if (rule.sub_category) cq = cq.eq("sub_category", rule.sub_category);
+        if (rule.country) cq = cq.eq("country", rule.country);
+        if (typeof rule.is_foreign === "boolean") cq = cq.eq("is_foreign", rule.is_foreign);
+        if (rule.search) cq = cq.ilike("title", `%${rule.search.replace(/[%_]/g, "")}%`);
+        const { data: catRows } = await cq
+          .order("created_at", { ascending: false })
+          .limit(Math.min(maxItems * 2, 200));
+        return ((catRows ?? []) as Row[]).filter(isCleanRowStream);
+      }),
+    );
+
+    const getTs = (r: Row) => {
+      const rec = r as Row & { created_at?: string | null; published_at?: string | null };
+      return new Date(rec.created_at || rec.published_at || 0).getTime();
+    };
+    const combined = perCatLists
+      .flat()
+      .sort((a, b) => getTs(b) - getTs(a))
+      .slice(0, maxItems);
+    const presentCats = new Set(combined.map((r) => r.category));
+    const nonEmptyLists = perCatLists.filter((l) => l.length > 0);
+
+    if (nonEmptyLists.length > 1 && presentCats.size < nonEmptyLists.length) {
+      const interleaved: Row[] = [];
+      const seenIds = new Set<string>();
+      const maxLen = Math.max(...nonEmptyLists.map((l) => l.length));
+      for (let i = 0; i < maxLen && interleaved.length < maxItems; i++) {
+        for (const list of nonEmptyLists) {
+          const item = list[i];
+          if (item && !seenIds.has(item.id) && interleaved.length < maxItems) {
+            seenIds.add(item.id);
+            interleaved.push(item);
+          }
+        }
+      }
+      return interleaved.map((r) => rowToStream(r));
+    }
+
+    return combined.map((r) => rowToStream(r));
+  }
+
   let q = db.from("user_streams").select(SELECT_COLS).is("deleted_at", null).eq("is_active", true);
   if (rule.category) q = q.eq("category", rule.category);
+  else if (allowedCategories && allowedCategories.length === 1) q = q.eq("category", allowedCategories[0]);
   if (rule.sub_category) q = q.eq("sub_category", rule.sub_category);
   if (rule.country) q = q.eq("country", rule.country);
   if (typeof rule.is_foreign === "boolean") q = q.eq("is_foreign", rule.is_foreign);
@@ -85,13 +158,12 @@ async function resolveRowItems(db: Db, row: HomeRow, includeInactive = false): P
   q =
     rule.sort === "title"
       ? q.order("title", { ascending: true })
-      : q.order("sort_order", { ascending: true }).order("created_at", { ascending: false });
-  const { data } = await q.limit(Math.min(Math.max(row.maxItems, 1) * 2, 300));
-  const snippetRe = /fragman|trailer|teaser|\bkesit\b|\bklip\b/i;
-  const filtered = (data ?? [])
-    .filter((r: Row) => !snippetRe.test(r.title))
-    .slice(0, Math.min(Math.max(row.maxItems, 1), 200));
-  return filtered.map((r: Row) => rowToStream(r));
+      : rule.sort === "newest"
+        ? q.order("created_at", { ascending: false })
+        : q.order("sort_order", { ascending: true }).order("created_at", { ascending: false });
+  const { data } = await q.limit(Math.min(maxItems * 2, 300));
+  const filtered = ((data ?? []) as Row[]).filter(isCleanRowStream).slice(0, maxItems);
+  return filtered.map((r) => rowToStream(r));
 }
 
 /* ------------------------------------------------------------------ */
@@ -168,6 +240,7 @@ export const listHomeRowsAdmin = createServerFn({ method: "GET" })
 const ruleSchema = z
   .object({
     category: z.string().max(40).optional(),
+    categories: z.array(z.string().max(40)).max(10).optional(),
     sub_category: z.string().max(60).optional(),
     country: z.string().max(60).optional(),
     is_foreign: z.boolean().optional(),

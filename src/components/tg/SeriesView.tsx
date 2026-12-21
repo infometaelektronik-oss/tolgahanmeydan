@@ -74,9 +74,13 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
     setShown(60);
   }, [initialOrigin, initialSubFilter]);
 
-  // Get all items in category === "Series"
+  // Get all playable items in category === "Series" (hide dead external preview proxies)
   const seriesStreams = useMemo(() => {
-    return streams.filter((s) => s.category === "Series");
+    return streams.filter(
+      (s) =>
+        s.category === "Series" &&
+        !(s.sourceUrl || "").includes("ais-dev-huuxdzemgo7ekmtcd74fbq"),
+    );
   }, [streams]);
 
   // Filter by origin: all, local (Turkish), foreign, platform

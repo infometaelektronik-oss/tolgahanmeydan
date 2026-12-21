@@ -105,7 +105,6 @@ export function evaluateStoreIntegrity(
 
   let trimmedTitles = 0;
   let restoredLowQuality = 0;
-  let autoQuarantinedDead = 0;
 
   if (autoFix) {
     const nowIso = new Date().toISOString();
@@ -130,24 +129,10 @@ export function evaluateStoreIntegrity(
         restoredLowQuality++;
         mutated = true;
       }
-
-      if (
-        s.manual_lock !== true &&
-        s.is_active !== false &&
-        Number(s.failure_count || 0) >= 3 &&
-        s.status === "dead"
-      ) {
-        s.is_active = false;
-        s.quarantine_reason = "link_health_failed";
-        s.updated_at = nowIso;
-        autoQuarantinedDead++;
-        mutated = true;
-      }
     }
 
     if (trimmedTitles > 0) fixesApplied.push(`${trimmedTitles} başlık boşluğu temizlendi`);
     if (restoredLowQuality > 0) fixesApplied.push(`${restoredLowQuality} yanlış karantina yayını geri açıldı`);
-    if (autoQuarantinedDead > 0) fixesApplied.push(`${autoQuarantinedDead} kesin ölü link (3+ hata) karantinaya alındı`);
   }
 
   let activeStreams = 0;

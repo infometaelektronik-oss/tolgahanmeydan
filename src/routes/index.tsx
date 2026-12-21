@@ -487,7 +487,7 @@ function TGApp() {
   }
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-black text-white">
+    <div className="tg-neon-canvas flex h-screen w-screen flex-col overflow-hidden text-white">
       {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">

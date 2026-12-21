@@ -93,7 +93,7 @@ function getEmptyStore(): DbData {
         kind: "row",
         mode: "rule",
         display: "poster",
-        rule: { sort: "newest" },
+        rule: { categories: ["Series", "Movies"], sort: "newest" },
         max_items: 40,
         position: 2,
         enabled: true,

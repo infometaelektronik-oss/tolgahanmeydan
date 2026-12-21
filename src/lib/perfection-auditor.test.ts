@@ -42,10 +42,10 @@ test("evaluateStoreIntegrity autoFix safely trims titles, restores low_quality q
 
   const fixed = evaluateStoreIntegrity(mockStore, true);
   assert.equal(fixed.mutated, true);
-  assert.equal(fixed.fixesApplied.length, 3);
+  assert.equal(fixed.fixesApplied.length, 2);
   assert.equal(mockStore.user_streams[0].title, "TRT 1 HD");
-  assert.equal(mockStore.user_streams[1].is_active, false);
-  assert.equal(mockStore.user_streams[1].quarantine_reason, "link_health_failed");
+  // Non-destructive guardrail: active dead-flagged streams must NOT be auto-quarantined without admin approval!
+  assert.equal(mockStore.user_streams[1].is_active, true);
   assert.equal(mockStore.user_streams[2].is_active, true);
   assert.equal(mockStore.user_streams[2].quarantine_reason, null);
   // manual_lock must always be respected!

@@ -393,9 +393,22 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           } catch {}
         };
 
+        const getLiveTargetSeconds = () => {
+          if (media.isLive && media.liveSlotStartAt) {
+            const elapsed = Math.max(0, Math.floor((Date.now() - new Date(media.liveSlotStartAt).getTime()) / 1000));
+            if (media.isBreak && Array.isArray(media.breakTrailers) && media.breakTrailers.length > 0) {
+              return elapsed % 30;
+            }
+            return elapsed;
+          }
+          return Math.max(0, Math.floor(ytStartAtRef.current || (media.isLive ? media.liveOffsetSeconds || 0 : 0)));
+        };
+
+        ytDidSeekRef.current = false;
+
         const applyLiveOffsetSeek = (player: any) => {
           if (ytDidSeekRef.current) return;
-          const rawTarget = ytStartAtRef.current || (media.isLive ? media.liveOffsetSeconds || 0 : 0);
+          const rawTarget = getLiveTargetSeconds();
           if (rawTarget <= 0) {
             ytDidSeekRef.current = true;
             return;
@@ -404,7 +417,10 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           if (d > 30) {
             const safeSeek = computeLiveOffsetSeconds(rawTarget, d);
             try {
-              if (safeSeek > 0) player.seekTo(safeSeek, true);
+              const curT = Number(player.getCurrentTime?.() || 0);
+              if (safeSeek > 0 && Math.abs(curT - safeSeek) > 6) {
+                player.seekTo(safeSeek, true);
+              }
               ytDidSeekRef.current = true;
             } catch {}
           }
@@ -492,6 +508,8 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
             ? window.location.origin
             : "https://www.youtube.com";
 
+        const initialYtStart = getLiveTargetSeconds();
+
         ytPlayerRef.current = new YT.Player(targetDiv, {
           width: "100%",
           height: "100%",
@@ -508,6 +526,8 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
             iv_load_policy: 3,
             cc_load_policy: 0,
             enablejsapi: 1,
+            vq: "hd1080",
+            ...(initialYtStart > 0 && initialYtStart < 21600 ? { start: initialYtStart } : {}),
             origin: safeOrigin,
             widget_referrer: safeOrigin,
           },
@@ -697,8 +717,14 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
     let hls: Hls | null = null;
     let disposed = false;
     const isLinearLive = Boolean(media.isLive && !media.channelId);
+    const computedStartOffset =
+      !isLinearLive && media.isLive && media.liveSlotStartAt
+        ? Math.max(0, Math.floor((Date.now() - new Date(media.liveSlotStartAt).getTime()) / 1000))
+        : !isLinearLive && media.isLive && media.liveOffsetSeconds && media.liveOffsetSeconds > 0
+          ? media.liveOffsetSeconds
+          : 0;
     const resumeAt = {
-      t: !isLinearLive && media.isLive && media.liveOffsetSeconds && media.liveOffsetSeconds > 0 ? media.liveOffsetSeconds : 0,
+      t: computedStartOffset,
     };
     const primaryUrl = activePlayableUrl || "";
     if (getYouTubeVideoId(primaryUrl)) return;
@@ -1423,18 +1449,32 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
         </button>
       </div>
 
-      {/* Center play indicator — clicking here toggles play/pause for TG's player */}
-      <div 
-        onClick={() => setPlaying((p) => !p)}
-        className="relative z-10 flex flex-1 items-center justify-center cursor-pointer select-none"
+      {/* Video surface overlay — tap/click wakes controls without pausing; double-click toggles fullscreen */}
+      <div
+        onClick={(e) => {
+          e.stopPropagation();
+          pingUI();
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          void toggleFullscreen();
+        }}
+        className="relative z-10 flex flex-1 items-center justify-center select-none"
       >
-        <div
-          className={`flex h-20 w-20 items-center justify-center rounded-full bg-purple-600/90 text-white shadow-[0_0_80px_rgba(168,85,247,0.8)] transition-all duration-300 sm:h-28 sm:w-28 ${
-            playing ? "scale-0 opacity-0" : "scale-100 opacity-100"
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!playing) setPlaying(true);
+            else pingUI();
+          }}
+          aria-label="Yayını Başlat"
+          className={`flex h-20 w-20 items-center justify-center rounded-full bg-purple-600/90 text-white shadow-[0_0_80px_rgba(168,85,247,0.8)] transition-all duration-300 sm:h-28 sm:w-28 cursor-pointer ${
+            playing ? "scale-0 opacity-0 pointer-events-none" : "scale-100 opacity-100 pointer-events-auto"
           }`}
         >
           <Play className="h-10 w-10 fill-white sm:h-12 sm:w-12" />
-        </div>
+        </button>
       </div>
 
       {/* Stream Error Modal */}

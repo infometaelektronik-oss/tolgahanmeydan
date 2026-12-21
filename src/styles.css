@@ -66,6 +66,34 @@
   .neon-soft {
     box-shadow: 0 0 24px rgba(168, 85, 247, 0.35);
   }
+  .tg-neon-canvas {
+    background:
+      radial-gradient(ellipse 75% 45% at 15% 0%, rgba(126, 34, 206, 0.24), transparent 60%),
+      radial-gradient(ellipse 55% 40% at 90% 10%, rgba(192, 38, 211, 0.14), transparent 55%),
+      radial-gradient(ellipse 65% 40% at 50% 100%, rgba(88, 28, 135, 0.22), transparent 65%),
+      linear-gradient(180deg, #0b0514 0%, #07030d 55%, #050209 100%);
+  }
+  .tg-neon-panel {
+    background: linear-gradient(135deg, rgba(28, 12, 52, 0.88) 0%, rgba(15, 7, 29, 0.92) 55%, rgba(11, 5, 20, 0.96) 100%);
+    border-color: rgba(168, 85, 247, 0.32);
+    box-shadow:
+      0 12px 36px rgba(0, 0, 0, 0.5),
+      0 0 24px rgba(126, 34, 206, 0.16),
+      inset 0 1px 0 rgba(216, 180, 254, 0.16);
+  }
+  @keyframes tg-eq-pulse {
+    0%, 100% { transform: scaleY(0.28); opacity: 0.65; }
+    50% { transform: scaleY(1); opacity: 1; }
+  }
+  .tg-eq-bar {
+    transform-origin: center;
+    animation: tg-eq-pulse 1.15s ease-in-out infinite;
+  }
+  .tg-eq-paused {
+    animation-play-state: paused !important;
+    transform: scaleY(0.22) !important;
+    opacity: 0.35 !important;
+  }
   .scrollbar-hide::-webkit-scrollbar { display: none; }
   .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
   .cv-auto {

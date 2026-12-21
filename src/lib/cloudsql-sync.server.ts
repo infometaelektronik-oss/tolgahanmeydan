@@ -1,8 +1,8 @@
 // SERVER-ONLY: Cloud SQL (PostgreSQL) Hybrid Persistence & Sync Helpers
 // No Vite path aliases — safe for direct Node ESM execution (`node server.ts`).
 
-import { desc, eq, inArray } from "drizzle-orm";
-import { db, isSqlConfigured } from "../db/index.ts";
+import { desc, eq, inArray, isNull } from "drizzle-orm";
+import { db, isSqlConfigured, withSqlRetry } from "../db/index.ts";
 import { adminKvStore, agentRuns, streams, users } from "../db/schema.ts";
 import { loadStore, saveStore } from "../db/native-db.ts";
 
@@ -325,5 +325,116 @@ export async function hydrateKvFromSql(): Promise<number> {
   } catch (err) {
     console.warn("[CloudSQL] hydrateKvFromSql warning:", (err as Error)?.message || err);
     return 0;
+  }
+}
+
+function mapSqlRowToNativeStream(row: any) {
+  return {
+    id: String(row.id),
+    title: String(row.title || "Başlıksız"),
+    normalized_title: row.normalizedTitle ? String(row.normalizedTitle) : String(row.title || "").toLowerCase(),
+    source_url: String(row.sourceUrl || ""),
+    backup_urls: row.backupUrl ? [String(row.backupUrl)] : [],
+    backup_url: row.backupUrl ? String(row.backupUrl) : null,
+    category: String(row.category || "Live TV"),
+    sub_category: row.subCategory ? String(row.subCategory) : null,
+    platform_group: row.platformGroup ? String(row.platformGroup) : null,
+    stream_type: row.streamType ? String(row.streamType) : "HLS",
+    poster_url: row.posterUrl ? String(row.posterUrl) : null,
+    logo_url: row.logoUrl ? String(row.logoUrl) : null,
+    backdrop_url: row.backdropUrl ? String(row.backdropUrl) : null,
+    description: row.description ? String(row.description) : null,
+    channel_group: row.channelGroup ? String(row.channelGroup) : null,
+    country: row.country ? String(row.country) : null,
+    is_foreign: Boolean(row.isForeign),
+    tags: Array.isArray(row.tags) ? row.tags.map(String) : [],
+    is_active: row.isActive !== false,
+    status: row.status ? String(row.status) : "active",
+    quarantine_reason: row.quarantineReason ? String(row.quarantineReason) : null,
+    failure_count: Number(row.failureCount || 0),
+    health_score: Number(row.healthScore ?? 100),
+    manual_lock: Boolean(row.manualLock),
+    sort_order: Number.isFinite(Number(row.sortOrder)) ? Number(row.sortOrder) : 999,
+    referer: row.referer ? String(row.referer) : null,
+    series_title: row.seriesTitle ? String(row.seriesTitle) : null,
+    season: row.season != null ? Number(row.season) : null,
+    episode: row.episode != null ? Number(row.episode) : null,
+    deleted_at: row.deletedAt ? new Date(row.deletedAt).toISOString() : null,
+    created_at: row.createdAt ? new Date(row.createdAt).toISOString() : new Date().toISOString(),
+    updated_at: row.updatedAt ? new Date(row.updatedAt).toISOString() : new Date().toISOString(),
+  };
+}
+
+/**
+ * Non-destructive Cloud SQL -> native-db catalog hydration.
+ * Restores all non-deleted streams (Live TV, Radio, Movies, Series, TV Programs)
+ * from PostgreSQL whenever local data/database.json is missing records.
+ * Never deletes local-only entries.
+ */
+export async function hydrateStreamsFromSql(): Promise<{
+  ok: boolean;
+  sqlCount: number;
+  mergedCount: number;
+  restoredCount: number;
+}> {
+  if (!isSqlConfigured()) {
+    return { ok: false, sqlCount: 0, mergedCount: 0, restoredCount: 0 };
+  }
+  try {
+    const sqlRows = await withSqlRetry(
+      () => db.select().from(streams).where(isNull(streams.deletedAt)),
+      2,
+    );
+    if (!sqlRows.length) {
+      return { ok: true, sqlCount: 0, mergedCount: 0, restoredCount: 0 };
+    }
+
+    const store = loadStore(true);
+    const localList: any[] = Array.isArray(store.user_streams) ? store.user_streams : [];
+    const byId = new Map<string, any>();
+
+    // Keep all existing local records first (never delete anything)
+    for (const item of localList) {
+      if (item?.id) byId.set(String(item.id), item);
+    }
+
+    let restoredCount = 0;
+    for (const row of sqlRows) {
+      const mapped = mapSqlRowToNativeStream(row);
+      const existing = byId.get(mapped.id);
+      if (!existing) {
+        byId.set(mapped.id, mapped);
+        restoredCount++;
+        continue;
+      }
+      // If SQL record is newer or local record lacks logo/backup/metadata, merge non-destructively
+      const sqlUpdated = new Date(mapped.updated_at || 0).getTime();
+      const localUpdated = new Date(existing.updated_at || 0).getTime();
+      if (sqlUpdated > localUpdated && !existing.manual_lock) {
+        byId.set(mapped.id, {
+          ...existing,
+          ...mapped,
+          logo_url: mapped.logo_url || existing.logo_url || null,
+          poster_url: mapped.poster_url || existing.poster_url || null,
+          backdrop_url: mapped.backdrop_url || existing.backdrop_url || null,
+        });
+      }
+    }
+
+    const merged = Array.from(byId.values());
+    if (restoredCount > 0 || merged.length > localList.length) {
+      store.user_streams = merged;
+      saveStore(store);
+    }
+
+    return {
+      ok: true,
+      sqlCount: sqlRows.length,
+      mergedCount: merged.length,
+      restoredCount,
+    };
+  } catch (err) {
+    console.warn("[CloudSQL] hydrateStreamsFromSql warning:", (err as Error)?.message || err);
+    return { ok: false, sqlCount: 0, mergedCount: 0, restoredCount: 0 };
   }
 }
