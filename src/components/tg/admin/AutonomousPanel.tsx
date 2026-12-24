@@ -16,9 +16,21 @@ import {
   Trash2,
   Zap,
 } from "lucide-react";
-import type { SeedRow } from "@/lib/autonomous.functions";
 import { adminJson } from "@/lib/admin-session.client";
 import { clearBootstrapCache } from "@/lib/stream-client";
+
+type SeedRow = {
+  id: string;
+  url: string;
+  hint: string | null;
+  force_category: string | null;
+  priority: number;
+  disabled: boolean;
+  last_scanned_at: string | null;
+  last_error: string | null;
+  success_count: number;
+  failure_count: number;
+};
 
 export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
   const [seeds, setSeeds] = useState<SeedRow[]>([]);

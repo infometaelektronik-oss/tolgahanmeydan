@@ -342,7 +342,8 @@ export const repairSeriesMetadata = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     await assertAdminRole(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { detectSeries } = await import("@/lib/m3u-parser");
+    const { CoreStreamEngineAdapter } = await import("@/core/stream");
+    const adapter = new CoreStreamEngineAdapter();
     const { data } = await supabaseAdmin
       .from("user_streams")
       .select("id,title,channel_group,category,series_title,season,episode")
@@ -351,13 +352,13 @@ export const repairSeriesMetadata = createServerFn({ method: "POST" })
     let fixed = 0;
     for (const row of data || []) {
       const r = row as { id: string; title: string; channel_group: string | null; category: string; series_title: string | null };
-      const det = detectSeries(r.title, r.channel_group || undefined);
-      if (det && (r.category !== "Series" || r.series_title !== det.title)) {
+      const det = adapter.detectSeries(r.title, r.channel_group || undefined);
+      if (det && (r.category !== "Series" || r.series_title !== det.seriesTitle)) {
         await supabaseAdmin
           .from("user_streams")
           .update({
             category: "Series",
-            series_title: det.title,
+            series_title: det.seriesTitle,
             season: det.season,
             episode: det.episode,
           })

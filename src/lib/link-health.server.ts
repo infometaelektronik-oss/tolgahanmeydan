@@ -3,7 +3,7 @@
 
 import { supabaseAdmin } from "../integrations/supabase/client.server.ts";
 import { validatePublicHttpUrl } from "./url-security.server.ts";
-import { fetchUpstreamWithTlsFallback } from "./m3u-vision-agent.server.ts";
+import { fetchUpstreamWithTlsFallback } from "./http-upstream.server.ts";
 
 export type ProbeResult = {
   ok: boolean;

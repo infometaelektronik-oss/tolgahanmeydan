@@ -1,0 +1,92 @@
+name: Auto-Sync Core Stream Engine v2
+
+on:
+  schedule:
+    # Check upstream Stream-Core-Engine-v2 every 6 hours
+    - cron: "0 */6 * * *"
+  repository_dispatch:
+    types:
+      - core-engine-updated
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force sync even if commit SHA matches"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-upstream-engine:
+    name: Sync non-UI engine updates & open verified PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout TG TV Nexora
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+
+      - name: Sync non-UI files from Stream-Core-Engine-v2
+        env:
+          CORE_ENGINE_READ_TOKEN: ${{ secrets.CORE_ENGINE_READ_TOKEN }}
+          FORCE_SYNC: ${{ github.event.inputs.force == 'true' && 'true' || 'false' }}
+        run: node scripts/sync-core-engine.mjs
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            SHORT=$(node -p 'require("./src/core/stream/UPSTREAM_VERSION.json").shortCommit')
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "short_sha=$SHORT" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Clean-room isolation check
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          LEAKS=$(grep -rnE "core/stream/engine" src server.ts \
+            --exclude-dir=engine --exclude-dir=adapter --exclude-dir=node_modules || true)
+          if [ -n "$LEAKS" ]; then
+            echo "ERROR: Isolation violation detected:"
+            echo "$LEAKS"
+            exit 1
+          fi
+
+      - name: Verify typecheck, tests & production build
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Open automated Pull Request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: chore/sync-core-engine-${{ steps.diff.outputs.short_sha }}
+          SHORT: ${{ steps.diff.outputs.short_sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add src/core/stream/engine src/core/stream/UPSTREAM_VERSION.json data/backup
+          git commit -m "chore(core-engine): sync Stream-Core-Engine-v2 @ $SHORT (non-UI only)"
+          git push --force origin "$BRANCH"
+          gh pr create \
+            --title "chore(core-engine): sync Stream-Core-Engine-v2 @ $SHORT" \
+            --body "Automated non-UI sync from Stream-Core-Engine-v2 commit \`$SHORT\`. Isolation check, TypeScript, tests, and production build all passed." \
+            --base main \
+            --head "$BRANCH" \
+            || echo "PR already exists for $BRANCH"

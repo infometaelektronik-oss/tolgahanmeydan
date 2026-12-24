@@ -561,33 +561,33 @@ export const importBackup = createServerFn({ method: "POST" })
     const result = { streams: 0, seeds: 0, rules: 0, layout: 0 };
 
     if (trimmed.includes("#EXTM3U") || trimmed.includes("#EXTINF")) {
-      const { parseM3U } = await import("@/lib/m3u-parser");
+      const { CoreStreamEngineAdapter } = await import("@/core/stream");
       const { classify } = await import("@/lib/media-classifier");
-      const entries = parseM3U(trimmed);
+      const entries = new CoreStreamEngineAdapter().parseM3u(trimmed).entries;
 
       const streamChunks = entries.map((e) => {
         const classified = classify(e.title, e.url, e.groupTitle);
-        const isSeries = Boolean(e.series) || classified.category === "Series";
-        const isMovie = classified.category === "Movies" || e.subCategory === "Sinema";
-        const cat = isMovie ? "Movies" : isSeries ? "Series" : classified.category || "Live TV";
-        const subCat = isMovie ? "Sinema" : isSeries ? "Dizi" : e.subCategory || classified.subCategory || null;
+        const isSeries = Boolean(e.seriesMeta) || e.category === "Series" || classified.category === "Series";
+        const isMovie = e.category === "Movies" || classified.category === "Movies";
+        const cat = isMovie ? "Movies" : isSeries ? "Series" : e.category || classified.category || "Live TV";
+        const subCat = isMovie ? "Sinema" : isSeries ? "Dizi" : classified.subCategory || null;
 
         return {
           title: e.title,
           source_url: e.url,
           category: cat,
           sub_category: subCat,
-          country: classified.country || "Türkiye",
+          country: e.country || classified.country || "Türkiye",
           is_foreign: classified.isForeign ?? false,
-          poster_url: e.tvgLogo || null,
-          logo_url: e.tvgLogo || null,
+          poster_url: e.logoUrl || null,
+          logo_url: e.logoUrl || null,
           description: e.groupTitle ? `Grup: ${e.groupTitle}` : null,
           channel_group: cat === "Movies" ? "Filmler" : cat === "Series" ? "Diziler" : "Ulusal",
           stream_type: e.url.toLowerCase().includes(".mp4") ? "mp4" : "hls",
           is_active: true,
-          series_title: e.series?.title ?? null,
-          season: e.series?.season ?? null,
-          episode: e.series?.episode ?? null,
+          series_title: e.seriesMeta?.seriesTitle ?? null,
+          season: e.seriesMeta?.season ?? null,
+          episode: e.seriesMeta?.episode ?? null,
         };
       });
 

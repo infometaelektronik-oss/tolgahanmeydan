@@ -63,6 +63,7 @@ import { CardManager } from "./admin/CardManager";
 import { EpisodeManager } from "./admin/EpisodeManager";
 import { AutonomousPanel } from "./admin/AutonomousPanel";
 import { RuleEnginePanel } from "./admin/RuleEnginePanel";
+import { MasterProtocolPanel } from "./admin/MasterProtocolPanel";
 import { AuditLogPanel } from "./admin/AuditLogPanel";
 import { RolesPanel } from "./admin/RolesPanel";
 import { TrashPanel } from "./admin/TrashPanel";
@@ -113,6 +114,7 @@ type NavTabId =
   | "logs"
   | "monitor"
   | "rules"
+  | "protocol"
   | "roles"
   | "releases"
   | "gpu"
@@ -146,6 +148,7 @@ const PAGE_META: Record<NavTabId, { title: string; desc: string }> = {
   logs: { title: "Sistem & Güvenlik Logu", desc: "Platformdaki tüm işlem ve güvenlik kayıtlarını takip et." },
   monitor: { title: "Canlı İzleme", desc: "Sistem bileşenlerini ve servis durumlarını izle." },
   rules: { title: "Otomasyon Kuralları", desc: "Otomatik sınıflandırma ve yayın kurallarını yapılandır." },
+  protocol: { title: "Kurallar", desc: "Ana mimari kırmızı çizgiler, 4 aşamalı doğrulama, veri zarfı ve sıfır kesinti dağıtım protokolü." },
   roles: { title: "Roller & Yetkiler", desc: "Yönetici hesaplarını, rolleri ve erişim izinlerini yönet." },
 };
 
@@ -191,6 +194,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: "releases", label: "Çoklu Platform", icon: Download },
       { id: "gpu", label: "GPU Merkezi", icon: Cpu },
       { id: "logs", label: "Sistem Logu", icon: ScrollText },
+      { id: "protocol", label: "Kurallar", icon: ShieldCheck },
       { id: "rules", label: "Otomasyon Kuralları", icon: Database },
       { id: "roles", label: "Roller & Yetkiler", icon: Users },
     ],
@@ -750,6 +754,7 @@ export function AdminSources({
           {tab === "logs" && <AuditLogPanel />}
           {tab === "monitor" && <MonitorPanel />}
           {tab === "rules" && <RuleEnginePanel />}
+          {tab === "protocol" && <MasterProtocolPanel />}
           {tab === "roles" && <RolesPanel />}
 
           {tab === "sources" && (

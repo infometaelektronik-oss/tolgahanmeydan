@@ -32,6 +32,7 @@ COPY --from=builder /app/dist ./dist
 
 # Server entrypoint, compatibility shim, runtime backend modules, data seeds, and packaging templates
 COPY package.json tsconfig.json server.ts server.js ./
+COPY src/core ./src/core
 COPY src/db ./src/db
 COPY src/lib ./src/lib
 COPY src/data ./src/data

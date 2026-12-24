@@ -27,18 +27,24 @@ export function HomeRows({ rows, focusedKey, registerRef, onPlay }: Props) {
   return (
     <div className="mt-8 space-y-10">
       {rows.map((row, ri) => {
-        if (row.items.length === 0) return null;
+        const isRecentRow =
+          row.id === "row-recent-m3u" ||
+          row.title.toLowerCase().includes("yeni eklenen");
+        const visibleItems = isRecentRow
+          ? row.items.filter((s) => s.category === "Series" || s.category === "Movies")
+          : row.items;
+        if (visibleItems.length === 0) return null;
         return (
           <section key={row.id}>
             <div className="mb-3 flex items-center gap-3">
               <div className="h-7 w-1.5 rounded-full bg-gradient-to-b from-purple-500 to-fuchsia-700 md:h-8" />
               <h2 className="text-lg font-black tracking-tight md:text-xl">{row.title}</h2>
               <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white/60">
-                {row.items.length}
+                {visibleItems.length}
               </span>
             </div>
             <div className="-mx-2 flex gap-3 overflow-x-auto px-2 pb-2 scrollbar-hide md:gap-4">
-              {row.items.map((s, i) => {
+              {visibleItems.map((s, i) => {
                 const fk = `card-${ri}-${i}`;
                 const m = streamToMedia(s);
                 if (row.display === "channel") {

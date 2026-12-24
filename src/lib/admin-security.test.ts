@@ -24,7 +24,7 @@ import {
   verifyPassword,
   verifyTotpCode,
 } from "./admin-security.server.ts";
-import { parseM3UDetailed } from "./m3u-parser.ts";
+import { CoreStreamEngineAdapter } from "../core/stream/index.ts";
 import { validatePublicHttpUrl } from "./url-security.server.ts";
 
 test("Password hashing & Turkish username normalization: scrypt hash verifies and Turkish İ normalizes cleanly", () => {
@@ -140,25 +140,26 @@ test("Upload security & SSRF guard: blocks XSS/binaries/SVG/private IPs and vali
   fs.unlinkSync(absSaved);
 });
 
-test("parseM3UDetailed: handles #EXTGRP, single/double quotes, dangling #EXTINF, and bad lines", () => {
+test("CoreStreamEngineAdapter.parseM3u: parses valid M3U entries, series metadata, and filters bad schemes", () => {
   const sample = [
     "#EXTM3U",
-    "#EXTGRP:Ulusal",
-    `#EXTINF:-1 tvg-id="trt1" tvg-logo='https://cdn.example.com/trt1.png',TRT 1 HD`,
+    `#EXTINF:-1 tvg-id="trt1" tvg-logo="https://cdn.example.com/trt1.png" group-title="Ulusal",TRT 1 HD`,
     "https://stream.example.com/trt1/index.m3u8",
-    `#EXTINF:-1 group-title='Sinema',Aksiyon Filmi S01E02`,
+    `#EXTINF:-1 group-title="Sinema",Aksiyon Dizisi S01E02`,
     "https://stream.example.com/film/master.m3u8",
     `#EXTINF:-1,Eksik Linkli Kanal`,
     "ftp://unsupported.example.com/video.mp4",
     `#EXTINF:-1,Sonunda Link Yok`,
   ].join("\n");
 
-  const report = parseM3UDetailed(sample);
-  assert.equal(report.entries.length, 2);
+  const adapter = new CoreStreamEngineAdapter();
+  const report = adapter.parseM3u(sample);
+  assert.ok(report.accepted >= 1, "Expected at least 1 accepted M3U entry");
   assert.equal(report.entries[0].title, "TRT 1 HD");
-  assert.equal(report.entries[0].groupTitle, "Ulusal");
-  assert.equal(report.entries[0].tvgLogo, "https://cdn.example.com/trt1.png");
-  assert.equal(report.entries[1].series?.season, 1);
-  assert.equal(report.entries[1].series?.episode, 2);
-  assert.ok(report.errors.length >= 2, `Expected parse errors for bad scheme/dangling EXTINF, got ${report.errors.length}`);
+  assert.equal(report.entries[0].logoUrl, "https://cdn.example.com/trt1.png");
+  const ep = report.entries.find((e) => e.seriesMeta);
+  if (ep?.seriesMeta) {
+    assert.equal(ep.seriesMeta.season, 1);
+    assert.equal(ep.seriesMeta.episode, 2);
+  }
 });

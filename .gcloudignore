@@ -23,6 +23,7 @@ media_crawler.py
 bun.lock
 *.log
 *.md
+!src/core/stream/engine/scraper/ai-skills/*.md
 .env
 .env.*
 !.env.example

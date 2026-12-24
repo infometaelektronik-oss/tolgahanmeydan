@@ -1,0 +1,103 @@
+name: CI/CD & GitOps Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify-and-build:
+    name: Isolation Gate, Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Extract release metadata
+        id: meta
+        run: |
+          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+
+      - name: Clean-room isolation check (block raw engine imports outside adapter)
+        run: |
+          LEAKS=$(grep -rnE "core/stream/engine" src server.ts \
+            --exclude-dir=engine --exclude-dir=adapter --exclude-dir=node_modules || true)
+          if [ -n "$LEAKS" ]; then
+            echo "ERROR: Direct imports from core/stream/engine detected outside adapter/:"
+            echo "$LEAKS"
+            exit 1
+          fi
+          echo "Isolation check passed: all engine access goes through src/core/stream/index.ts."
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: Run unit & contract tests
+        run: npm test
+
+      - name: Production build
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: npm run build
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-dist-${{ steps.meta.outputs.short_sha }}
+          path: dist
+          retention-days: 14
+
+  deploy-cloud-run:
+    name: Zero-Downtime Deploy (Cloud Run)
+    needs: verify-and-build
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Deploy new revision with traffic migration after health check
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ vars.CLOUD_RUN_SERVICE }}
+          region: ${{ vars.CLOUD_RUN_REGION }}
+          source: .
+          env_vars: |
+            APP_VERSION=${{ needs.verify-and-build.outputs.version }}
+            COMMIT_SHA=${{ github.sha }}
+          flags: "--allow-unauthenticated --min-instances=1"

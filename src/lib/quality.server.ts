@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { loadStore, saveStore } from "../db/native-db.ts";
 import { upsertStreamsBatchToSql } from "./cloudsql-sync.server.ts";
-import { fetchUpstreamWithTlsFallback } from "./m3u-vision-agent.server.ts";
+import { fetchUpstreamWithTlsFallback } from "./http-upstream.server.ts";
 
 const execFileAsync = promisify(execFile);
 

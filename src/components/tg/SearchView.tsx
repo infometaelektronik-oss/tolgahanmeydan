@@ -16,6 +16,11 @@ type Props = {
   setGenre: (g: string) => void;
 };
 
+// Strictly VOD-only categories allowed in the Search tab (no Live TV channels, no foreign broadcasts, no Radio).
+const ALLOWED_SEARCH_CATEGORIES = new Set(["Movies", "Series", "TV Programs"]);
+const EXCLUDED_SEARCH_GENRES = new Set(["Canlı TV", "Radyo"]);
+const SNIPPET_RE = /fragman|trailer|teaser|\bkesit\b|\bklip\b/i;
+
 // Minimal subset of the Web Speech API we use.
 type SpeechRec = {
   lang: string;
@@ -47,7 +52,37 @@ export function SearchView({
   genre,
   setGenre,
 }: Props) {
-  const all = useMemo(() => streams.map(streamToMedia), [streams]);
+  const searchGenres = useMemo(
+    () => GENRES.filter((g) => !EXCLUDED_SEARCH_GENRES.has(g)),
+    [],
+  );
+
+  // Reset genre automatically if it was previously set to an excluded live category.
+  useEffect(() => {
+    if (EXCLUDED_SEARCH_GENRES.has(genre)) {
+      setGenre("Tümü");
+    }
+  }, [genre, setGenre]);
+
+  const all = useMemo(() => {
+    return streams
+      .filter((s) => {
+        if (!ALLOWED_SEARCH_CATEGORIES.has(s.category)) return false;
+        const url = String(s.sourceUrl || "");
+        if (url.includes("ais-dev-huuxdzemgo7ekmtcd74fbq")) return false;
+        if (/\.m3u8(\?|$)/i.test(url)) return false;
+        if (SNIPPET_RE.test(s.title || "")) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const aForeign = a.isForeign ? 1 : 0;
+        const bForeign = b.isForeign ? 1 : 0;
+        if (aForeign !== bForeign) return aForeign - bForeign;
+        return (a.sortOrder ?? 999) - (b.sortOrder ?? 999);
+      })
+      .map(streamToMedia);
+  }, [streams]);
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     const gLower = genre.toLowerCase();
@@ -71,10 +106,9 @@ export function SearchView({
         (m.description || "").toLowerCase().includes(gLower) ||
         (gLower === "eğitim" &&
           /\beba\b|e[gğ]itim|trt\s*eba|akademi|bilim|satran[çc]/i.test(hay)) ||
-        (gLower === "canlı tv" && (m.genre === "Canlı TV" || Boolean(m.isLive))) ||
-        (gLower === "radyo" && (m.genre === "Radyo" || /radyo|fm\b/i.test(m.genre))) ||
         (gLower === "tv programı" &&
           (m.genre === "TV Programları" ||
+            m.genre === "TV Programı" ||
             /program|yarışma|belgesel|müge|masterchef|survivor/i.test(hay)));
       return matchesQ && matchesG;
     });
@@ -120,39 +154,44 @@ export function SearchView({
 
   return (
     <div className="space-y-6 pb-12">
-      {/* VIP Cyber Search Banner Bar with Integrated Search Input */}
-      <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/70 via-teal-950/50 to-black p-6 shadow-2xl backdrop-blur-xl">
+      {/* Neon Violet Search Banner Bar with Integrated Search Input */}
+      <div className="tg-neon-panel rounded-3xl border p-5 sm:p-6 backdrop-blur-xl">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 shadow-[0_0_20px_rgba(52,211,153,0.6)] shrink-0 border border-emerald-300/40">
-              <Search className="h-6 w-6 text-black stroke-[2.5]" />
+            <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl border border-purple-400/50 bg-[#0b0416] p-1.5 shadow-[0_0_24px_rgba(168,85,247,0.5)]">
+              <img
+                src="/assets/nav-icons/search.png"
+                alt=""
+                aria-hidden="true"
+                className="h-full w-full rounded-xl object-cover scale-108"
+              />
             </div>
             <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-xl font-black text-white sm:text-2xl md:text-3xl tracking-tight uppercase">
-                  Akıllı İçerik Arama Motoru
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-xl font-black tracking-tight text-white sm:text-2xl md:text-3xl uppercase">
+                  Akıllı İçerik Arama
                 </h1>
-                <span className="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-black uppercase tracking-wider text-emerald-300 border border-emerald-500/40">
+                <span className="rounded-lg border border-fuchsia-400/40 bg-purple-500/25 px-3 py-1 text-xs font-black uppercase tracking-wider text-purple-100 tabular-nums">
                   {results.length} Sonuç
                 </span>
               </div>
-              <p className="mt-1 text-xs text-white/70 sm:text-sm">
-                Tüm yerli diziler, filmler, canlı kanallar ve radyo istasyonları arasında anında veya sesli arama yapın.
+              <p className="mt-1 text-xs text-purple-100/75 sm:text-sm">
+                Yalnızca diziler, filmler ve TV programları arasında anında veya sesli arama yapın.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Integrated 3D Search Bar */}
+        {/* Integrated Search Bar */}
         <div className="mt-5 flex items-center gap-3">
           <div
-            className={`flex flex-1 items-center gap-3 rounded-2xl border-2 px-5 py-3.5 backdrop-blur transition-all ${
+            className={`flex flex-1 items-center gap-3 rounded-2xl border px-5 py-3.5 backdrop-blur transition-all ${
               focusedKey === "search-input"
-                ? "neon-ring border-emerald-400 bg-emerald-950/40 shadow-[0_0_20px_rgba(52,211,153,0.4)]"
-                : "border-white/15 bg-black/50 hover:border-white/30"
+                ? "neon-ring border-fuchsia-400 bg-purple-950/55 shadow-[0_0_24px_rgba(192,132,252,0.45)]"
+                : "border-purple-400/30 bg-[#0b0416]/80 hover:border-purple-400/55"
             }`}
           >
-            <Search className="h-6 w-6 text-emerald-400 shrink-0" />
+            <Search className="h-5 w-5 shrink-0 text-fuchsia-300" />
             <input
               ref={(el) => registerRef("search-input", el)}
               data-focus-key="search-input"
@@ -161,8 +200,8 @@ export function SearchView({
                 setQuery(e.target.value);
                 setVirtualQ(e.target.value);
               }}
-              placeholder="Dizi, film, kanal veya tür ara… (örn: Kurtlar Vadisi, GORA, TRT, Komedi)"
-              className="w-full bg-transparent text-lg md:text-xl font-semibold text-white placeholder:text-white/40 outline-none"
+              placeholder="Dizi, film veya program ara… (örn: Kurtlar Vadisi, GORA, Komedi)"
+              className="w-full bg-transparent text-base font-semibold text-white placeholder:text-purple-200/40 outline-none md:text-lg"
             />
             {speechSupported && (
               <button
@@ -171,24 +210,24 @@ export function SearchView({
                 tabIndex={-1}
                 onClick={toggleVoice}
                 title={listening ? "Dinleme durduruluyor" : "Sesli ara"}
-                className={`flex h-11 w-11 items-center justify-center rounded-xl transition ${
+                className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
                   listening
-                    ? "badge-new-pulse text-white bg-red-600"
+                    ? "badge-new-pulse border-red-400 bg-red-600 text-white"
                     : focusedKey === "search-mic"
-                      ? "neon-ring scale-105 bg-emerald-500 text-black"
-                      : "bg-white/10 text-emerald-200 hover:bg-emerald-600/40 hover:text-white"
+                      ? "neon-ring scale-105 border-fuchsia-300 bg-purple-600 text-white"
+                      : "border-purple-400/25 bg-purple-950/50 text-purple-200 hover:border-fuchsia-400 hover:bg-purple-800/60 hover:text-white"
                 }`}
               >
-                {listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </button>
             )}
           </div>
         </div>
       </div>
 
-      {/* Genre filter */}
-      <div className="mb-8 flex flex-wrap gap-3">
-        {GENRES.map((g, i) => {
+      {/* Genre filter (VOD genres only — no Live TV / Radio) */}
+      <div className="mb-8 flex flex-wrap gap-2">
+        {searchGenres.map((g, i) => {
           const isFocused = focusedKey === `genre-${i}`;
           const isActive = genre === g;
           return (
@@ -198,12 +237,12 @@ export function SearchView({
               data-focus-key={`genre-${i}`}
               tabIndex={-1}
               onClick={() => setGenre(g)}
-              className={`rounded-full px-5 py-2.5 text-sm font-bold uppercase tracking-wider outline-none transition-all duration-150 ${
+              className={`rounded-xl border px-4 py-2 text-xs font-bold uppercase tracking-wider outline-none transition-all duration-150 ${
                 isFocused
-                  ? "neon-ring scale-105 bg-purple-600 text-white"
+                  ? "neon-ring scale-105 border-fuchsia-300 bg-purple-600 text-white"
                   : isActive
-                    ? "bg-purple-500/30 text-purple-100 ring-1 ring-purple-400/50"
-                    : "bg-white/5 text-white/60 hover:text-white"
+                    ? "border-fuchsia-300/70 bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-[0_0_16px_rgba(168,85,247,0.45)]"
+                    : "border-purple-500/20 bg-purple-950/30 text-purple-100/75 hover:border-purple-400/45 hover:bg-purple-900/40 hover:text-white"
               }`}
             >
               {g}
@@ -214,10 +253,10 @@ export function SearchView({
 
       {/* Result grid */}
       {results.length === 0 ? (
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-16 text-center">
+        <div className="rounded-3xl border border-purple-500/25 bg-purple-950/20 p-16 text-center">
           <div className="text-2xl font-black text-white">Sonuç bulunamadı</div>
-          <div className="mt-2 text-white/60">
-            "{virtualQ || query}" için "{genre}" türünde eşleşme yok.
+          <div className="mt-2 text-purple-200/70">
+            &quot;{virtualQ || query}&quot; için &quot;{genre}&quot; türünde eşleşme yok.
           </div>
         </div>
       ) : (
@@ -237,7 +276,7 @@ export function SearchView({
           {results.length > shown && (
             <button
               onClick={() => setShown((n) => n + 60)}
-              className="mt-6 w-full rounded-2xl bg-white/10 px-5 py-3.5 text-sm font-black text-white transition hover:bg-white/15"
+              className="mt-6 w-full rounded-2xl border border-purple-500/30 bg-purple-950/35 px-5 py-3.5 text-sm font-black text-purple-100 transition hover:border-purple-400/50 hover:bg-purple-900/45"
             >
               Daha fazla göster ({results.length - shown} sonuç daha)
             </button>

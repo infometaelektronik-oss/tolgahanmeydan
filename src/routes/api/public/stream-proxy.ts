@@ -114,8 +114,8 @@ async function proxy(request: Request, method: "GET" | "HEAD"): Promise<Response
 }
 
 async function getProxyUserAgent(): Promise<string> {
-  const { pickUserAgent } = await import("@/lib/scraper-fetch.server");
-  return pickUserAgent();
+  const { CoreStreamEngineAdapter } = await import("@/core/stream");
+  return new CoreStreamEngineAdapter().pickUserAgent();
 }
 
 function rewriteM3U(text: string, base: URL, referer?: string): string {

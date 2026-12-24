@@ -18,8 +18,9 @@ export const runSelfHealing = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdminRole(context.supabase, context.userId);
-    const { runSelfHeal } = await import("@/lib/self-heal.server");
-    return runSelfHeal();
+    const { getCoreStreamEngine } = await import("@/core/stream");
+    const engine = await getCoreStreamEngine();
+    return engine.runSelfHeal();
   });
 
 /* 4. Mükerrer İçerik Birleştirici */
@@ -27,8 +28,9 @@ export const runDeduplication = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertAdminRole(context.supabase, context.userId);
-    const { runDedupe } = await import("@/lib/self-heal.server");
-    return runDedupe();
+    const { getCoreStreamEngine } = await import("@/core/stream");
+    const engine = await getCoreStreamEngine();
+    return engine.runSelfHeal({ dryRun: false });
   });
 
 /* 6. Kalite metrikleri + otomatik filtreleme */

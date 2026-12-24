@@ -6,7 +6,7 @@
 
 import { loadStore } from "../db/native-db.ts";
 import { logAudit } from "./audit.server.ts";
-import { recordSystemNotification } from "./autonomous-agents.server.ts";
+import { recordSystemNotification } from "./notifications.server.ts";
 
 export type SpeedTestResult = {
   ok: boolean;
