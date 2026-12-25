@@ -253,15 +253,17 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
     if (isM3u8 && Hls.isSupported()) {
       hls = new Hls({
         enableWorker: true,
-        lowLatencyMode: true,
-        fragLoadingMaxRetry: 3,
-        manifestLoadingMaxRetry: 1,
-        levelLoadingMaxRetry: 2,
-        manifestLoadingTimeOut: 6000,
-        levelLoadingTimeOut: 6000,
-        fragLoadingTimeOut: 8000,
+        lowLatencyMode: false,
+        fragLoadingMaxRetry: 4,
+        manifestLoadingMaxRetry: 2,
+        levelLoadingMaxRetry: 3,
+        manifestLoadingTimeOut: 10000,
+        levelLoadingTimeOut: 10000,
+        fragLoadingTimeOut: 12000,
         maxBufferLength: 30,
         maxMaxBufferLength: 60,
+        liveSyncDurationCount: 4,
+        liveMaxLatencyDurationCount: 12,
       });
       hlsRef.current = hls;
 
@@ -517,12 +519,14 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
   };
 
   const [playingChannel, setPlayingChannel] = useState<TGChannelInfo | null>(null);
+  const [openingChannelId, setOpeningChannelId] = useState<TGChannelId | null>(null);
   const [showEpg, setShowEpg] = useState(false);
 
   const [lockNotice, setLockNotice] = useState<{ title: string; time: string; mode: "past" | "future" } | null>(null);
 
   const handlePlayChannel = async (ch: TGChannelInfo) => {
     setActiveChannelId(ch.id);
+    setOpeningChannelId(ch.id);
     const nowMs = Date.now();
     const preloaded = overviewMapRef.current.get(ch.id);
     let candidate =
@@ -532,23 +536,33 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
           ? current
           : null;
 
-    if (!candidate) {
-      try {
-        const res = await customerFetch(`/api/public/tgtv/current?channelId=${encodeURIComponent(ch.id)}`);
-        if (res.ok) {
-          const fresh = (await res.json()) as CurrentBroadcast;
-          if (fresh?.item) {
-            candidate = fresh;
-            overviewMapRef.current.set(ch.id, fresh);
-            setCurrent(fresh);
+    try {
+      if (!candidate) {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 3500);
+        try {
+          const res = await customerFetch(`/api/public/tgtv/current?channelId=${encodeURIComponent(ch.id)}`, {
+            signal: controller.signal,
+          });
+          if (res.ok) {
+            const fresh = (await res.json()) as CurrentBroadcast;
+            if (fresh?.item) {
+              candidate = fresh;
+              overviewMapRef.current.set(ch.id, fresh);
+              setCurrent(fresh);
+            }
           }
+        } catch {
+          // timeout or network error — fall back cleanly to channel fallbackStreamUrl below
+        } finally {
+          window.clearTimeout(timer);
         }
-      } catch {
-        // fall back to async load below
+        void loadChannelData(ch.id);
+      } else {
+        setCurrent(candidate);
       }
-      void loadChannelData(ch.id);
-    } else {
-      setCurrent(candidate);
+    } finally {
+      setOpeningChannelId((prev) => (prev === ch.id ? null : prev));
     }
 
     const activeItem = candidate?.item;
@@ -751,6 +765,11 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
                 {/* Active Indicator Top Glow */}
                 {isSelected && (
                   <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-purple-400 via-fuchsia-400 to-pink-400 rounded-t-2xl" />
+                )}
+                {openingChannelId === ch.id && (
+                  <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-black/55 backdrop-blur-sm">
+                    <span className="h-6 w-6 animate-spin rounded-full border-2 border-fuchsia-400 border-t-transparent" />
+                  </div>
                 )}
 
                 <div className="flex flex-1 items-center justify-center w-full overflow-hidden py-1">

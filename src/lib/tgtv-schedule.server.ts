@@ -2,6 +2,7 @@ import { loadStore, saveStore } from "../db/native-db.ts";
 import { TG_CHANNELS, type TGChannelId } from "./tg-tv-channels.ts";
 import {
   generateScheduleRowsForChannel,
+  getBreakPoolForChannel,
   getChannelPool,
   TG_BRAND_LOGO,
   type BreakTrailer,
@@ -23,13 +24,22 @@ export function ensureChannelScheduleSync(channelIdInput?: string | null) {
     .filter((r: any) => r.channel_id === channelId && String(r.end_at || "") >= nowIso)
     .sort((a: any, b: any) => String(a.start_at).localeCompare(String(b.start_at)));
 
-  const hasBreakSlots = existing.some((r: any) => Boolean(r.is_break));
+  const breakRows = existing.filter((r: any) => Boolean(r.is_break)).slice(0, 6);
+  const hasBreakSlots = breakRows.length > 0;
   const coversNow = existing.some((r: any) => r.start_at <= nowIso && r.end_at >= nowIso);
   const poolUrls = new Set(getChannelPool(channelId).map((p) => p.stream_url));
+  const allowedBreakUrls = new Set(getBreakPoolForChannel(channelId).map((p) => p.streamUrl));
   const nonBreakRows = existing.filter((r: any) => !r.is_break).slice(0, 6);
   const poolSynced = nonBreakRows.length > 0 && nonBreakRows.every((r: any) => poolUrls.has(r.stream_url));
+  const breaksSynced =
+    breakRows.length > 0 &&
+    breakRows.every((r: any) => {
+      const trailers = Array.isArray(r.break_trailers) ? r.break_trailers : [];
+      if (trailers.length === 0) return allowedBreakUrls.has(r.stream_url);
+      return trailers.every((t: any) => allowedBreakUrls.has(t.streamUrl));
+    });
 
-  if (existing.length >= 10 && hasBreakSlots && coversNow && poolSynced) {
+  if (existing.length >= 10 && hasBreakSlots && coversNow && poolSynced && breaksSynced) {
     return store.tg_tv_schedule.filter((r: any) => r.channel_id === channelId);
   }
 

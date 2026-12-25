@@ -47,10 +47,10 @@ export function TVProgramsView({ focusedKey, registerRef, onPick, streams }: Pro
     if (selectedCat === "Tümü") return programs;
     return programs.filter((p) => {
       const hay = `${p.subLabel} ${p.stream.description || ""}`.toLowerCase();
-      if (selectedCat === "Yarışma") return hay.includes("yarışma");
-      if (selectedCat === "Gündüz Kuşağı") return hay.includes("gündüz");
-      if (selectedCat === "Komedi & Show") return hay.includes("komedi") || hay.includes("show") || hay.includes("skeç");
-      if (selectedCat === "Sohbet & Yemek") return hay.includes("sohbet") || hay.includes("kültür") || hay.includes("yemek") || hay.includes("mutfa");
+      if (selectedCat === "Yarışma") return hay.includes("yarışma") || hay.includes("reality");
+      if (selectedCat === "Gündüz Kuşağı") return hay.includes("gündüz") || hay.includes("talk show");
+      if (selectedCat === "Komedi & Show") return hay.includes("komedi") || hay.includes("show") || hay.includes("skeç") || hay.includes("talk");
+      if (selectedCat === "Sohbet & Yemek") return hay.includes("sohbet") || hay.includes("talk") || hay.includes("kültür") || hay.includes("yemek") || hay.includes("mutfa");
       return true;
     });
   }, [programs, selectedCat]);

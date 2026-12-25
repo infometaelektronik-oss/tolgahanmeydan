@@ -164,6 +164,7 @@ try {
       copyFileSafe(path.join(srcBackup, name), path.join(backupDest, name));
     }
   }
+  copyFileSafe(path.join(tmpDir, "yerli_arsiv.txt"), path.join(backupDest, "yerli_arsiv.txt"));
 
   const meta = {
     repository: REPO_URL,

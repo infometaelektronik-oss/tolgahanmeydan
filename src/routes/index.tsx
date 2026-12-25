@@ -427,6 +427,7 @@ function TGApp() {
             streamId: m.streamId,
             category: m.genre,
             subCategory: m.subCategory,
+            channelId: m.channelId,
           }),
         });
         const json = await res.json();

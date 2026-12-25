@@ -13,18 +13,26 @@ import {
   type CrawlRequest,
   type CrawlSummary,
   type EngineEpgSyncSummary,
+  type EngineSchedulerStatus,
+  type EngineYouTubeSearchResult,
+  type ForumCrawlSummary,
   type HealSummary,
   type M3uParsedEntry,
   type M3uParseSummary,
   type MasterEngineSummary,
+  type NomosPolicyDecision,
+  type PosterBackfillSummary,
   type ProxySummary,
   type ProxyVerifySummary,
   type SeriesMeta,
   type StreamEngineStatus,
+  type StreamFormatDetection,
   type StreamOpenRequest,
   type StreamSession,
   type StreamStateEvent,
   type StreamValidationSummary,
+  type TurkishVodWorkerSummary,
+  type TvBroStatusSummary,
   type VodUpgradeSummary,
 } from "../contracts/StreamModels.ts";
 import { StreamLifecycleManager } from "../lifecycle/StreamLifecycleManager.ts";
@@ -48,6 +56,14 @@ import { upgradeLowResVodStreamsInDb } from "../engine/scraper/vod-quality.serve
 import { syncEpg } from "../engine/scraper/epg.server.ts";
 import { cleanAllCategoriesAndChannels } from "../engine/clean-all-categories.ts";
 import { detectDRM } from "../engine/CORE_STREAM_AUTONOMOUS_MASTER.ts";
+import { getActiveSchedulerStatus, getAutonomousVodHeartbeat, getConfiguredIntervals } from "../engine/scraper/scheduler.server.ts";
+import { backfillMissingVodPosters, inheritSeriesPostersFromDb } from "../engine/scraper/poster-resolver.server.ts";
+import { getVodOverviewData, runVodWorker } from "../engine/scraper/turkish-media-crawler.server.ts";
+import { getTvBroEngineStatus } from "../engine/scraper/tvbro-agent.server.ts";
+import { runForumCrawler } from "../engine/scraper/forum-crawler.server.ts";
+import { acceptVideo, searchYouTube } from "../engine/scraper/youtube.server.ts";
+import { evaluateAutonomousAction, NOMOS_ZERO_DELETE_POLICY } from "../engine/scraper/nomos-guard.ts";
+import { detectStreamType, isPrivateOrLoopback } from "../engine/utils/streamDetector.ts";
 
 type StateListener = (event: StreamStateEvent) => void;
 
@@ -693,6 +709,157 @@ export class CoreStreamEngineAdapter implements IStreamEngineAdapter {
     }
   }
 
+  public getSchedulerStatus(): EngineSchedulerStatus {
+    try {
+      const sched = getActiveSchedulerStatus() as unknown as Record<string, unknown>;
+      const hb = getAutonomousVodHeartbeat() as unknown as Record<string, unknown>;
+      const intervals = getConfiguredIntervals() as unknown as Record<string, number>;
+      return {
+        active: Boolean(sched?.active ?? sched?.started ?? false),
+        running: Boolean(hb?.running ?? false),
+        lastHeartbeatAt: typeof hb?.lastRunAt === "string" ? hb.lastRunAt : typeof hb?.updatedAt === "string" ? hb.updatedAt : undefined,
+        intervals,
+        summary: { scheduler: sched, heartbeat: hb },
+      };
+    } catch {
+      return { active: false, running: false };
+    }
+  }
+
+  public async backfillMissingPosters(limit = 50): Promise<PosterBackfillSummary> {
+    this.lifecycle.assertReady();
+    try {
+      const inheritedSeriesPosters = Number(inheritSeriesPostersFromDb() || 0);
+      const res = await backfillMissingVodPosters(Math.min(Math.max(limit, 1), 200));
+      const rec = (res || {}) as unknown as Record<string, unknown>;
+      const resolvedCount = Number(rec.updated || rec.resolved || rec.fixed || 0);
+      return {
+        ok: true,
+        inheritedSeriesPosters,
+        resolvedCount,
+        message: `Poster backfill completed (inherited: ${inheritedSeriesPosters}, resolved: ${resolvedCount}).`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        inheritedSeriesPosters: 0,
+        resolvedCount: 0,
+        message: err instanceof Error ? err.message : "Poster backfill failed.",
+      };
+    }
+  }
+
+  public async runTurkishVodWorker(batchSize = 10): Promise<TurkishVodWorkerSummary> {
+    this.lifecycle.assertReady();
+    try {
+      const res = await runVodWorker(Math.min(Math.max(batchSize, 1), 50));
+      const rec = (res || {}) as unknown as Record<string, unknown>;
+      const overview = getVodOverviewData() as unknown as Record<string, unknown>;
+      return {
+        ok: true,
+        processed: Number(rec.processed || rec.checked || 0),
+        added: Number(rec.added || rec.inserted || 0),
+        overview,
+        message: "Turkish media VOD worker pass completed.",
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        processed: 0,
+        added: 0,
+        message: err instanceof Error ? err.message : "Turkish VOD worker failed.",
+      };
+    }
+  }
+
+  public getTvBroStatus(): TvBroStatusSummary {
+    try {
+      const raw = getTvBroEngineStatus() as unknown as Record<string, unknown>;
+      return {
+        available: true,
+        playwrightAvailable: Boolean(raw?.playwrightAvailable ?? raw?.playwright ?? false),
+        details: raw || {},
+      };
+    } catch {
+      return { available: false, playwrightAvailable: false, details: {} };
+    }
+  }
+
+  public async runForumCrawl(opts: { maxSites?: number } = {}): Promise<ForumCrawlSummary> {
+    this.lifecycle.assertReady();
+    if (!this.config.enableCrawler) {
+      return { ok: false, discovered: 0, message: "Crawler disabled in config." };
+    }
+    try {
+      const res = await runForumCrawler({ maxSites: Math.min(Math.max(opts.maxSites ?? 2, 1), 10) } as any);
+      const rec = (res || {}) as unknown as Record<string, unknown>;
+      const discovered = Number(rec.added || rec.discovered || rec.found || 0);
+      return {
+        ok: true,
+        discovered,
+        message: `Forum crawl completed (discovered: ${discovered}).`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        discovered: 0,
+        message: err instanceof Error ? err.message : "Forum crawl failed.",
+      };
+    }
+  }
+
+  public async searchEngineYouTube(query: string): Promise<EngineYouTubeSearchResult[]> {
+    this.lifecycle.assertReady();
+    const q = String(query || "").trim();
+    if (!q) return [];
+    try {
+      const items = await searchYouTube(q);
+      return (items || []).slice(0, 20).map((v) => {
+        const rec = v as unknown as Record<string, unknown>;
+        const videoId = String(rec.id || rec.videoId || "");
+        return {
+          videoId,
+          title: String(rec.title || ""),
+          url: String(rec.url || (videoId ? `https://www.youtube.com/watch?v=${videoId}` : "")),
+          durationSeconds: typeof rec.durationSec === "number" ? rec.durationSec : typeof rec.durationSeconds === "number" ? rec.durationSeconds : undefined,
+          channel: typeof rec.channel === "string" ? rec.channel : undefined,
+          acceptedAsMovie: acceptVideo(v, "movie"),
+          acceptedAsSeries: acceptVideo(v, "series"),
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  public evaluateNomosPolicy(action: string): NomosPolicyDecision {
+    try {
+      const decision = evaluateAutonomousAction(action as any);
+      return {
+        action: String(action || ""),
+        allowed: Boolean(decision?.allowed),
+        zeroDeleteEnforced: Boolean(NOMOS_ZERO_DELETE_POLICY),
+        reason: String(decision?.reason || ""),
+      };
+    } catch {
+      return {
+        action: String(action || ""),
+        allowed: false,
+        zeroDeleteEnforced: true,
+        reason: "NOMOS guard blocked unknown action.",
+      };
+    }
+  }
+
+  public detectStreamFormat(url: string, contentType = ""): StreamFormatDetection {
+    const cleanUrl = String(url || "").trim();
+    return {
+      url: cleanUrl,
+      privateOrLoopback: isPrivateOrLoopback(cleanUrl),
+      detectedType: String(detectStreamType(cleanUrl, contentType)),
+    };
+  }
+
   public async getEngineStatus(): Promise<StreamEngineStatus> {
     let aiProviders: string[] = [];
     try {
@@ -721,6 +888,13 @@ export class CoreStreamEngineAdapter implements IStreamEngineAdapter {
         epgSync: true,
         scheduler: true,
         categorySanitization: true,
+        posterResolver: true,
+        turkishMediaCrawler: true,
+        tvBroAgent: true,
+        forumCrawler: true,
+        youtubeSearch: true,
+        nomosGuard: true,
+        streamDetector: true,
       },
       aiProvidersConfigured: aiProviders,
     };

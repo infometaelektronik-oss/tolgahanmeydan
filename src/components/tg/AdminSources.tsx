@@ -342,6 +342,13 @@ export function AdminSources({
     return { group: "Genel & Satış", label: "Sade Ana Ekran" };
   }, [tab]);
 
+  const userInitials = useMemo(() => {
+    const raw = (adminUser || "TY").trim();
+    const parts = raw.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return raw.slice(0, 2).toUpperCase() || "TY";
+  }, [adminUser]);
+
   const submitQuickAdd = async () => {
     setError(null);
     if (!form.title.trim() || !form.streamUrl.trim()) {
@@ -390,13 +397,6 @@ export function AdminSources({
       />
     );
   }
-
-  const userInitials = useMemo(() => {
-    const raw = (adminUser || "TY").trim();
-    const parts = raw.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    return raw.slice(0, 2).toUpperCase() || "TY";
-  }, [adminUser]);
 
   const quarantinedCount = overview?.kpis.quarantinedStreams ?? 0;
   const brokenCount = overview?.kpis.brokenMarkedCount ?? 0;

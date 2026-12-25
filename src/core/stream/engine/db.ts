@@ -323,6 +323,7 @@ function openAndInitDb(dbPath: string): DatabaseSync {
 export function getDbPath(): string {
   const custom = process.env.CORE_STREAM_DB_PATH?.trim();
   if (custom) {
+    if (custom === ":memory:") return ":memory:";
     return path.isAbsolute(custom) ? custom : path.resolve(process.cwd(), custom);
   }
   return path.join(path.resolve(process.cwd(), "data"), "core-stream-engine.sqlite");

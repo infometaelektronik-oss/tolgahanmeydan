@@ -19,23 +19,113 @@ export type ChannelPoolEntry = {
 export const TG_BRAND_LOGO = "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png";
 export const BREAK_DURATION_MS = 120_000;
 
-export const TRAILER_BREAK_POOL: BreakTrailer[] = [
+export const YERLI_SINEMA_BREAK_POOL: BreakTrailer[] = [
+  {
+    title: "G.O.R.A. — Yerli Sinema Fragmanı",
+    streamUrl: "https://www.youtube.com/watch?v=pAEKFiaDW0Q",
+    posterUrl: "/assets/posters/tr-film-gora.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Hokkabaz — Yerli Sinema Tanıtımı",
+    streamUrl: "https://www.youtube.com/watch?v=d5N_tbdMNCQ",
+    posterUrl: "/assets/posters/tr-film-hokkabaz.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Organize İşler — Türk Sineması Fragmanı",
+    streamUrl: "https://www.youtube.com/watch?v=RdKMrwIh5PY",
+    posterUrl: "/assets/posters/tr-film-organize-isler.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Ölümlü Dünya — Sinema Kuşağı Tanıtımı",
+    streamUrl: "https://www.youtube.com/watch?v=XFaL90oIN5o",
+    posterUrl: "/assets/posters/tr-film-olumlu-dunya.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Babam ve Oğlum — Özel Film Fragmanı",
+    streamUrl: "https://www.youtube.com/watch?v=_hBUgycpATk",
+    posterUrl: "/assets/posters/tr-film-babam-ve-oglum.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Vizontele — Yerli Sinema Klasiği",
+    streamUrl: "https://www.youtube.com/watch?v=UdFhgigP-Kg",
+    posterUrl: "/assets/posters/tr-film-vizontele.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Ayla — Özel Gösterim Fragmanı",
+    streamUrl: "https://www.youtube.com/watch?v=0Fl6TAyNJNQ",
+    posterUrl: "/assets/posters/tr-film-ayla.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Nefes: Vatan Sağolsun — Sinema Tanıtımı",
+    streamUrl: "https://www.youtube.com/watch?v=nIhe80yqbm8",
+    posterUrl: "/assets/posters/tr-film-nefes.jpg",
+    durationSeconds: 30,
+  },
+];
+
+export const YESILCAM_BREAK_POOL: BreakTrailer[] = [
+  {
+    title: "Hababam Sınıfı — Yeşilçam Tanıtımı",
+    streamUrl: "https://www.youtube.com/watch?v=hf2-8MRPGu8",
+    posterUrl: "/assets/posters/tr-film-hababam-sinifi.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Tosun Paşa — Yeşilçam Klasiği Fragmanı",
+    streamUrl: "https://www.youtube.com/watch?v=ZvXzoYwm-GU",
+    posterUrl: "/assets/posters/tr-film-tosun-pasa.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Süt Kardeşler — Yeşilçam Tanıtımı",
+    streamUrl: "https://www.youtube.com/watch?v=KRy20M7uQM4",
+    posterUrl: "/assets/posters/tr-film-sut-kardesler.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Şabanoğlu Şaban — Yeşilçam Fragmanı",
+    streamUrl: "https://www.youtube.com/watch?v=ZDoLID8feBU",
+    posterUrl: "/assets/posters/tr-film-sabano-saban.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Neşeli Günler — Yeşilçam Klasiği",
+    streamUrl: "https://www.youtube.com/watch?v=lxeKZU0VsyY",
+    posterUrl: "/assets/posters/tr-film-neseli-gunler.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Kibar Feyzo — Yeşilçam Tanıtımı",
+    streamUrl: "https://www.youtube.com/watch?v=stOXnCPxOws",
+    posterUrl: "/assets/posters/tr-film-kibar-feyzo.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Çöpçüler Kralı — Yeşilçam Fragmanı",
+    streamUrl: "https://www.youtube.com/watch?v=xs9XUjHvZsM",
+    posterUrl: "/assets/posters/tr-film-copculer-krali.jpg",
+    durationSeconds: 30,
+  },
+  {
+    title: "Şekerpare — Yeşilçam Klasiği",
+    streamUrl: "https://www.youtube.com/watch?v=Z36c3fDqvJY",
+    posterUrl: "/assets/posters/tr-film-sekerpare.jpg",
+    durationSeconds: 30,
+  },
+];
+
+export const YABANCI_SINEMA_BREAK_POOL: BreakTrailer[] = [
   {
     title: "Interstellar — Sinema Tanıtımı",
     streamUrl: "https://www.youtube.com/watch?v=zSWdZVtXT7E",
     posterUrl: "/assets/posters/movie-interstellar.jpg",
-    durationSeconds: 30,
-  },
-  {
-    title: "İnci Taneleri — Özel Dizi Tanıtımı",
-    streamUrl: "https://www.youtube.com/watch?v=_WnhZhZGPLE",
-    posterUrl: "/assets/posters/tr-dizi-inci-taneleri.jpg",
-    durationSeconds: 30,
-  },
-  {
-    title: "G.O.R.A. — Kültür Sinema Tanıtımı",
-    streamUrl: "https://www.youtube.com/watch?v=pAEKFiaDW0Q",
-    posterUrl: "/assets/posters/tr-film-gora.jpg",
     durationSeconds: 30,
   },
   {
@@ -51,23 +141,19 @@ export const TRAILER_BREAK_POOL: BreakTrailer[] = [
     durationSeconds: 30,
   },
   {
-    title: "Kızılcık Şerbeti — Dizi Kuşağı Tanıtımı",
-    streamUrl: "https://www.youtube.com/watch?v=X_yBRarj8lE",
-    posterUrl: "/assets/posters/tr-dizi-kizilcik-serbeti.jpg",
-    durationSeconds: 30,
-  },
-  {
     title: "Gladiator — Epik Sinema Kuşağı",
     streamUrl: "https://www.youtube.com/watch?v=owK1qxDselE",
     posterUrl: "/assets/posters/movie-gladiator.jpg",
     durationSeconds: 30,
   },
-  {
-    title: "Ayla — Özel Gösterim Tanıtımı",
-    streamUrl: "https://www.youtube.com/watch?v=0Fl6TAyNJNQ",
-    posterUrl: "/assets/posters/tr-film-ayla.jpg",
-    durationSeconds: 30,
-  },
+];
+
+export const TRAILER_BREAK_POOL: BreakTrailer[] = [
+  ...YABANCI_SINEMA_BREAK_POOL,
+  YERLI_SINEMA_BREAK_POOL[0],
+  YERLI_SINEMA_BREAK_POOL[2],
+  YERLI_SINEMA_BREAK_POOL[6],
+  YESILCAM_BREAK_POOL[0],
 ];
 
 export const KIDS_BREAK_POOL: BreakTrailer[] = [
@@ -948,8 +1034,16 @@ export function getChannelPool(channelId: TGChannelId): ChannelPoolEntry[] {
   ];
 }
 
+export function getBreakPoolForChannel(channelId?: TGChannelId): BreakTrailer[] {
+  if (channelId === "tgtv-cocuk") return KIDS_BREAK_POOL;
+  if (channelId === "tgtv-sinema2") return YERLI_SINEMA_BREAK_POOL;
+  if (channelId === "tgtv-yesilcam") return YESILCAM_BREAK_POOL;
+  if (channelId === "tgtv-sinema") return YABANCI_SINEMA_BREAK_POOL;
+  return TRAILER_BREAK_POOL;
+}
+
 export function buildBreakTrailers(slotIndex: number, channelId?: TGChannelId): BreakTrailer[] {
-  const pool = channelId === "tgtv-cocuk" ? KIDS_BREAK_POOL : TRAILER_BREAK_POOL;
+  const pool = getBreakPoolForChannel(channelId);
   const result: BreakTrailer[] = [];
   for (let i = 0; i < 4; i++) {
     result.push(pool[(slotIndex * 3 + i) % pool.length]);

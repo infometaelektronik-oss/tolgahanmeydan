@@ -160,6 +160,13 @@ export interface StreamEngineStatus {
     epgSync: boolean;
     scheduler: boolean;
     categorySanitization: boolean;
+    posterResolver: boolean;
+    turkishMediaCrawler: boolean;
+    tvBroAgent: boolean;
+    forumCrawler: boolean;
+    youtubeSearch: boolean;
+    nomosGuard: boolean;
+    streamDetector: boolean;
   };
   aiProvidersConfigured: string[];
 }
@@ -240,3 +247,60 @@ export interface CategorySanitizeSummary {
   message: string;
 }
 
+export interface EngineSchedulerStatus {
+  active: boolean;
+  running: boolean;
+  lastHeartbeatAt?: string;
+  intervals?: Record<string, number>;
+  summary?: Record<string, unknown>;
+}
+
+export interface PosterBackfillSummary {
+  ok: boolean;
+  inheritedSeriesPosters: number;
+  resolvedCount: number;
+  message: string;
+}
+
+export interface TurkishVodWorkerSummary {
+  ok: boolean;
+  processed: number;
+  added: number;
+  overview?: Record<string, unknown>;
+  message: string;
+}
+
+export interface TvBroStatusSummary {
+  available: boolean;
+  playwrightAvailable: boolean;
+  details: Record<string, unknown>;
+}
+
+export interface ForumCrawlSummary {
+  ok: boolean;
+  discovered: number;
+  message: string;
+}
+
+export interface EngineYouTubeSearchResult {
+  videoId: string;
+  title: string;
+  url: string;
+  durationSeconds?: number;
+  channel?: string;
+  acceptedAsMovie: boolean;
+  acceptedAsSeries: boolean;
+}
+
+export interface NomosPolicyDecision {
+  action: string;
+  allowed: boolean;
+  zeroDeleteEnforced: boolean;
+  reason: string;
+}
+
+export interface StreamFormatDetection {
+  url: string;
+  privateOrLoopback: boolean;
+  detectedType: string;
+}

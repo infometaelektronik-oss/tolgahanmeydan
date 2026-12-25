@@ -2290,6 +2290,88 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
     }
   });
 
+  app.get("/api/core-engine/scheduler/status", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const engine = await getCoreStreamEngine();
+      res.json({ ok: true, ...engine.getSchedulerStatus() });
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "Zamanlayıcı durumu alınamadı." });
+    }
+  });
+
+  app.post("/api/core-engine/posters/backfill", requireAdminMiddleware, async (req, res) => {
+    try {
+      const engine = await getCoreStreamEngine();
+      const limit = Math.min(200, Math.max(1, Number(req.body?.limit) || 50));
+      res.json(await engine.backfillMissingPosters(limit));
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "Afiş doldurma başarısız." });
+    }
+  });
+
+  app.post("/api/core-engine/turkish-vod/run", requireAdminMiddleware, async (req, res) => {
+    try {
+      const engine = await getCoreStreamEngine();
+      const batchSize = Math.min(50, Math.max(1, Number(req.body?.batchSize) || 10));
+      res.json(await engine.runTurkishVodWorker(batchSize));
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "Yerli VOD tarayıcısı başarısız." });
+    }
+  });
+
+  app.get("/api/core-engine/tvbro/status", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const engine = await getCoreStreamEngine();
+      res.json({ ok: true, ...engine.getTvBroStatus() });
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "TV-Bro durumu alınamadı." });
+    }
+  });
+
+  app.post("/api/core-engine/forum/crawl", requireAdminMiddleware, async (req, res) => {
+    try {
+      const engine = await getCoreStreamEngine();
+      const maxSites = Math.min(10, Math.max(1, Number(req.body?.maxSites) || 2));
+      res.json(await engine.runForumCrawl({ maxSites }));
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "Forum taraması başarısız." });
+    }
+  });
+
+  app.post("/api/core-engine/youtube/search", requireAdminMiddleware, async (req, res) => {
+    try {
+      const q = String(req.body?.query || "").trim();
+      if (!q) return res.status(400).json({ ok: false, error: "Arama sorgusu gerekli." });
+      const engine = await getCoreStreamEngine();
+      const items = await engine.searchEngineYouTube(q);
+      res.json({ ok: true, count: items.length, items });
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "YouTube motor araması başarısız." });
+    }
+  });
+
+  app.post("/api/core-engine/nomos/evaluate", requireAdminMiddleware, async (req, res) => {
+    try {
+      const action = String(req.body?.action || "").trim();
+      const engine = await getCoreStreamEngine();
+      res.json({ ok: true, ...engine.evaluateNomosPolicy(action) });
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "NOMOS kontrolü başarısız." });
+    }
+  });
+
+  app.post("/api/core-engine/detect-format", requireAdminMiddleware, async (req, res) => {
+    try {
+      const url = String(req.body?.url || "").trim();
+      const contentType = typeof req.body?.contentType === "string" ? req.body.contentType : "";
+      if (!url) return res.status(400).json({ ok: false, error: "URL gerekli." });
+      const engine = await getCoreStreamEngine();
+      res.json({ ok: true, ...engine.detectStreamFormat(url, contentType) });
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || "Format tespiti başarısız." });
+    }
+  });
+
   // Master Protocol v2.0.0 ("Kurallar") Endpoints (Admin protected)
   const buildProtectedResourcesList = () => {
     const store = loadStore(false);

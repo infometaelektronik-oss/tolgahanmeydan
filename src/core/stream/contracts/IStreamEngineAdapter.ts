@@ -8,18 +8,26 @@ import type {
   CrawlRequest,
   CrawlSummary,
   EngineEpgSyncSummary,
+  EngineSchedulerStatus,
+  EngineYouTubeSearchResult,
+  ForumCrawlSummary,
   HealSummary,
   M3uParseSummary,
   MasterEngineSummary,
+  NomosPolicyDecision,
+  PosterBackfillSummary,
   ProxySummary,
   ProxyVerifySummary,
   SeriesMeta,
+  StreamFormatDetection,
   StreamOpenRequest,
   StreamSession,
   StreamState,
   StreamStateEvent,
   StreamValidationSummary,
   StreamEngineStatus,
+  TurkishVodWorkerSummary,
+  TvBroStatusSummary,
   VodUpgradeSummary,
 } from "../contracts/StreamModels.ts";
 
@@ -54,5 +62,13 @@ export interface IStreamEngineAdapter {
   runVodQualityUpgrade(limit?: number): Promise<VodUpgradeSummary>;
   syncEngineEpg(limitPerSource?: number): Promise<EngineEpgSyncSummary>;
   runCategorySanitization(): Promise<CategorySanitizeSummary>;
+  getSchedulerStatus(): EngineSchedulerStatus;
+  backfillMissingPosters(limit?: number): Promise<PosterBackfillSummary>;
+  runTurkishVodWorker(batchSize?: number): Promise<TurkishVodWorkerSummary>;
+  getTvBroStatus(): TvBroStatusSummary;
+  runForumCrawl(opts?: { maxSites?: number }): Promise<ForumCrawlSummary>;
+  searchEngineYouTube(query: string): Promise<EngineYouTubeSearchResult[]>;
+  evaluateNomosPolicy(action: string): NomosPolicyDecision;
+  detectStreamFormat(url: string, contentType?: string): StreamFormatDetection;
   getEngineStatus(): Promise<StreamEngineStatus>;
 }

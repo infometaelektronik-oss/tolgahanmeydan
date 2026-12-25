@@ -165,5 +165,30 @@ test("CoreStreamEngineAdapter parseM3u filters blocked hosts, detects series, re
     (err: unknown) => err instanceof StreamEngineError && err.code === StreamErrorCode.INVALID_SOURCE,
   );
 
+  // Newly wired non-UI Core Stream Engine capabilities
+  assert.equal(status.capabilities.posterResolver, true);
+  assert.equal(status.capabilities.turkishMediaCrawler, true);
+  assert.equal(status.capabilities.tvBroAgent, true);
+  assert.equal(status.capabilities.forumCrawler, true);
+  assert.equal(status.capabilities.youtubeSearch, true);
+  assert.equal(status.capabilities.nomosGuard, true);
+  assert.equal(status.capabilities.streamDetector, true);
+
+  const sched = adapter.getSchedulerStatus();
+  assert.equal(typeof sched.active, "boolean");
+
+  const tvbro = adapter.getTvBroStatus();
+  assert.equal(tvbro.available, true);
+
+  const nomos = adapter.evaluateNomosPolicy("DELETE_STREAM");
+  assert.equal(nomos.zeroDeleteEnforced, true);
+
+  const hlsDet = adapter.detectStreamFormat("https://cdn.example.com/live/master.m3u8");
+  assert.equal(hlsDet.privateOrLoopback, false);
+  assert.ok(hlsDet.detectedType.length > 0);
+
+  const ssrfDet = adapter.detectStreamFormat("http://127.0.0.1:8080/internal.m3u8");
+  assert.equal(ssrfDet.privateOrLoopback, true);
+
   await adapter.dispose();
 });

@@ -787,21 +787,21 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           abrEwmaDefaultEstimate: 10_000_000,
           abrEwmaFastLive: 3.0,
           abrEwmaSlowLive: 9.0,
-          fragLoadingMaxRetry: isDirectAttempt ? 1 : 4,
+          fragLoadingMaxRetry: isDirectAttempt ? 2 : 5,
           fragLoadingRetryDelay: 350,
-          fragLoadingTimeOut: isDirectAttempt ? 4_500 : 12_000,
-          manifestLoadingMaxRetry: isDirectAttempt ? 1 : 3,
+          fragLoadingTimeOut: isDirectAttempt ? 5_000 : 12_000,
+          manifestLoadingMaxRetry: isDirectAttempt ? 2 : 3,
           manifestLoadingRetryDelay: 350,
-          manifestLoadingTimeOut: isDirectAttempt ? 3_500 : 8_000,
-          levelLoadingMaxRetry: isDirectAttempt ? 1 : 3,
+          manifestLoadingTimeOut: isDirectAttempt ? 4_500 : 8_000,
+          levelLoadingMaxRetry: isDirectAttempt ? 2 : 3,
           levelLoadingRetryDelay: 350,
           levelLoadingTimeOut: 8_000,
-          maxBufferLength: isLinearLive ? 24 : 30,
-          maxMaxBufferLength: isLinearLive ? 45 : 60,
-          backBufferLength: isLinearLive ? 10 : 20,
-          liveSyncDurationCount: 3,
-          liveMaxLatencyDurationCount: 8,
-          liveBackBufferLength: 10,
+          maxBufferLength: 30,
+          maxMaxBufferLength: isLinearLive ? 60 : 60,
+          backBufferLength: isLinearLive ? 15 : 20,
+          liveSyncDurationCount: 4,
+          liveMaxLatencyDurationCount: 12,
+          liveBackBufferLength: 15,
         });
         hlsRef.current = hls;
         hls.loadSource(source);
@@ -842,13 +842,13 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
             }
             if (bestIdx >= 0) {
               hls.startLevel = bestIdx;
-              hls.currentLevel = bestIdx;
-              hls.nextLoadLevel = bestIdx;
+              hls.currentLevel = -1; // Keep ABR enabled so live TV never freezes on bandwidth dips
               setCurrentHeight(allLevels[bestIdx]?.height || 1080);
             } else if (heights[0]) {
               const highestIdx = allLevels.findIndex((l) => l.height === heights[0]);
               if (highestIdx >= 0) {
                 hls.startLevel = highestIdx;
+                hls.currentLevel = -1;
                 setCurrentHeight(heights[0]);
               }
             }
