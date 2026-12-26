@@ -54,67 +54,6 @@ const SERIES_GROUP_SECTIONS: { id: string; subFilterTarget: ChannelFilter; title
   { id: "tod", subFilterTarget: "TOD", title: "TOD Dizileri", match: (s) => /\btod\b/i.test(`${s.channelGroup || ""} ${s.subCategory || ""}`) },
 ];
 
-function normalizeSeriesKey(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/\s*[-–—:]?\s*s\d{1,2}\s*e\d{1,3}.*$/i, "")
-    .replace(/\s*[-–—:]?\s*\d{1,2}\s*\.\s*sezon.*$/i, "")
-    .replace(/\s*[-–—:]?\s*\d{1,3}\s*\.\s*bölüm.*$/i, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function getStreamSeriesTitle(s: UserStream): string {
-  if (s.seriesTitle && s.seriesTitle.trim()) return s.seriesTitle.trim();
-  return s.title
-    .replace(/\s*[-–—:]?\s*s\d{1,2}\s*e\d{1,3}.*$/i, "")
-    .replace(/\s*[-–—:]?\s*\d{1,2}\s*\.\s*sezon.*$/i, "")
-    .replace(/\s*[-–—:]?\s*\d{1,3}\s*\.\s*bölüm.*$/i, "")
-    .trim();
-}
-
-function groupSeriesStreams(items: UserStream[]): { representative: UserStream; title: string; key: string; episodes: UserStream[] }[] {
-  const map = new Map<string, { title: string; episodes: UserStream[] }>();
-  for (const s of items) {
-    const title = getStreamSeriesTitle(s) || s.title;
-    const key = normalizeSeriesKey(title);
-    if (!key) continue;
-    const existing = map.get(key);
-    if (existing) {
-      existing.episodes.push(s);
-    } else {
-      map.set(key, { title, episodes: [s] });
-    }
-  }
-  return Array.from(map.entries()).map(([key, bucket]) => {
-    const sorted = [...bucket.episodes].sort((a, b) => {
-      const sa = Number(a.season || 1);
-      const sb = Number(b.season || 1);
-      if (sa !== sb) return sa - sb;
-      return Number(a.episode || 1) - Number(b.episode || 1);
-    });
-    const bestPoster = sorted.find((e) => e.posterUrl && !e.posterUrl.includes("Neon_Krom")) || sorted[0];
-    const rep: UserStream = {
-      ...sorted[0],
-      title: bucket.title,
-      seriesTitle: bucket.title,
-      posterUrl: bestPoster?.posterUrl || sorted[0].posterUrl,
-      description: sorted.find((e) => e.description && e.description.length > 20)?.description || sorted[0].description,
-    };
-    return { representative: rep, title: bucket.title, key, episodes: sorted };
-  });
-}
-
-function toGroupedMedia(group: { representative: UserStream; title: string; episodes: UserStream[] }): Media {
-  const base = streamToMedia(group.representative);
-  return {
-    ...base,
-    title: group.title,
-    seriesTitle: group.title,
-    duration: group.episodes.length > 1 ? `${group.episodes.length} Bölüm` : base.duration,
-  };
-}
-
 export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrichment, initialOrigin = "all", initialSubFilter = "Tümü" }: Props) {
   const [origin, setOrigin] = useState<OriginFilter>(initialOrigin);
   const [selectedSubFilter, setSelectedSubFilter] = useState<ChannelFilter>(initialSubFilter);
@@ -135,35 +74,10 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
     setShown(60);
   }, [initialOrigin, initialSubFilter]);
 
-  // Get all playable items in category === "Series" (hide dead external preview proxies)
+  // Get all items in category === "Series"
   const seriesStreams = useMemo(() => {
-    return streams.filter(
-      (s) =>
-        s.category === "Series" &&
-        !(s.sourceUrl || "").includes("ais-dev-huuxdzemgo7ekmtcd74fbq"),
-    );
+    return streams.filter((s) => s.category === "Series");
   }, [streams]);
-
-  // Index all real episodes by normalized series key so the modal always shows real episodes
-  const realEpisodesByKey = useMemo(() => {
-    const map = new Map<string, UserStream[]>();
-    for (const s of seriesStreams) {
-      const key = normalizeSeriesKey(getStreamSeriesTitle(s));
-      if (!key) continue;
-      const list = map.get(key) || [];
-      list.push(s);
-      map.set(key, list);
-    }
-    for (const [, list] of map) {
-      list.sort((a, b) => {
-        const sa = Number(a.season || 1);
-        const sb = Number(b.season || 1);
-        if (sa !== sb) return sa - sb;
-        return Number(a.episode || 1) - Number(b.episode || 1);
-      });
-    }
-    return map;
-  }, [seriesStreams]);
 
   // Filter by origin: all, local (Turkish), foreign, platform
   const originFiltered = useMemo(() => {
@@ -179,50 +93,51 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
     });
   }, [seriesStreams, origin]);
 
-  // Sub-filter by specific channel / network / platform and group episodes into unique series cards
+  // Sub-filter by specific channel / network / platform
   const finalFiltered = useMemo(() => {
-    const matching =
-      selectedSubFilter === "Tümü"
-        ? originFiltered
-        : originFiltered.filter((s) => {
-            const grp = (s.channelGroup || "").toLowerCase();
-            const sub = (s.subCategory || "").toLowerCase();
-            const target = selectedSubFilter.toLowerCase();
+    if (selectedSubFilter === "Tümü") {
+      return originFiltered.map(streamToMedia);
+    }
 
-            if (target === "now") {
-              return grp.includes("now") || grp.includes("fox") || sub.includes("now") || sub.includes("fox");
-            }
-            if (target === "efsaneler") {
-              return grp.includes("efsane") || sub.includes("efsane");
-            }
-            if (target === "yabancı dizi") {
-              return grp.includes("yabancı") || sub.includes("yabancı") || Boolean(s.isForeign && !/netflix|hbo|disney/i.test(`${grp} ${sub}`));
-            }
-            if (target === "netflix") {
-              return grp.includes("netflix") || sub.includes("netflix");
-            }
-            if (target === "hbo") {
-              return grp.includes("hbo") || sub.includes("hbo");
-            }
-            if (target === "tabii tv" || target === "tabii") {
-              return grp.includes("tabii") || sub.includes("tabii");
-            }
-            if (target === "blutv") {
-              return grp.includes("blutv") || sub.includes("blutv");
-            }
-            if (target === "disney+" || target === "disney") {
-              return grp.includes("disney") || sub.includes("disney");
-            }
-            if (target === "gain") {
-              return grp.includes("gain") || sub.includes("gain") || grp.includes("gaİn") || sub.includes("gaİn");
-            }
-            if (target === "tod") {
-              return /\btod\b/i.test(grp) || /\btod\b/i.test(sub);
-            }
-            return grp.includes(target) || sub.includes(target);
-          });
+    return originFiltered
+      .filter((s) => {
+        const grp = (s.channelGroup || "").toLowerCase();
+        const sub = (s.subCategory || "").toLowerCase();
+        const target = selectedSubFilter.toLowerCase();
 
-    return groupSeriesStreams(matching).map(toGroupedMedia);
+        if (target === "now") {
+          return grp.includes("now") || grp.includes("fox") || sub.includes("now") || sub.includes("fox");
+        }
+        if (target === "efsaneler") {
+          return grp.includes("efsane") || sub.includes("efsane");
+        }
+        if (target === "yabancı dizi") {
+          return grp.includes("yabancı") || sub.includes("yabancı") || Boolean(s.isForeign && !/netflix|hbo|disney/i.test(`${grp} ${sub}`));
+        }
+        if (target === "netflix") {
+          return grp.includes("netflix") || sub.includes("netflix");
+        }
+        if (target === "hbo") {
+          return grp.includes("hbo") || sub.includes("hbo");
+        }
+        if (target === "tabii tv" || target === "tabii") {
+          return grp.includes("tabii") || sub.includes("tabii");
+        }
+        if (target === "blutv") {
+          return grp.includes("blutv") || sub.includes("blutv");
+        }
+        if (target === "disney+" || target === "disney") {
+          return grp.includes("disney") || sub.includes("disney");
+        }
+        if (target === "gain") {
+          return grp.includes("gain") || sub.includes("gain") || grp.includes("gaİn") || sub.includes("gaİn");
+        }
+        if (target === "tod") {
+          return /\btod\b/i.test(grp) || /\btod\b/i.test(sub);
+        }
+        return grp.includes(target) || sub.includes(target);
+      })
+      .map(streamToMedia);
   }, [originFiltered, selectedSubFilter]);
 
   const groupedSections = useMemo(() => {
@@ -236,12 +151,12 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
         }
         return false;
       });
-      return { id: sec.id, subFilterTarget: sec.subFilterTarget, title: sec.title, items: groupSeriesStreams(matched).map(toGroupedMedia) };
+      return { id: sec.id, subFilterTarget: sec.subFilterTarget, title: sec.title, items: matched.map(streamToMedia) };
     }).filter((sec) => sec.items.length > 0);
 
-    const remaining = originFiltered.filter((s) => !usedIds.has(s.id));
+    const remaining = originFiltered.filter((s) => !usedIds.has(s.id)).map(streamToMedia);
     if (remaining.length > 0) {
-      sections.push({ id: "diger", subFilterTarget: "Tümü" as ChannelFilter, title: "Diğer Diziler", items: groupSeriesStreams(remaining).map(toGroupedMedia) });
+      sections.push({ id: "diger", subFilterTarget: "Tümü" as ChannelFilter, title: "Diğer Diziler", items: remaining });
     }
     return sections;
   }, [originFiltered]);
@@ -252,10 +167,9 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
     setActiveSeriesModal(m);
   };
 
-  const handlePlayEpisode = (series: Media, episode: SeriesEpisode & { streamId?: string }) => {
+  const handlePlayEpisode = (series: Media, episode: SeriesEpisode) => {
     const episodeMedia: Media = {
       ...series,
-      streamId: episode.streamId || series.streamId,
       title: `${series.title} — ${episode.title}`,
       description: episode.description,
       video: episode.videoUrl,
@@ -524,38 +438,12 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
             {/* Episode List */}
             {(() => {
               void episodesVersion;
-              const modalKey = normalizeSeriesKey(activeSeriesModal.seriesTitle || activeSeriesModal.title);
-              const realRows = realEpisodesByKey.get(modalKey) || [];
-              const realEpisodes: (SeriesEpisode & { streamId?: string })[] = realRows.map((row, idx) => {
-                const sNum = Number(row.season || 1);
-                const eNum = Number(row.episode || idx + 1);
-                const cleanedTitle = (row.title || "").replace(activeSeriesModal.title, "").replace(/^[\s\-–—:]+/, "").trim();
-                const epTitle = cleanedTitle || `${sNum}. Sezon ${eNum}. Bölüm`;
-                return {
-                  id: row.id,
-                  seriesId: activeSeriesModal.id,
-                  streamId: row.id,
-                  episodeNumber: eNum,
-                  seasonNumber: sNum,
-                  title: epTitle,
-                  description: row.description || `${activeSeriesModal.title} — ${epTitle}`,
-                  durationMinutes: 45,
-                  videoUrl: row.sourceUrl,
-                  thumbnailUrl: row.posterUrl || activeSeriesModal.poster,
-                  airDate: row.releaseYear ? String(row.releaseYear) : undefined,
-                };
-              });
-              const staticEpisodes = getEpisodesForSeries(
+              const allEpisodes = getEpisodesForSeries(
                 activeSeriesModal.id,
                 activeSeriesModal.title,
                 activeSeriesModal.video,
                 activeSeriesModal.poster
               );
-              const seenUrls = new Set(realEpisodes.map((e) => e.videoUrl));
-              const allEpisodes: (SeriesEpisode & { streamId?: string })[] = [
-                ...realEpisodes,
-                ...staticEpisodes.filter((e) => e.videoUrl && !seenUrls.has(e.videoUrl)),
-              ];
               const pageSize = 30;
               const totalPages = Math.max(1, Math.ceil(allEpisodes.length / pageSize));
               const safePage = Math.min(episodePage, totalPages - 1);

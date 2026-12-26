@@ -134,12 +134,7 @@ export function LiveTV({ focusedKey, registerRef, onPick, streams, onNavigate, c
   );
 
   const allUserLive = useMemo(
-    () =>
-      streams.filter(
-        (s) =>
-          s.category === "Live TV" &&
-          !(s.sourceUrl || "").includes("ais-dev-huuxdzemgo7ekmtcd74fbq"),
-      ),
+    () => streams.filter((s) => s.category === "Live TV"),
     [streams]
   );
 

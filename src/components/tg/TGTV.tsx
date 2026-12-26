@@ -253,17 +253,15 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
     if (isM3u8 && Hls.isSupported()) {
       hls = new Hls({
         enableWorker: true,
-        lowLatencyMode: false,
-        fragLoadingMaxRetry: 4,
-        manifestLoadingMaxRetry: 2,
-        levelLoadingMaxRetry: 3,
-        manifestLoadingTimeOut: 10000,
-        levelLoadingTimeOut: 10000,
-        fragLoadingTimeOut: 12000,
+        lowLatencyMode: true,
+        fragLoadingMaxRetry: 3,
+        manifestLoadingMaxRetry: 1,
+        levelLoadingMaxRetry: 2,
+        manifestLoadingTimeOut: 6000,
+        levelLoadingTimeOut: 6000,
+        fragLoadingTimeOut: 8000,
         maxBufferLength: 30,
         maxMaxBufferLength: 60,
-        liveSyncDurationCount: 4,
-        liveMaxLatencyDurationCount: 12,
       });
       hlsRef.current = hls;
 
@@ -329,41 +327,19 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
     if (!isYouTube || !ytVideoId) return;
     let destroyed = false;
     let didSeek = false;
-    const computeInlineElapsed = () => {
-      if (current?.item?.startAt) {
-        const elapsed = Math.max(0, Math.floor((Date.now() - new Date(current.item.startAt).getTime()) / 1000));
-        if (current.item.isBreak && Array.isArray(current.item.breakTrailers) && current.item.breakTrailers.length > 0) {
-          return elapsed % 30;
-        }
-        return elapsed;
-      }
-      return Math.floor(inlineOffsetRef.current || 0);
-    };
+    const rawOffset = Math.floor(inlineOffsetRef.current || 0);
 
     const applySeek = (player: any) => {
-      const liveElapsed = computeInlineElapsed();
-      if (didSeek || liveElapsed <= 0) {
-        if (liveElapsed <= 0) didSeek = true;
+      if (didSeek || rawOffset <= 0) {
+        didSeek = true;
         return;
       }
       const dur = Number(player.getDuration?.() || 0);
       if (dur > 30) {
-        const target = computeLiveOffsetSeconds(liveElapsed, dur);
+        const target = computeLiveOffsetSeconds(rawOffset, dur);
         try {
-          const curT = Number(player.getCurrentTime?.() || 0);
-          if (target > 0 && Math.abs(curT - target) > 6) {
-            player.seekTo(target, true);
-          }
+          if (target > 0) player.seekTo(target, true);
           didSeek = true;
-        } catch {}
-      }
-    };
-
-    const applyQuality = (player: any) => {
-      if (selectedQuality === "auto" || selectedQuality === "1080p") {
-        try {
-          player.setPlaybackQualityRange?.("hd1080", "highres");
-          player.setPlaybackQuality?.("hd1080");
         } catch {}
       }
     };
@@ -388,8 +364,6 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
       targetDiv.id = `tgtv-yt-player-target-${Date.now()}`;
       mountEl.appendChild(targetDiv);
 
-      const initialStart = computeInlineElapsed();
-
       try {
         ytPlayerRef.current = new YT.Player(targetDiv, {
           host: "https://www.youtube-nocookie.com",
@@ -404,8 +378,6 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
             fs: 0,
             iv_load_policy: 3,
             enablejsapi: 1,
-            vq: "hd1080",
-            ...(initialStart > 0 && initialStart < 21600 ? { start: initialStart } : {}),
             ...(typeof window !== "undefined" && window.location.origin.startsWith("http")
               ? { origin: window.location.origin }
               : {}),
@@ -416,17 +388,13 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
               try {
                 if (inlineMutedRef.current) e.target.mute();
                 else e.target.unMute();
-                applyQuality(e.target);
                 applySeek(e.target);
                 e.target.playVideo();
               } catch {}
             },
             onStateChange: (e: any) => {
               if (destroyed) return;
-              if (e.data === 1) {
-                applyQuality(e.target);
-                applySeek(e.target);
-              }
+              if (e.data === 1) applySeek(e.target);
             },
             onError: (e: any) => {
               if (destroyed) return;
@@ -519,50 +487,25 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
   };
 
   const [playingChannel, setPlayingChannel] = useState<TGChannelInfo | null>(null);
-  const [openingChannelId, setOpeningChannelId] = useState<TGChannelId | null>(null);
   const [showEpg, setShowEpg] = useState(false);
 
   const [lockNotice, setLockNotice] = useState<{ title: string; time: string; mode: "past" | "future" } | null>(null);
 
-  const handlePlayChannel = async (ch: TGChannelInfo) => {
+  const handlePlayChannel = (ch: TGChannelInfo) => {
     setActiveChannelId(ch.id);
-    setOpeningChannelId(ch.id);
     const nowMs = Date.now();
     const preloaded = overviewMapRef.current.get(ch.id);
-    let candidate =
+    const candidate =
       preloaded && preloaded.item && new Date(preloaded.item.endAt).getTime() > nowMs
         ? preloaded
         : current && current.channel.id === ch.id && current.item && new Date(current.item.endAt).getTime() > nowMs
           ? current
           : null;
 
-    try {
-      if (!candidate) {
-        const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), 3500);
-        try {
-          const res = await customerFetch(`/api/public/tgtv/current?channelId=${encodeURIComponent(ch.id)}`, {
-            signal: controller.signal,
-          });
-          if (res.ok) {
-            const fresh = (await res.json()) as CurrentBroadcast;
-            if (fresh?.item) {
-              candidate = fresh;
-              overviewMapRef.current.set(ch.id, fresh);
-              setCurrent(fresh);
-            }
-          }
-        } catch {
-          // timeout or network error — fall back cleanly to channel fallbackStreamUrl below
-        } finally {
-          window.clearTimeout(timer);
-        }
-        void loadChannelData(ch.id);
-      } else {
-        setCurrent(candidate);
-      }
-    } finally {
-      setOpeningChannelId((prev) => (prev === ch.id ? null : prev));
+    if (!candidate) {
+      void loadChannelData(ch.id);
+    } else {
+      setCurrent(candidate);
     }
 
     const activeItem = candidate?.item;
@@ -572,10 +515,9 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
     let activePoster = activeItem?.posterUrl || "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png";
     let liveOffset = candidate?.offsetSeconds || 0;
     let slotId = activeItem ? `${ch.id}-${activeItem.id}` : ch.id;
-    const latestNowMs = Date.now();
 
     if (activeItem?.startAt) {
-      const elapsedSec = Math.max(0, Math.floor((latestNowMs - new Date(activeItem.startAt).getTime()) / 1000));
+      const elapsedSec = Math.max(0, Math.floor((nowMs - new Date(activeItem.startAt).getTime()) / 1000));
       if (activeItem.isBreak && Array.isArray(activeItem.breakTrailers) && activeItem.breakTrailers.length > 0) {
         const tIdx = Math.min(activeItem.breakTrailers.length - 1, Math.floor(elapsedSec / 30));
         const tr = activeItem.breakTrailers[tIdx];
@@ -765,11 +707,6 @@ export function TGTVView({ focusedKey, registerRef, onPick }: Props) {
                 {/* Active Indicator Top Glow */}
                 {isSelected && (
                   <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-purple-400 via-fuchsia-400 to-pink-400 rounded-t-2xl" />
-                )}
-                {openingChannelId === ch.id && (
-                  <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-black/55 backdrop-blur-sm">
-                    <span className="h-6 w-6 animate-spin rounded-full border-2 border-fuchsia-400 border-t-transparent" />
-                  </div>
                 )}
 
                 <div className="flex flex-1 items-center justify-center w-full overflow-hidden py-1">

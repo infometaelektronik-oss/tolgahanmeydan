@@ -11,9 +11,8 @@ export const Route = (createFileRoute("/api/public/cron/autonomous-scan") as any
         const unauthorized = verifyCronRequest(request);
         if (unauthorized) return unauthorized;
         try {
-          const { getCoreStreamEngine } = await import("@/core/stream");
-          const engine = await getCoreStreamEngine();
-          const result = await engine.runAgentCycle({ maxItems: 30 });
+          const { runAutonomousScan } = await import("@/lib/autonomous.server");
+          const result = await runAutonomousScan(3);
           // Arka planda yeni içeriklerin meta-verisini doldur
           let meta: unknown = null;
           try {
@@ -22,19 +21,20 @@ export const Route = (createFileRoute("/api/public/cron/autonomous-scan") as any
           } catch {
             meta = null;
           }
-          // Ölü link temizliği her turda; bakım saatte bir
+          // Ölü link temizliği her turda; kopya birleştirme saatte bir
           let health: unknown = null;
           let dedupe: unknown = null;
           try {
             const { runLinkHealthCheckCore } = await import("@/lib/link-health.server");
             health = await runLinkHealthCheckCore({ limit: 40, olderThanMinutes: 180 });
             if (new Date().getUTCMinutes() < 15) {
-              dedupe = await engine.runSelfHeal();
+              const { runDedupe } = await import("@/lib/self-heal.server");
+              dedupe = await runDedupe();
             }
           } catch {
             /* temizlik hatası taramayı bozmasın */
           }
-          return new Response(JSON.stringify({ ...result, meta, health, dedupe }), {
+          return new Response(JSON.stringify({ ok: true, ...result, meta, health, dedupe }), {
             status: 200,
             headers: { "content-type": "application/json" },
           });

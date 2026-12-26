@@ -44,14 +44,11 @@ export function AdminPanelPage() {
   }, []);
 
   return (
-    <div className="nexora-admin-shell min-h-screen w-full overflow-x-hidden">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#0B1120] text-slate-100">
       <Suspense
         fallback={
-          <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#090b14] text-sm text-[#8c94b1]">
-            <div className="flex h-[38px] w-[38px] items-center justify-center rounded-[12px] bg-[linear-gradient(135deg,#a06bff,#5634bc)] font-space text-[24px] font-bold text-white shadow-[0_8px_25px_#7447d94d]">
-              N
-            </div>
-            <span>TG NEXORA yönetim konsolu yükleniyor…</span>
+          <div className="flex min-h-screen items-center justify-center bg-[#0B1120] text-sm text-slate-400">
+            Yönetim konsolu yükleniyor…
           </div>
         }
       >

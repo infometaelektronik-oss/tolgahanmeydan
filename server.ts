@@ -8,11 +8,10 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import {
   AI_TASK_ROUTING,
-  callNvidiaNimTask,
-  fetchLiveNvidiaModels,
-  getNvidiaNimRoutingStatus,
+  callOpenRouterTask,
+  getOpenRouterRoutingStatus,
   type AiTaskDomain,
-} from "./src/lib/nvidia-nim.server.ts";
+} from "./src/lib/openrouter.server.ts";
 import { loadStore, saveStore } from "./src/db/native-db.ts";
 import {
   authenticateAdminLogin,
@@ -32,22 +31,13 @@ import {
   setupAdminCredentials,
 } from "./src/lib/admin-security.server.ts";
 import {
-  getCoreStreamEngine,
-  resetCoreStreamEngine,
-  type M3uParsedEntry,
-} from "./src/core/stream/index.ts";
-import {
-  clearDlq,
-  evaluateQuarantineDecision,
-  getProtocolStatus,
-  recordQuarantineGuardBlock,
-  RedLineId,
-  startGracePeriod,
-  updateDeployGate,
-  validateAndRecordEnvelope,
-} from "./src/core/protocol/master-protocol.server.ts";
-import { fetchUpstreamWithTlsFallback } from "./src/lib/http-upstream.server.ts";
-import { runLinkHealthCheckCore } from "./src/lib/link-health.server.ts";
+  applySuggestedLogos,
+  buildAdminOverview,
+  runBrokenLinkScan,
+  runSinglePurposeGeminiAgent,
+  suggestMissingChannelLogos,
+  type AgentId,
+} from "./src/lib/admin-agents.server.ts";
 import {
   isBlockedSensitiveHttpPath,
   safeFetchPublicUrl,
@@ -59,7 +49,6 @@ import { detectGpuAcceleration } from "./src/lib/gpu-accel.server.ts";
 import {
   deleteStreamsFromSql,
   hydrateKvFromSql,
-  hydrateStreamsFromSql,
   listRecentAgentRuns,
   listSqlUsersAndRoles,
   setKvSetting,
@@ -95,6 +84,13 @@ import {
 } from "./src/lib/customers.server.ts";
 import { extractStrictYouTubeId, resolveYouTubePlayback } from "./src/lib/youtube-resolver.server.ts";
 import {
+  getTabAgentToggles,
+  runTabAgent,
+  setTabAgentToggle,
+  stop247AutonomousScheduler,
+} from "./src/lib/autonomous-scheduler.server.ts";
+import { auditYouTubeEmbeds, expandVerifiedTurkishChannels } from "./src/lib/turksat-expand.server.ts";
+import {
   getPublicShowcasePayload,
   getReleaseDistributionConfig,
   resolveVerifiedGithubAsset,
@@ -106,7 +102,46 @@ import {
   type DownloadablePlatformId,
 } from "./src/lib/package-builder.server.ts";
 import { classify } from "./src/lib/media-classifier.ts";
-import { normalizeCatalogAndRepairs } from "./src/lib/catalog-repair.server.ts";
+import {
+  analyzeStreamWithVisualAgent,
+  fetchUpstreamWithTlsFallback,
+  importM3uPlaylistAtomic,
+} from "./src/lib/m3u-vision-agent.server.ts";
+import {
+  backfillMissingVodPosters,
+  classifyMovieGenres,
+  getAutonomousEngineStatus,
+  getCoreEngineModuleInventory,
+  getCoreEngineStats,
+  getMasterEngineStatus,
+  getTvBroEngineStatus,
+  getVodOverviewData,
+  restoreQuarantineStream,
+  runAutonomousEngineCycle,
+  runAutonomousTvBroAgent,
+  runDiscoverCycle,
+  runForumCrawler,
+  runFullSystemConsortiumAudit,
+  runHealthCycle,
+  runMasterEngineCycle,
+  runNewsBotCrawler,
+  runTurkishMediaCrawler,
+  runVodWorker,
+  runWorkerCycle,
+  startCoreStreamEngineBridge,
+  syncActiveCoreStreamsToNexoraStore,
+  syncCinemetaTopCatalog,
+  syncCoreEngineEpg,
+  syncJustWatchTrCatalog,
+  upgradeLowResVodStreamsInDb,
+} from "./src/lib/core-engine-bridge.server.ts";
+import {
+  buildCoreEngineHeaders,
+  fetchCoreEngineManifest,
+  getCoreEnginePublicUrls,
+  getCoreEngineRemoteConfig,
+  runRemoteCoreEngineSync,
+} from "./src/lib/coreEngineSync.server.ts";
 import {
   buildReadyColabCellSnippet,
   checkColabConnection,
@@ -210,32 +245,18 @@ async function startServer() {
           ];
           saveStore(initialStore);
         }
-        const sqlHydration = await hydrateStreamsFromSql().catch((err) => {
-          console.warn("[TG NexoRA TV] Stream hydration warning:", err?.message || err);
-          return { ok: false, sqlCount: 0, mergedCount: 0, restoredCount: 0 };
-        });
         await Promise.allSettled([
           hydrateKvFromSql(),
           ensureDefaultPackages(),
           ensureOwnerUnlimitedCustomer(),
         ]);
-        await normalizeCatalogAndRepairs(isSqlConfigured()).catch((err) =>
-          console.warn("[TG NexoRA TV] Catalog repair warning:", err?.message || err),
+        await startCoreStreamEngineBridge().catch((err) =>
+          console.warn("[Stream-Core-Engine-v2] Startup warning:", err?.message || err),
         );
-        try {
-          const { getAllTGTVCurrentData } = await import("./src/lib/tgtv-schedule.server.ts");
-          getAllTGTVCurrentData();
-        } catch (err) {
-          console.warn("[TG NexoRA TV] TG TV schedule warmup warning:", (err as Error)?.message || err);
-        }
-        invalidateBootstrapCache();
-        await getCoreStreamEngine().catch((err) =>
-          console.warn("[TG NexoRA TV] Core Stream Engine init warning:", (err as Error)?.message || err),
-        );
+        const coreStats = getCoreEngineStats();
         warmupDone = true;
-        const warmedStore = loadStore(true);
         console.log(
-          `[TG NexoRA TV] Warmup complete (${warmedStore.user_streams?.length || 0} streams, restoredFromSql=${sqlHydration.restoredCount}, GPU=${gpuStatus.accelerator}, region=${gpuStatus.region}).`,
+          `[TG NexoRA TV] Warmup complete (Engine=Stream-Core-Engine-v2, active=${coreStats.counts?.active || 0}, quarantined=${coreStats.counts?.quarantined || 0}, GPU=${gpuStatus.accelerator}, region=${gpuStatus.region}).`,
         );
       })().catch((err) => {
         warmupDone = true;
@@ -266,6 +287,395 @@ async function startServer() {
     await ensureWarmedUp();
     res.setHeader("Cache-Control", "no-store");
     res.status(200).json({ ok: true, service: "TG NexoRA TV", warmedUp: warmupDone });
+  });
+
+  app.get("/api/health", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    let stats: any = null;
+    try {
+      stats = getCoreEngineStats();
+    } catch {}
+    res.status(200).json({
+      ok: true,
+      service: "TG NexoRA TV",
+      engine: "Stream-Core-Engine-v2",
+      warmedUp: warmupDone,
+      sqlConfigured: isSqlConfigured(),
+      activeStreams: stats?.counts?.active ?? 0,
+      quarantinedStreams: stats?.counts?.quarantined ?? 0,
+      retryQueue: stats?.counts?.retryQueue ?? 0,
+      nvidiaNimConfigured: Boolean(stats?.nvidiaNim?.configured),
+    });
+  });
+
+  app.get("/api/ai/status", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const stats = getCoreEngineStats();
+      res.status(200).json({
+        ok: true,
+        provider: "nvidia-nim",
+        engine: "Stream-Core-Engine-v2",
+        ...stats.nvidiaNim,
+      });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "AI durumu okunamadı" });
+    }
+  });
+
+  app.get("/api/core-engine/status", requireAdminMiddleware, (_req, res) => {
+    try {
+      res.json({ ok: true, ...getCoreEngineStats() });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Motor durumu okunamadı" });
+    }
+  });
+
+  app.post("/api/core-engine/sync", requireAdminMiddleware, (_req, res) => {
+    try {
+      const result = syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, ...result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Senkronizasyon hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/epg-sync", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const result = await syncCoreEngineEpg();
+      res.json({ ok: true, result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "EPG senkronizasyon hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/health-run", requireAdminMiddleware, async (req, res) => {
+    try {
+      const limit = Math.min(200, Math.max(10, Number((req.body as any)?.limit || 50)));
+      const result = await runHealthCycle(limit);
+      const sync = syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, health: result, sync });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Sağlık taraması hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/discover", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const discover = await runDiscoverCycle();
+      const worker = await runWorkerCycle(30);
+      const sync = syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, discover, worker, sync });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Keşif taraması hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/quarantine/restore", requireAdminMiddleware, (req, res) => {
+    try {
+      const id = String((req.body as any)?.id || "").trim();
+      const newUrl = (req.body as any)?.newUrl ? String((req.body as any).newUrl).trim() : undefined;
+      if (!id) return res.status(400).json({ ok: false, error: "id gerekli" });
+      const result = restoreQuarantineStream(id, newUrl);
+      syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, ...result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Karantinadan çıkarma hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/consortium-audit", requireAdminMiddleware, async (req, res) => {
+    try {
+      const repair = Boolean((req.body as any)?.repair);
+      const report = await runFullSystemConsortiumAudit({ repair });
+      if (repair) {
+        syncActiveCoreStreamsToNexoraStore();
+        invalidateBootstrapCache();
+      }
+      res.json({ ok: true, report });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Konsorsiyum denetim hatası" });
+    }
+  });
+
+  app.get("/api/core-engine/modules", requireAdminMiddleware, (_req, res) => {
+    try {
+      res.json({ ok: true, ...getCoreEngineModuleInventory() });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Modül envanteri okunamadı" });
+    }
+  });
+
+  app.get("/api/core-engine/tvbro/status", requireAdminMiddleware, (_req, res) => {
+    try {
+      res.json({ ok: true, status: getTvBroEngineStatus() });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "TV-Bro durumu okunamadı" });
+    }
+  });
+
+  app.post("/api/core-engine/tvbro/run", requireAdminMiddleware, async (req, res) => {
+    try {
+      const targetUrl = (req.body as any)?.url ? String((req.body as any).url).trim() : undefined;
+      const result = await runAutonomousTvBroAgent({ targetUrl } as any);
+      syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "TV-Bro taraması hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/forums/crawl", requireAdminMiddleware, async (req, res) => {
+    try {
+      const maxSites = Math.min(20, Math.max(1, Number((req.body as any)?.maxSites || 5)));
+      const result = await runForumCrawler({ maxSites } as any);
+      syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Forum kazıma hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/vod/crawl", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const crawl = await runTurkishMediaCrawler();
+      const worker = await runVodWorker(25);
+      const sync = syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, crawl, worker, sync });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "VOD kazıma hatası" });
+    }
+  });
+
+  app.get("/api/core-engine/vod/overview", requireAdminMiddleware, (_req, res) => {
+    try {
+      res.json({ ok: true, overview: getVodOverviewData() });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "VOD özeti okunamadı" });
+    }
+  });
+
+  app.post("/api/core-engine/vod/upgrade-quality", requireAdminMiddleware, async (req, res) => {
+    try {
+      const limit = Math.min(100, Math.max(5, Number((req.body as any)?.limit || 20)));
+      const result = await upgradeLowResVodStreamsInDb(limit);
+      syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "VOD kalite yükseltme hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/news/crawl", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const result = await runNewsBotCrawler();
+      const sync = syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, result, sync });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Haber kazıma hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/posters/resolve", requireAdminMiddleware, async (req, res) => {
+    try {
+      const limit = Math.min(150, Math.max(10, Number((req.body as any)?.limit || 40)));
+      const result = await backfillMissingVodPosters(limit);
+      syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Afiş çözümleme hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/movies/classify-genres", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const result = await classifyMovieGenres();
+      syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Film tür sınıflandırma hatası" });
+    }
+  });
+
+  app.get("/api/core-engine/master/status", requireAdminMiddleware, async (_req, res) => {
+    try {
+      res.json({ ok: true, status: await getMasterEngineStatus() });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Master motor durumu okunamadı" });
+    }
+  });
+
+  app.post("/api/core-engine/master/run", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const result = await runMasterEngineCycle();
+      syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Master motor döngüsü hatası" });
+    }
+  });
+
+  app.get("/api/core-engine/autonomous/status", requireAdminMiddleware, async (_req, res) => {
+    try {
+      res.json({ ok: true, status: await getAutonomousEngineStatus() });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Otonom motor durumu okunamadı" });
+    }
+  });
+
+  app.post("/api/core-engine/autonomous/run", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const result = await runAutonomousEngineCycle();
+      syncActiveCoreStreamsToNexoraStore();
+      invalidateBootstrapCache();
+      res.json({ ok: true, result });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Otonom motor döngüsü hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/metadata/sync", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const [cinemeta, justwatch] = await Promise.allSettled([
+        syncCinemetaTopCatalog({} as any),
+        syncJustWatchTrCatalog({} as any),
+      ]);
+      res.json({
+        ok: true,
+        cinemeta: cinemeta.status === "fulfilled" ? cinemeta.value : { error: String(cinemeta.reason) },
+        justwatch: justwatch.status === "fulfilled" ? justwatch.value : { error: String(justwatch.reason) },
+      });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Metadata senkronizasyon hatası" });
+    }
+  });
+
+  // Server-to-server Core Stream Engine API-Key Sync (never exposes API key to browser)
+  app.get("/api/core-engine/sync-config", requireAdminMiddleware, (_req, res) => {
+    res.json({ ok: true, ...getCoreEnginePublicUrls() });
+  });
+
+  app.get("/api/core-engine/remote-manifest", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const manifest = await fetchCoreEngineManifest();
+      res.json({ ok: true, manifest });
+    } catch (err: any) {
+      res.status(503).json({ ok: false, error: err?.message || "Manifest alınamadı" });
+    }
+  });
+
+  app.post("/api/core-engine/remote-sync", requireAdminMiddleware, async (req, res) => {
+    try {
+      const body = (req.body || {}) as { mode?: "auto" | "full" | "delta"; type?: string; limit?: number };
+      const result = await runRemoteCoreEngineSync({
+        mode: body.mode || "auto",
+        type: body.type,
+        limit: body.limit,
+      });
+      invalidateBootstrapCache();
+      res.json(result);
+    } catch (err: any) {
+      res.status(503).json({ ok: false, error: err?.message || "Uzak senkronizasyon hatası" });
+    }
+  });
+
+  // Proxy playback_url (/api/public/v1/stream/:id) attaching X-API-Key server-side
+  app.get("/api/public/v1/stream/:id", async (req, res) => {
+    const id = String(req.params.id || "").trim();
+    if (!id) return res.status(400).json({ ok: false, error: "id gerekli" });
+    const { baseUrl, apiKey, configured } = getCoreEngineRemoteConfig();
+    if (configured) {
+      try {
+        const upstream = await fetch(`${baseUrl}/api/public/v1/stream/${encodeURIComponent(id)}`, {
+          headers: buildCoreEngineHeaders(apiKey),
+          redirect: "follow",
+        });
+        if (!upstream.ok) return res.status(upstream.status).end();
+        const ct = upstream.headers.get("content-type");
+        if (ct) res.setHeader("Content-Type", ct);
+        res.setHeader("Cache-Control", "no-store");
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        return res.status(upstream.status).send(buf);
+      } catch (err: any) {
+        return res.status(502).json({ ok: false, error: err?.message || "Proxy bağlantı hatası" });
+      }
+    }
+    // Clean fallback when CORE_ENGINE_BASE_URL is not configured yet: resolve via local store
+    const store = loadStore();
+    const hit = (store.user_streams || []).find((s: any) => String(s.id) === id);
+    if (!hit?.source_url) return res.status(404).json({ ok: false, error: "Akış bulunamadı" });
+    const ref = hit.referer || hit.source_website || "";
+    const target = `/api/public/stream-proxy?url=${encodeURIComponent(hit.source_url)}${ref ? `&referer=${encodeURIComponent(ref)}` : ""}`;
+    return res.redirect(302, target);
+  });
+
+  // Proxy cors-proxy fallback validating target URL to prevent SSRF
+  app.get("/api/public/v1/cors-proxy", async (req, res) => {
+    const rawUrl = String(req.query.url || "").trim();
+    const rawRef = String(req.query.referer || "").trim();
+    try {
+      validatePublicHttpUrl(rawUrl);
+    } catch {
+      return res.status(400).json({ ok: false, error: "Geçersiz veya izin verilmeyen URL" });
+    }
+    const { baseUrl, apiKey, configured } = getCoreEngineRemoteConfig();
+    if (configured) {
+      try {
+        const sp = new URLSearchParams({ url: rawUrl });
+        if (rawRef) sp.set("referer", rawRef);
+        const upstream = await fetch(`${baseUrl}/api/public/v1/cors-proxy?${sp.toString()}`, {
+          headers: buildCoreEngineHeaders(apiKey),
+          redirect: "follow",
+        });
+        if (!upstream.ok) return res.status(upstream.status).end();
+        const ct = upstream.headers.get("content-type");
+        if (ct) res.setHeader("Content-Type", ct);
+        res.setHeader("Cache-Control", "no-store");
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        return res.status(upstream.status).send(buf);
+      } catch (err: any) {
+        return res.status(502).json({ ok: false, error: err?.message || "CORS proxy hatası" });
+      }
+    }
+    const target = `/api/public/stream-proxy?url=${encodeURIComponent(rawUrl)}${rawRef ? `&referer=${encodeURIComponent(rawRef)}` : ""}`;
+    return res.redirect(302, target);
+  });
+
+  app.get("/api/public/v1/epg.xml", async (_req, res) => {
+    const { baseUrl, apiKey, configured } = getCoreEngineRemoteConfig();
+    if (!configured) return res.status(503).send("CORE_ENGINE_BASE_URL ayarlı değil");
+    try {
+      const upstream = await fetch(`${baseUrl}/api/public/v1/epg.xml`, { headers: buildCoreEngineHeaders(apiKey) });
+      res.setHeader("Content-Type", upstream.headers.get("content-type") || "application/xml; charset=utf-8");
+      res.status(upstream.status).send(await upstream.text());
+    } catch (err: any) {
+      res.status(502).send(err?.message || "EPG hatası");
+    }
+  });
+
+  app.get("/api/public/v1/playlist.m3u", async (req, res) => {
+    const { baseUrl, apiKey, configured } = getCoreEngineRemoteConfig();
+    if (!configured) return res.status(503).send("CORE_ENGINE_BASE_URL ayarlı değil");
+    try {
+      const sp = new URLSearchParams({ unlimited: String(req.query.unlimited || "true"), proxied: String(req.query.proxied || "1") });
+      const upstream = await fetch(`${baseUrl}/api/public/v1/playlist.m3u?${sp.toString()}`, { headers: buildCoreEngineHeaders(apiKey) });
+      res.setHeader("Content-Type", upstream.headers.get("content-type") || "audio/x-mpegurl; charset=utf-8");
+      res.status(upstream.status).send(await upstream.text());
+    } catch (err: any) {
+      res.status(502).send(err?.message || "Playlist hatası");
+    }
   });
 
   const largeJsonParser = express.json({ limit: "64mb" });
@@ -481,51 +891,6 @@ async function startServer() {
     return { allowed: true, retryAfterSec: 0 };
   }
 
-  // Zero-downtime readiness & version endpoints for CI/CD and load-balancer probes
-  app.get("/api/health", (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    const ready = Boolean(warmupDone);
-    res.status(ready ? 200 : 503).json({
-      ok: ready,
-      status: ready ? "healthy" : "warming_up",
-      ready,
-      engineVersion: "Stream-Core-Engine-v2",
-      uptimeSec: Math.floor(process.uptime()),
-      timestamp: new Date().toISOString(),
-    });
-  });
-
-  app.get("/api/version", (_req, res) => {
-    res.setHeader("Cache-Control", "public, max-age=60");
-    let appVersion = process.env.APP_VERSION || "1.0.0";
-    let engineCommit = "unknown";
-    let engineSyncedAt: string | null = null;
-    try {
-      const pkgPath = path.resolve(process.cwd(), "package.json");
-      if (!process.env.APP_VERSION && fs.existsSync(pkgPath)) {
-        const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-        if (pkg?.version) appVersion = String(pkg.version);
-      }
-      const upPath = path.resolve(process.cwd(), "src/core/stream/UPSTREAM_VERSION.json");
-      if (fs.existsSync(upPath)) {
-        const up = JSON.parse(fs.readFileSync(upPath, "utf8"));
-        if (up?.shortCommit) engineCommit = String(up.shortCommit);
-        if (up?.syncedAt) engineSyncedAt = String(up.syncedAt);
-      }
-    } catch {
-      // keep fallback version
-    }
-    res.json({
-      ok: true,
-      app: "TG TV Nexora",
-      version: appVersion,
-      engineVersion: "Stream-Core-Engine-v2",
-      engineCommit,
-      engineSyncedAt,
-      commitSha: process.env.COMMIT_SHA || process.env.GITHUB_SHA || "local",
-    });
-  });
-
   // Public Lightweight Bootstrap API (active catalog only, honors customer subscription & gate mode)
   app.get("/api/db/bootstrap", async (req, res) => {
     const custToken = extractCustomerToken(req);
@@ -584,10 +949,6 @@ async function startServer() {
       const filteredHomeRows = (fullPayload.home_rows || []).filter((r: any) => {
         if (r?.rule?.category && !isCategoryAllowedForCustomer(cust, r.rule.category)) {
           return false;
-        }
-        if (Array.isArray(r?.rule?.categories) && r.rule.categories.length > 0) {
-          const anyAllowed = r.rule.categories.some((c: string) => isCategoryAllowedForCustomer(cust, c));
-          if (!anyAllowed) return false;
         }
         if (r?.rule?.is_foreign === true && !isFeatureAllowedForCustomer(cust, "foreign-channels")) {
           return false;
@@ -773,145 +1134,10 @@ async function startServer() {
   });
 
   // Admin Overview, Logo Manager, Link Inspector & EPG Editor APIs
-  const importM3uViaCoreEngine = async (opts: {
-    content: string;
-    autoActivate?: boolean;
-    forceCategory?: string;
-  }) => {
-    const engine = await getCoreStreamEngine();
-    const parsed = engine.parseM3u(opts.content);
-    const store = loadStore(true);
-    const list = Array.isArray(store.user_streams) ? store.user_streams : [];
-    const byUrl = new Map<string, any>(list.map((s: any) => [String(s.source_url || "").trim(), s]));
-    const now = new Date().toISOString();
-    let added = 0;
-    let updated = 0;
-    let activated = 0;
-    const touched: any[] = [];
-    const errors: Array<{ reason: string }> = [];
-
-    for (const entry of parsed.entries as M3uParsedEntry[]) {
-      const urlKey = String(entry.url || "").trim();
-      if (!urlKey) {
-        errors.push({ reason: "Boş yayın URL'si atlandı." });
-        continue;
-      }
-      try {
-        validatePublicHttpUrl(urlKey);
-      } catch (err: any) {
-        errors.push({ reason: err?.message || "Geçersiz URL." });
-        continue;
-      }
-      const existing = byUrl.get(urlKey);
-      if (
-        !existing &&
-        isStreamPermanentlyDeleted({
-          title: entry.title,
-          source_url: urlKey,
-          category: opts.forceCategory || entry.category,
-        })
-      ) {
-        continue;
-      }
-      const classified = classify(entry.title, urlKey, entry.groupTitle);
-      const cat =
-        opts.forceCategory ||
-        (entry.seriesMeta ? "Series" : entry.category || classified.category || "Live TV");
-      const subCat =
-        cat === "Movies" ? "Sinema" : cat === "Series" ? "Dizi" : classified.subCategory || null;
-      const shouldActivate = opts.autoActivate !== false;
-
-      if (!existing) {
-        const rec: any = {
-          id: `core-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          title: entry.title,
-          normalized_title: entry.title.toLowerCase(),
-          source_url: urlKey,
-          category: cat,
-          sub_category: subCat,
-          channel_group: entry.groupTitle || (cat === "Movies" ? "Filmler" : cat === "Series" ? "Diziler" : "Ulusal"),
-          country: entry.country || classified.country || "Türkiye",
-          is_foreign: classified.isForeign ?? false,
-          logo_url: entry.logoUrl || null,
-          poster_url: entry.logoUrl || null,
-          stream_type: urlKey.toLowerCase().includes(".mp4") ? "mp4" : "hls",
-          is_active: shouldActivate,
-          status: shouldActivate ? "active" : "unknown",
-          failure_count: 0,
-          series_title: entry.seriesMeta?.seriesTitle ?? null,
-          season: entry.seriesMeta?.season ?? null,
-          episode: entry.seriesMeta?.episode ?? null,
-          created_at: now,
-          updated_at: now,
-        };
-        list.unshift(rec);
-        byUrl.set(urlKey, rec);
-        touched.push(rec);
-        added++;
-        if (shouldActivate) activated++;
-      } else {
-        const wasInactive = existing.is_active === false || existing.status !== "active" || Boolean(existing.deleted_at);
-        if (entry.logoUrl && !existing.logo_url) {
-          existing.logo_url = entry.logoUrl;
-          existing.poster_url = entry.logoUrl;
-        }
-        if (opts.forceCategory) existing.category = opts.forceCategory;
-        if (shouldActivate && wasInactive) {
-          existing.is_active = true;
-          existing.status = "active";
-          existing.deleted_at = null;
-          existing.quarantine_reason = null;
-          existing.failure_count = 0;
-          activated++;
-        }
-        existing.updated_at = now;
-        touched.push(existing);
-        updated++;
-      }
-    }
-
-    if (touched.length > 0) {
-      store.user_streams = list;
-      saveStore(store);
-      await upsertStreamsBatchToSql(touched.slice(0, 500)).catch(() => 0);
-    }
-
-    const count = added + updated;
-    return {
-      ok: count > 0 || parsed.accepted === 0,
-      count,
-      added,
-      updated,
-      activated,
-      rejected: parsed.rejected,
-      failed: errors.length,
-      errors,
-      summary: `${count} adet medya içeriği aktarıldı (${added} yeni, ${updated} güncellendi, ${activated} aktifleştirildi).`,
-    };
-  };
-
   app.get("/api/admin/overview", requireAdminMiddleware, async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {
-      const store = loadStore();
-      const all = (store.user_streams || []).filter((s: any) => !s.deleted_at);
-      const active = all.filter((s: any) => s.is_active !== false);
-      const inactive = all.filter((s: any) => s.is_active === false);
-      const byCategory: Record<string, number> = {};
-      for (const s of active) {
-        const k = s.category || "Live TV";
-        byCategory[k] = (byCategory[k] || 0) + 1;
-      }
-      const engine = await getCoreStreamEngine();
-      const engineStatus = await engine.getEngineStatus();
-      const overview = {
-        totalActive: active.length,
-        totalQuarantined: inactive.length,
-        totalStreams: all.length,
-        byCategory,
-        missingLogoCount: active.filter((s: any) => !s.logo_url && !s.poster_url).length,
-        engineStatus,
-      };
+      const overview = buildAdminOverview();
       const [custList, pkgList] = await Promise.all([
         listCustomers().catch(() => []),
         ensureDefaultPackages().catch(() => []),
@@ -983,12 +1209,7 @@ async function startServer() {
   app.post("/api/admin/channels/suggest-logos", requireAdminMiddleware, (req, res) => {
     try {
       const limit = Math.min(200, Math.max(10, Number(req.body?.limit) || 100));
-      const store = loadStore();
-      const suggestions = (store.user_streams || [])
-        .filter((s: any) => !s.deleted_at && !s.logo_url && !s.poster_url)
-        .slice(0, limit)
-        .map((s: any) => ({ id: s.id, title: s.title, category: s.category, suggestedLogoUrl: null }));
-      res.json({ ok: true, suggestions, total: suggestions.length });
+      res.json(suggestMissingChannelLogos(limit));
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || "Logo taraması başarısız." });
     }
@@ -1000,22 +1221,9 @@ async function startServer() {
       if (items.length === 0) {
         return res.status(400).json({ ok: false, error: "Onaylanacak logo listesi boş." });
       }
-      const store = loadStore(true);
-      let applied = 0;
-      const now = new Date().toISOString();
-      for (const it of items) {
-        if (!it?.id || !it?.logoUrl) continue;
-        const row = (store.user_streams || []).find((s: any) => s.id === it.id);
-        if (row) {
-          row.logo_url = String(it.logoUrl);
-          row.poster_url = String(it.logoUrl);
-          row.updated_at = now;
-          applied++;
-        }
-      }
-      if (applied > 0) saveStore(store);
+      const result = await applySuggestedLogos(items, (req as any).adminUser?.username || "admin");
       invalidateBootstrapCache();
-      res.json({ ok: true, applied });
+      res.json(result);
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || "Logolar uygulanamadı." });
     }
@@ -1023,10 +1231,10 @@ async function startServer() {
 
   app.post("/api/admin/link-inspector/scan", requireAdminMiddleware, async (req, res) => {
     try {
-      const limit = Math.min(120, Math.max(5, Number(req.body?.limit) || 40));
-      const result = await runLinkHealthCheckCore({ limit, olderThanMinutes: 0 });
+      const { limit, category } = req.body || {};
+      const result = await runBrokenLinkScan({ limit, category });
       invalidateBootstrapCache();
-      res.json({ ok: true, ...result });
+      res.json(result);
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || "Link taraması hatası." });
     }
@@ -1123,191 +1331,25 @@ async function startServer() {
     }
   });
 
-  app.post("/api/admin/agents/run", requireAdminMiddleware, async (_req, res) => {
+  app.post("/api/admin/agents/run", requireAdminMiddleware, async (req, res) => {
     try {
-      const engine = await getCoreStreamEngine();
-      const result = await engine.runAgentCycle({ maxItems: 25 });
-      invalidateBootstrapCache();
+      const { agentId } = req.body || {};
+      const validIds: AgentId[] = ["kanal-ajani", "icerik-ajani", "epg-ajani", "denetci-ajani", "gunluk-ozet"];
+      if (!validIds.includes(agentId)) {
+        return res.status(400).json({ ok: false, error: "Geçersiz ajan kimliği." });
+      }
+      const result = await runSinglePurposeGeminiAgent({
+        agentId,
+        actorLabel: (req as any).adminUser?.username || "admin",
+      });
       res.json(result);
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || "Ajan çalıştırılamadı." });
     }
   });
 
-  app.get("/api/admin/ai/routing", requireAdminMiddleware, async (_req, res) => {
-    const status = getNvidiaNimRoutingStatus();
-    if (status.nvidiaConfigured) {
-      try {
-        const liveModels = await fetchLiveNvidiaModels(false);
-        return res.json({
-          ...status,
-          liveCatalogSynced: liveModels.length > 0,
-          liveCatalogCount: liveModels.length,
-        });
-      } catch {
-        // Return static catalog status if live lookup fails
-      }
-    }
-    res.json(status);
-  });
-
-  app.get("/api/ai/status", (_req, res) => {
-    const s = getNvidiaNimRoutingStatus();
-    res.json({
-      ok: true,
-      provider: s.provider,
-      activeGateway: s.activeGateway,
-      nvidiaConfigured: s.nvidiaConfigured,
-      keyCooldownActive: s.keyCooldownActive,
-      catalogCount: s.catalogCount,
-      taskCount: s.taskDistribution.length,
-    });
-  });
-
-  app.post("/api/admin/ai/test", requireAdminMiddleware, async (req, res) => {
-    const status = getNvidiaNimRoutingStatus();
-    if (!status.nvidiaConfigured) {
-      return res.json({
-        ok: false,
-        nvidiaConfigured: false,
-        error: "NVIDIA_API_KEY sunucu ortamında tanımlı değil.",
-        testedCount: 0,
-        workingCount: 0,
-        results: [],
-        testedAt: new Date().toISOString(),
-      });
-    }
-
-    const reqTask = typeof req.body?.task === "string" ? req.body.task : "";
-    const allTasks = Object.keys(AI_TASK_ROUTING) as AiTaskDomain[];
-    const tasksToTest: AiTaskDomain[] =
-      reqTask && reqTask in AI_TASK_ROUTING ? [reqTask as AiTaskDomain] : allTasks;
-
-    const settled = await Promise.all(
-      tasksToTest.map(async (task) => {
-        const route = AI_TASK_ROUTING[task];
-        const started = Date.now();
-        const result = await callNvidiaNimTask({
-          task,
-          prompt: "Sadece tek kelime yaz: OK",
-          systemInstruction: "Yanıtın yalnızca OK olsun.",
-          timeoutMs: 12_000,
-          maxTokens: 24,
-        });
-        return {
-          task,
-          label: route.label,
-          primaryModel: route.primaryModel,
-          usedModel: result.model,
-          provider: result.provider,
-          ok: result.ok,
-          latencyMs: Date.now() - started,
-          sample: (result.text || "").slice(0, 60),
-          error: result.error || null,
-        };
-      }),
-    );
-
-    const workingCount = settled.filter((r) => r.ok).length;
-    res.json({
-      ok: workingCount > 0,
-      nvidiaConfigured: true,
-      testedCount: settled.length,
-      workingCount,
-      results: settled,
-      testedAt: new Date().toISOString(),
-    });
-  });
-
-  app.post("/api/ai/semantic-search", async (req, res) => {
-    const ip = getClientIp(req);
-    const rl = checkIpRateLimit("semantic-search", ip, 30, 60_000);
-    if (!rl.allowed) {
-      res.setHeader("Retry-After", String(rl.retryAfterSec));
-      return res.status(429).json({ ok: false, error: "Çok fazla arama isteği." });
-    }
-
-    const custToken = extractCustomerToken(req);
-    const gateConfig = await getCustomerGateConfig().catch(() => ({ gateEnabled: false }));
-    const adminPayload = verifyAdminTokenSync(extractBearerToken(req));
-    const custCheck = custToken ? await verifyCustomerToken(custToken) : null;
-
-    if (gateConfig.gateEnabled && !adminPayload && (!custCheck || !custCheck.valid)) {
-      return res.status(401).json({ ok: false, error: "Semantik aramayı kullanmak için giriş yapın." });
-    }
-
-    const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
-    const limit = Math.max(1, Math.min(24, Number(req.body?.limit) || 12));
-    if (!query) {
-      return res.status(400).json({ ok: false, error: "query parametresi zorunludur." });
-    }
-
-    try {
-      const store = loadStore();
-      let activeStreams = (store.user_streams || []).filter((s: any) => s.is_active !== false && !s.deleted_at);
-      if (!adminPayload && custCheck?.valid && custCheck.customer) {
-        activeStreams = activeStreams.filter((s: any) => isStreamAllowedForCustomer(s, custCheck.customer!));
-      }
-      const { semanticSearchCatalog } = await import("./src/lib/nvidia-rag.server.ts");
-      const out = await semanticSearchCatalog(query, activeStreams, limit);
-      res.json(out);
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Semantik arama başarısız." });
-    }
-  });
-
-  app.post("/api/admin/ai/safety-check", requireAdminMiddleware, async (req, res) => {
-    const text = typeof req.body?.text === "string" ? req.body.text : "";
-    if (!text.trim()) {
-      return res.status(400).json({ ok: false, error: "text parametresi zorunludur." });
-    }
-    try {
-      const { checkContentSafety } = await import("./src/lib/nvidia-safety.server.ts");
-      const out = await checkContentSafety(text);
-      res.json(out);
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Güvenlik denetimi başarısız." });
-    }
-  });
-
-  app.get("/api/admin/ai/perfection-audit", requireAdminMiddleware, async (_req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      const status = await engine.getEngineStatus();
-      const store = loadStore();
-      const all = (store.user_streams || []).filter((s: any) => !s.deleted_at);
-      res.json({
-        ok: true,
-        ranAt: new Date().toISOString(),
-        totalFixes: 0,
-        activeStreams: all.filter((s: any) => s.is_active !== false).length,
-        quarantinedStreams: all.filter((s: any) => s.is_active === false).length,
-        engineStatus: status,
-        summary: `Core Stream Engine aktif (${status.engineVersion}).`,
-      });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Sistem denetimi alınamadı." });
-    }
-  });
-
-  app.post("/api/admin/ai/perfection-audit", requireAdminMiddleware, async (req, res) => {
-    try {
-      const autoFix = Boolean(req.body?.autoFix);
-      const engine = await getCoreStreamEngine();
-      const heal = autoFix ? await engine.runSelfHeal() : null;
-      if (heal && (heal.recovered > 0 || heal.deduped > 0)) {
-        invalidateBootstrapCache();
-      }
-      res.json({
-        ok: true,
-        ranAt: new Date().toISOString(),
-        totalFixes: heal ? heal.recovered + heal.deduped : 0,
-        heal,
-        summary: heal?.message || "Core Stream Engine denetimi tamamlandı.",
-      });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Sistem denetimi çalıştırılamadı." });
-    }
+  app.get("/api/admin/ai/routing", requireAdminMiddleware, (_req, res) => {
+    res.json(getOpenRouterRoutingStatus());
   });
 
   // Live XMLTV EPG Schedule & Sync API (enforces customer EPG & foreign-channel entitlements)
@@ -1914,10 +1956,10 @@ async function startServer() {
     }
   });
 
-  // NVIDIA NIM Multi-Model Text Generation Proxy (gated & rate-limited; /api/gemini kept as alias)
-  const handleNvidiaProxy: express.RequestHandler = async (req, res) => {
+  // Multi-AI Flagship Text Generation Proxy (OpenRouter task-routed + Gemini fallback, gated & rate-limited)
+  app.post("/api/gemini", async (req, res) => {
     const ip = getClientIp(req);
-    const rl = checkIpRateLimit("nvidia-nim", ip, 30, 60_000);
+    const rl = checkIpRateLimit("gemini", ip, 30, 60_000);
     if (!rl.allowed) {
       res.setHeader("Retry-After", String(rl.retryAfterSec));
       return res.status(429).json({ error: "Çok fazla istek. Lütfen biraz bekleyin.", text: null });
@@ -1945,7 +1987,7 @@ async function startServer() {
       typeof task === "string" && allowedTasks.has(task) ? (task as AiTaskDomain) : "assistant_ops";
 
     try {
-      const result = await callNvidiaNimTask({
+      const result = await callOpenRouterTask({
         task: resolvedTask,
         prompt: prompt.slice(0, 6000),
         systemInstruction: typeof systemInstruction === "string" ? systemInstruction.slice(0, 2000) : undefined,
@@ -1958,12 +2000,10 @@ async function startServer() {
         ...(result.error ? { note: result.error } : {}),
       });
     } catch (err: any) {
-      console.error("[Server NVIDIA NIM Proxy] Error:", err?.message || err);
-      return res.json({ text: null, error: err?.message || "NVIDIA NIM gateway error" });
+      console.error("[Server AI Proxy] Error:", err?.message || err);
+      return res.json({ text: null, error: err?.message || "AI gateway error" });
     }
-  };
-  app.post("/api/ai/nvidia", handleNvidiaProxy);
-  app.post("/api/gemini", handleNvidiaProxy);
+  });
 
   // Google Gemini Real-Time Turkish Dubbing & Scene Analysis Endpoint (gated & rate-limited)
   app.post("/api/ai/live-dubbing", async (req, res) => {
@@ -2007,7 +2047,7 @@ async function startServer() {
     }
   });
 
-  // AI Assistant Chat API using Live Catalog + NVIDIA NIM (honors customer AI entitlement & safety guard)
+  // AI Assistant Chat API using Live Catalog + Google Cloud Gemini (honors customer AI entitlement)
   app.post("/api/chat", async (req, res) => {
     const ip = getClientIp(req);
     const rl = checkIpRateLimit("chat", ip, 40, 60_000);
@@ -2033,17 +2073,10 @@ async function startServer() {
     const { messages, contextView } = req.body || {};
     const msgs = Array.isArray(messages) ? messages : [];
     const lastMsg = msgs[msgs.length - 1];
-    const userPrompt = String(
+    const userPrompt =
       typeof lastMsg === "string"
         ? lastMsg
-        : lastMsg?.text || lastMsg?.content || (Array.isArray(lastMsg?.parts) ? lastMsg?.parts[0]?.text : "") || "",
-    ).slice(0, 1200);
-
-    if (/<script\b|javascript:|onerror\s*=|drop\s+table|union\s+select/i.test(userPrompt)) {
-      res.setHeader("Content-Type", "text/plain; charset=utf-8");
-      res.setHeader("x-vercel-ai-data-stream", "v1");
-      return res.send(`0:${JSON.stringify("Güvenlik politikası gereği bu mesaj işlenemedi. Lütfen kanal, film veya dizi araması yazın.")}\n`);
-    }
+        : lastMsg?.text || lastMsg?.content || (Array.isArray(lastMsg?.parts) ? lastMsg?.parts[0]?.text : "") || "";
 
     const store = loadStore();
     let activeStreams = (store.user_streams || []).filter((s: any) => s.is_active !== false && !s.deleted_at);
@@ -2081,7 +2114,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
     let reply = "";
     try {
-      const aiRes = await callNvidiaNimTask({
+      const aiRes = await callOpenRouterTask({
         task: "assistant_ops",
         prompt: userPrompt || "Merhaba",
         systemInstruction: SYSTEM_PROMPT,
@@ -2091,7 +2124,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         reply = aiRes.text;
       }
     } catch (e) {
-      console.error("[Chat] NVIDIA NIM error:", e);
+      console.error("[Chat] OpenRouter error:", e);
     }
 
     if (!reply) {
@@ -2127,11 +2160,11 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
       return res.status(401).json({ ok: false, error: "Yetkisiz cron erişimi." });
     }
     try {
-      const engine = await getCoreStreamEngine();
-      const maxItems = Math.min(50, Math.max(5, Number(req.query.batch) || 10));
-      const result = await engine.runAgentCycle({ maxItems });
+      const { runAutonomousScan } = await import("./src/lib/autonomous.server.ts");
+      const batchSize = Number(req.query.batch) || (req.method === "POST" ? 3 : 1);
+      const result = await runAutonomousScan(batchSize);
       invalidateBootstrapCache();
-      res.json({ ...result, executedAt: new Date().toISOString() });
+      res.json({ ok: true, ...result, executedAt: new Date().toISOString() });
     } catch (err: any) {
       console.error("[Autonomous Scan Endpoint] Error:", err?.message || err);
       res.status(500).json({ ok: false, error: err?.message || String(err) });
@@ -2141,15 +2174,11 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   // Core Stream Engine Configuration & Sync Endpoints (Admin protected)
   app.get("/api/core-engine/config", requireAdminMiddleware, async (_req, res) => {
     try {
-      const store = loadStore();
-      const saved = (store as any).core_engine_config || {};
-      const engine = await getCoreStreamEngine();
-      const status = await engine.getEngineStatus();
+      const { getCoreEngineConfig } = await import("./src/lib/core-engine.server.ts");
+      const config = await getCoreEngineConfig();
       res.json({
-        apiUrl: saved.apiUrl || "",
-        apiKey: saved.apiKey ? `${String(saved.apiKey).slice(0, 4)}••••` : "",
-        autoSync: saved.autoSync !== false,
-        status,
+        ...config,
+        apiKey: config.apiKey ? `${config.apiKey.slice(0, 4)}••••` : "",
       });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
@@ -2158,19 +2187,8 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/core-engine/config", requireAdminMiddleware, async (req, res) => {
     try {
-      const { apiUrl, apiKey, autoSync } = req.body || {};
-      if (apiUrl) validatePublicHttpUrl(String(apiUrl));
-      const store = loadStore(true);
-      const prev = (store as any).core_engine_config || {};
-      const next = {
-        apiUrl: typeof apiUrl === "string" ? apiUrl.trim() : prev.apiUrl || "",
-        apiKey: typeof apiKey === "string" && !apiKey.includes("••••") ? apiKey.trim() : prev.apiKey || "",
-        autoSync: autoSync !== false,
-        updatedAt: new Date().toISOString(),
-      };
-      (store as any).core_engine_config = next;
-      saveStore(store);
-      await setKvSetting("core_engine_config", next).catch(() => {});
+      const { saveCoreEngineConfig } = await import("./src/lib/core-engine.server.ts");
+      await saveCoreEngineConfig(req.body || {});
       res.json({ ok: true });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
@@ -2179,344 +2197,31 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/core-engine/sync", requireAdminMiddleware, async (req, res) => {
     try {
-      const { apiUrl } = req.body || {};
-      if (apiUrl) validatePublicHttpUrl(String(apiUrl));
-      const engine = await getCoreStreamEngine();
-      const cycle = await engine.runAgentCycle({ maxItems: 25 });
-      const heal = await engine.runSelfHeal();
+      const { syncCoreStreamEngine } = await import("./src/lib/core-engine.server.ts");
+      const { apiUrl, apiKey } = req.body || {};
+      if (apiUrl) validatePublicHttpUrl(apiUrl);
+      const result = await syncCoreStreamEngine(apiUrl, apiKey);
       invalidateBootstrapCache();
-      res.json({
-        ok: cycle.ok,
-        newOrUpdated: cycle.discoveredCount + heal.recovered,
-        stats: {
-          remoteActive: cycle.validatedCount,
-          synced: cycle.healedCount + heal.recovered,
-        },
-        message: cycle.message,
-      });
+      res.json(result);
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e.message });
     }
   });
 
-  app.post("/api/core-engine/verify-cdn", requireAdminMiddleware, async (req, res) => {
-    try {
-      const { url, referer } = req.body || {};
-      if (!url || typeof url !== "string") {
-        return res.status(400).json({ ok: false, error: "CDN doğrulama URL'si gerekli." });
-      }
-      validatePublicHttpUrl(url);
-      const engine = await getCoreStreamEngine();
-      const result = await engine.probeCdn(url, typeof referer === "string" ? referer : undefined);
-      res.json(result);
-    } catch (e: any) {
-      res.status(400).json({ ok: false, error: e?.message || "CDN doğrulaması başarısız." });
-    }
-  });
-
-  app.get("/api/core-engine/proxies", requireAdminMiddleware, async (_req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      const proxies = await engine.listVerifiedProxies();
-      res.json({ ok: true, count: proxies.length, proxies });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Proxy listesi alınamadı." });
-    }
-  });
-
-  app.post("/api/core-engine/proxies/verify", requireAdminMiddleware, async (req, res) => {
-    try {
-      const { template } = req.body || {};
-      if (!template || typeof template !== "string") {
-        return res.status(400).json({ ok: false, error: "Proxy şablonu gerekli." });
-      }
-      const engine = await getCoreStreamEngine();
-      const result = await engine.verifyProxy(template);
-      res.json({ ok: result.safe && result.reachable, ...result });
-    } catch (e: any) {
-      res.status(400).json({ ok: false, error: e?.message || "Proxy doğrulaması başarısız." });
-    }
-  });
-
-  app.post("/api/core-engine/consortium-audit", requireAdminMiddleware, async (req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      const result = await engine.runConsortiumAudit({ repair: Boolean(req.body?.repair) });
-      res.json(result);
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Konsorsiyum denetimi başarısız." });
-    }
-  });
-
-  app.post("/api/core-engine/master/run", requireAdminMiddleware, async (_req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      const result = await engine.runMasterCycle();
-      res.json(result);
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Master motor döngüsü başarısız." });
-    }
-  });
-
-  app.post("/api/core-engine/vod-upgrade", requireAdminMiddleware, async (req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      const limit = Math.min(100, Math.max(1, Number(req.body?.limit) || 20));
-      const result = await engine.runVodQualityUpgrade(limit);
-      res.json(result);
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "VOD kalite yükseltme başarısız." });
-    }
-  });
-
-  app.post("/api/core-engine/epg-sync", requireAdminMiddleware, async (req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      const limit = Math.min(10000, Math.max(100, Number(req.body?.limitPerSource) || 4000));
-      const result = await engine.syncEngineEpg(limit);
-      res.json(result);
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "EPG senkronizasyonu başarısız." });
-    }
-  });
-
-  app.post("/api/core-engine/sanitize-categories", requireAdminMiddleware, async (_req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      const result = await engine.runCategorySanitization();
-      res.json(result);
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Kategori temizliği başarısız." });
-    }
-  });
-
-  app.get("/api/core-engine/scheduler/status", requireAdminMiddleware, async (_req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      res.json({ ok: true, ...engine.getSchedulerStatus() });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Zamanlayıcı durumu alınamadı." });
-    }
-  });
-
-  app.post("/api/core-engine/posters/backfill", requireAdminMiddleware, async (req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      const limit = Math.min(200, Math.max(1, Number(req.body?.limit) || 50));
-      res.json(await engine.backfillMissingPosters(limit));
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Afiş doldurma başarısız." });
-    }
-  });
-
-  app.post("/api/core-engine/turkish-vod/run", requireAdminMiddleware, async (req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      const batchSize = Math.min(50, Math.max(1, Number(req.body?.batchSize) || 10));
-      res.json(await engine.runTurkishVodWorker(batchSize));
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Yerli VOD tarayıcısı başarısız." });
-    }
-  });
-
-  app.get("/api/core-engine/tvbro/status", requireAdminMiddleware, async (_req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      res.json({ ok: true, ...engine.getTvBroStatus() });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "TV-Bro durumu alınamadı." });
-    }
-  });
-
-  app.post("/api/core-engine/forum/crawl", requireAdminMiddleware, async (req, res) => {
-    try {
-      const engine = await getCoreStreamEngine();
-      const maxSites = Math.min(10, Math.max(1, Number(req.body?.maxSites) || 2));
-      res.json(await engine.runForumCrawl({ maxSites }));
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Forum taraması başarısız." });
-    }
-  });
-
-  app.post("/api/core-engine/youtube/search", requireAdminMiddleware, async (req, res) => {
-    try {
-      const q = String(req.body?.query || "").trim();
-      if (!q) return res.status(400).json({ ok: false, error: "Arama sorgusu gerekli." });
-      const engine = await getCoreStreamEngine();
-      const items = await engine.searchEngineYouTube(q);
-      res.json({ ok: true, count: items.length, items });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "YouTube motor araması başarısız." });
-    }
-  });
-
-  app.post("/api/core-engine/nomos/evaluate", requireAdminMiddleware, async (req, res) => {
-    try {
-      const action = String(req.body?.action || "").trim();
-      const engine = await getCoreStreamEngine();
-      res.json({ ok: true, ...engine.evaluateNomosPolicy(action) });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "NOMOS kontrolü başarısız." });
-    }
-  });
-
-  app.post("/api/core-engine/detect-format", requireAdminMiddleware, async (req, res) => {
-    try {
-      const url = String(req.body?.url || "").trim();
-      const contentType = typeof req.body?.contentType === "string" ? req.body.contentType : "";
-      if (!url) return res.status(400).json({ ok: false, error: "URL gerekli." });
-      const engine = await getCoreStreamEngine();
-      res.json({ ok: true, ...engine.detectStreamFormat(url, contentType) });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Format tespiti başarısız." });
-    }
-  });
-
-  // Master Protocol v2.0.0 ("Kurallar") Endpoints (Admin protected)
-  const buildProtectedResourcesList = () => {
-    const store = loadStore(false);
-    const streams = Array.isArray(store.user_streams) ? store.user_streams : [];
-    return streams
-      .filter((s: any) => !s.deleted_at && (s.protected === true || s.manual_lock === true))
-      .slice(0, 120)
-      .map((s: any) => ({
-        id: String(s.id),
-        title: String(s.title || s.id),
-        category: String(s.category || "Live TV"),
-        updatedAt: s.updated_at || s.promoted_at || undefined,
-      }));
-  };
-
-  app.get("/api/protocol/status", requireAdminMiddleware, (_req, res) => {
-    try {
-      res.json(getProtocolStatus(buildProtectedResourcesList()));
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Protokol durumu okunamadı." });
-    }
-  });
-
-  app.post("/api/protocol/envelope", requireAdminMiddleware, (req, res) => {
-    try {
-      const result = validateAndRecordEnvelope(req.body);
-      res.status(result.statusCode).json(result);
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Zarf doğrulama hatası." });
-    }
-  });
-
-  app.post("/api/protocol/evaluate", requireAdminMiddleware, (req, res) => {
-    try {
-      const entry = evaluateQuarantineDecision(req.body || {});
-      res.json({ ok: true, auditLog: entry, status: getProtocolStatus(buildProtectedResourcesList()) });
-    } catch (e: any) {
-      res.status(400).json({ ok: false, error: e?.message || "Geçersiz değerlendirme parametresi." });
-    }
-  });
-
-  app.post("/api/protocol/grace-period/start", requireAdminMiddleware, (req, res) => {
-    try {
-      const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "Yönetici bakım / dağıtım penceresi";
-      const duration = Number(req.body?.durationSeconds) || 180;
-      const status = startGracePeriod(reason, duration);
-      res.json({ ...status, protectedResources: buildProtectedResourcesList() });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Grace Period başlatılamadı." });
-    }
-  });
-
-  app.post("/api/protocol/deploy-gate", requireAdminMiddleware, (req, res) => {
-    try {
-      const action = req.body?.action;
-      if (!["ADVANCE", "ROLLBACK", "SET_STRATEGY", "UNFREEZE"].includes(action)) {
-        return res.status(400).json({ ok: false, error: "Geçersiz dağıtım kapısı eylemi." });
-      }
-      const strategy =
-        req.body?.strategy === "BLUE_GREEN" || req.body?.strategy === "CANARY" ? req.body.strategy : undefined;
-      const healthCheckOk = typeof req.body?.healthCheckOk === "boolean" ? req.body.healthCheckOk : true;
-      const status = updateDeployGate({ action, strategy, healthCheckOk });
-      res.json({ ...status, protectedResources: buildProtectedResourcesList() });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Dağıtım kapısı güncellenemedi." });
-    }
-  });
-
-  app.post("/api/protocol/protected/toggle", requireAdminMiddleware, async (req, res) => {
-    try {
-      const id = typeof req.body?.id === "string" ? req.body.id.trim() : "";
-      const nextProtected = Boolean(req.body?.protected);
-      if (!id) return res.status(400).json({ ok: false, error: "Geçerli bir kaynak ID gerekli." });
-      const store = loadStore(true);
-      const streams = store.user_streams || [];
-      const idx = streams.findIndex((s: any) => s.id === id);
-      if (idx === -1) return res.status(404).json({ ok: false, error: "Kaynak bulunamadı." });
-      streams[idx].protected = nextProtected;
-      streams[idx].manual_lock = nextProtected;
-      streams[idx].updated_at = new Date().toISOString();
-      store.user_streams = streams;
-      saveStore(store);
-      invalidateBootstrapCache();
-      await upsertStreamToSql(streams[idx]).catch(() => {});
-      recordQuarantineGuardBlock(
-        id,
-        RedLineId.RULE_4_PROTECTED_RESOURCE_LOCK,
-        nextProtected
-          ? `Kaynak protected: true olarak kilitlendi (${streams[idx].title}).`
-          : `Kaynak koruması yönetici tarafından kaldırıldı (${streams[idx].title}).`,
-      );
-      res.json({ ok: true, id, protected: nextProtected, protectedResources: buildProtectedResourcesList() });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "Koruma durumu güncellenemedi." });
-    }
-  });
-
-  app.post("/api/protocol/dlq/clear", requireAdminMiddleware, (_req, res) => {
-    try {
-      const result = clearDlq();
-      res.json({ ok: true, ...result, status: getProtocolStatus(buildProtectedResourcesList()) });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e?.message || "DLQ temizlenemedi." });
-    }
-  });
-
-  // Media Crawler Endpoint (Admin protected + SSRF guard -> CoreStreamEngineAdapter)
+  // Media Crawler Endpoint (Admin protected + SSRF guard)
   app.post("/api/media-crawler/crawl", requireAdminMiddleware, async (req, res) => {
     try {
-      const { url, importToStreams, category } = req.body || {};
+      const { url, allowHosts, importToStreams, category } = req.body || {};
       if (!url || typeof url !== "string") {
         return res.status(400).json({ ok: false, error: "Hedef URL parametresi gerekli." });
       }
-      const urls = url.split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean);
-      for (const u of urls) {
+      for (const u of url.split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean)) {
         validatePublicHttpUrl(u);
       }
-      const engine = await getCoreStreamEngine();
-      const crawlRes = await engine.runCrawl({
-        seedUrl: urls[0],
-        category: category || "Movies",
-        maxPages: 2,
-        maxItems: 50,
-      });
-      let importedCount = 0;
-      if (importToStreams !== false && crawlRes.items.length > 0) {
-        const lines = ["#EXTM3U"];
-        for (const item of crawlRes.items) {
-          lines.push(`#EXTINF:-1 group-title="${item.subCategory || item.category}",${item.title}`);
-          lines.push(item.url);
-        }
-        const imp = await importM3uViaCoreEngine({
-          content: lines.join("\n"),
-          autoActivate: true,
-          forceCategory: category || undefined,
-        });
-        importedCount = imp.added + imp.updated;
-      }
+      const { runMediaCrawl } = await import("./src/lib/media-crawler.server.ts");
+      const result = await runMediaCrawl(url, { allowHosts, importToStreams: importToStreams !== false, category });
       invalidateBootstrapCache();
-      res.json({
-        ok: crawlRes.ok,
-        media: crawlRes.items,
-        importedCount,
-        errors: crawlRes.errors.map((reason) => ({ reason })),
-      });
+      res.json(result);
     } catch (e: any) {
       res.status(400).json({ ok: false, error: e.message || String(e) });
     }
@@ -2556,24 +2261,9 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
       }
 
       if (action === "quarantine") {
-        const isProtected = streams[idx].protected === true || streams[idx].manual_lock === true;
-        if (isProtected && req.body?.humanApproved !== true) {
-          const auditEntry = recordQuarantineGuardBlock(
-            id,
-            RedLineId.RULE_4_PROTECTED_RESOURCE_LOCK,
-            `Kural 4 gereği korumalı kaynak (${streams[idx].title}) insan onayı olmadan karantinaya alınamadı.`,
-          );
-          return res.status(409).json({
-            ok: false,
-            error: "Kural 4: protected: true etiketli kaynak insan onayı (humanApproved: true) olmadan karantinaya alınamaz.",
-            rule_triggered: RedLineId.RULE_4_PROTECTED_RESOURCE_LOCK,
-            auditLog: auditEntry,
-          });
-        }
         streams[idx].is_active = false;
         streams[idx].status = "quarantined";
         streams[idx].manual_lock = false;
-        streams[idx].protected = false;
         streams[idx].quarantine_reason = reason ? String(reason) : "manual";
         streams[idx].updated_at = new Date().toISOString();
         store.user_streams = streams;
@@ -2716,17 +2406,13 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
     }
   });
 
-  // Autonomous Multi-Agent Network Execution (Admin protected -> CoreStreamEngineAdapter)
+  // Autonomous Multi-Agent Network Execution (Admin protected)
   app.post("/api/autonomous/run-agents", requireAdminMiddleware, async (_req, res) => {
     try {
-      const engine = await getCoreStreamEngine();
-      const result = await engine.runAgentCycle({ maxItems: 30 });
+      const { runAutonomousAgentNetwork } = await import("./src/lib/autonomous-agents.server.ts");
+      const result = await runAutonomousAgentNetwork();
       invalidateBootstrapCache();
-      res.json({
-        ...result,
-        totalIssuesFixed: result.healedCount + result.validatedCount,
-        summaryMessage: result.message,
-      });
+      res.json(result);
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e.message || String(e) });
     }
@@ -2987,7 +2673,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         saveStore(store);
         invalidateBootstrapCache();
 
-        const aiReview = await callNvidiaNimTask({
+        const aiReview = await callOpenRouterTask({
           task: "categorize",
           prompt: `TG NexoRA TV katalog sınıflandırması tamamlandı: ${updatedCount} kayıt güncellendi, toplam ${trCount} Türk/Ulusal, ${foreignCount} Yabancı, ${newsCount} Haber kanalı. Tek kısa Türkçe doğrulama notu yaz.`,
           systemInstruction: "Sen katalog & kategori doğrulama ajanısın. Yalnızca 1 kısa Türkçe özet cümlesi yaz.",
@@ -3013,39 +2699,23 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
       }
 
       if (action === "quarantine-sweep") {
-        const engine = await getCoreStreamEngine();
-        const heal = await engine.runSelfHeal();
-        const store = loadStore();
-        const streams = store.user_streams || [];
-        let quarantined = 0;
-        for (const s of streams) {
-          if (s.deleted_at || s.manual_lock === true) continue;
-          const fails = Number(s.failure_count || 0);
-          if ((s.status === "dead" && fails >= 3) || fails >= 3) {
-            if (s.is_active !== false) {
-              s.is_active = false;
-              s.quarantine_reason = "link_health_failed";
-              s.updated_at = new Date().toISOString();
-              quarantined++;
-            }
-          }
-        }
-        store.user_streams = streams;
-        saveStore(store);
+        const healthResult = await runHealthCycle(50);
+        const sync = syncActiveCoreStreamsToNexoraStore();
         invalidateBootstrapCache();
 
         await logAudit({
           action: "smart.quarantine_sweep",
           source: "smart_tools",
           level: "info",
-          message: `Karantina taraması: ${heal.recovered} çalışan yayın kurtarıldı, ${quarantined} kesin bozuk link karantinaya alındı.`,
+          message: `Core Stream Engine sağlık taraması: ${healthResult.checked} kontrol, ${healthResult.restored} kurtarıldı, ${healthResult.quarantined} karantina, ${healthResult.suspicious} yeniden deneme kuyruğunda.`,
         });
-
         return res.json({
           ok: true,
-          quarantined,
-          restored: heal.recovered,
-          summary: `Core Stream Engine taraması tamamlandı: ${heal.recovered} çalışan yayın kurtarıldı, ${quarantined} bozuk link karantinaya alındı.`,
+          summary: `Core Stream Engine sağlık taraması: ${healthResult.checked} kontrol, ${healthResult.restored} kurtarıldı, ${healthResult.quarantined} karantina, ${healthResult.suspicious} yeniden deneme kuyruğunda.`,
+          restored: healthResult.restored,
+          quarantined: healthResult.quarantined,
+          suspicious: healthResult.suspicious,
+          sync,
         });
       }
 
@@ -3061,24 +2731,24 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
       }
 
       if (action === "heal") {
-        const engine = await getCoreStreamEngine();
-        const r = await engine.runSelfHeal();
+        const { runSelfHeal } = await import("./src/lib/self-heal.server.ts");
+        const r = await runSelfHeal();
         invalidateBootstrapCache();
         return res.json({
-          ok: r.ok,
-          summary: `Onarma bitti · ${r.checked} kontrol · ${r.recovered} onarıldı · ${r.quarantined} karantina`,
-          samples: [],
+          ok: true,
+          summary: `Onarma bitti · ${r.broken} bozuk · ${r.healed} onarıldı · ${r.noAlternative} alternatifsiz`,
+          samples: r.samples || [],
         });
       }
 
       if (action === "dedupe") {
-        const engine = await getCoreStreamEngine();
-        const r = await engine.runSelfHeal();
+        const { runDedupe } = await import("./src/lib/self-heal.server.ts");
+        const r = await runDedupe();
         invalidateBootstrapCache();
         return res.json({
-          ok: r.ok,
-          summary: `Bakım bitti · ${r.checked} kayıt · ${r.deduped} birleştirildi`,
-          samples: [],
+          ok: true,
+          summary: `Birleştirme bitti · ${r.groups} grup · ${r.merged} yedek kaynak bağlandı`,
+          samples: r.samples || [],
         });
       }
 
@@ -3114,10 +2784,11 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
           return res.status(400).json({ ok: false, error: secScan.reason || "Güvenlik taraması başarısız." });
         }
 
-        const result = await importM3uViaCoreEngine({
+        const result = await importM3uPlaylistAtomic({
           content,
           autoActivate: true,
           forceCategory: chosenCategory || undefined,
+          enableAiVision: enableAiVision !== false,
         });
         invalidateBootstrapCache();
 
@@ -3179,10 +2850,12 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         return res.status(400).json({ ok: false, error: secScan.reason || "Güvenlik taraması dosyayı reddetti." });
       }
 
-      const result = await importM3uViaCoreEngine({
+      const result = await importM3uPlaylistAtomic({
         content,
         autoActivate: autoActivate !== false,
         forceCategory: forceCategory || undefined,
+        enableAiVision: enableAiVision !== false,
+        analyzeAllWithVision: Boolean(analyzeAllWithVision),
       });
 
       if (result.count === 0 && result.failed > 0) {
@@ -3233,17 +2906,34 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
       const results: any[] = [];
       const now = new Date().toISOString();
 
-      const engine = await getCoreStreamEngine();
       for (const item of targets) {
-        const resolved = engine.resolveChannel(item.source_url, item.title);
+        const analysis = await analyzeStreamWithVisualAgent(
+          item.source_url,
+          item.title,
+          item.channel_group,
+          item.logo_url || item.poster_url,
+        );
         analyzed++;
-        if (resolved && resolved.confidence >= 0.6) {
+        if (analysis.capturedFramePath) {
+          captured++;
+          item.backdrop_url = analysis.capturedFramePath;
+          item.analyzed_frame_at = now;
+        }
+        if (analysis.aiUsed) {
           identified++;
-          item.title = resolved.title;
-          item.normalized_title = resolved.title.toLowerCase();
-          item.category = resolved.category || item.category;
-          if (resolved.country) item.country = resolved.country;
-          item.ai_confidence = resolved.confidence;
+          item.title = analysis.channelName;
+          item.normalized_title = analysis.channelName.toLowerCase();
+          item.category = analysis.category;
+          item.sub_category = analysis.subCategory;
+          item.channel_group = analysis.subCategory;
+          item.is_foreign = analysis.isForeign;
+          item.country = analysis.country;
+          item.ai_confidence = analysis.confidence;
+          if (analysis.visualSummary) item.description = analysis.visualSummary;
+        }
+        if (analysis.resolvedLogoUrl) {
+          item.logo_url = analysis.resolvedLogoUrl;
+          item.poster_url = analysis.resolvedLogoUrl;
         }
         item.updated_at = now;
         results.push({
@@ -3251,8 +2941,9 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
           title: item.title,
           subCategory: item.sub_category,
           logoUrl: item.logo_url,
-          aiUsed: Boolean(resolved && resolved.confidence >= 0.6),
-          captured: false,
+          aiUsed: analysis.aiUsed,
+          captured: Boolean(analysis.capturedFramePath),
+          error: analysis.error,
         });
       }
 
@@ -4309,10 +4000,9 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.post("/api/admin/rules/apply", requireAdminMiddleware, async (_req, res) => {
-    const engine = await getCoreStreamEngine();
-    const resRun = await engine.runSelfHeal();
+    const resRun = await runTabAgent("rules", { triggerMode: "manual", runDeepProbe: false, skipAiAdvice: true });
     invalidateBootstrapCache();
-    res.json({ ok: resRun.ok, updated: resRun.recovered, scanned: resRun.checked });
+    res.json({ ok: true, updated: resRun.fixedCount, scanned: resRun.scannedCount });
   });
 
   app.get("/api/admin/trash", requireAdminMiddleware, (_req, res) => {
@@ -4390,10 +4080,9 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   app.post("/api/admin/trash/empty-expired", requireAdminMiddleware, async (_req, res) => {
-    const engine = await getCoreStreamEngine();
-    const r = await engine.runSelfHeal();
+    const r = await runTabAgent("trash", { triggerMode: "manual", runDeepProbe: true, skipAiAdvice: true });
     invalidateBootstrapCache();
-    res.json({ ok: r.ok, purged: r.deduped });
+    res.json({ ok: true, purged: r.fixedCount });
   });
 
   app.get("/api/admin/seeds", requireAdminMiddleware, (_req, res) => {
@@ -4445,15 +4134,10 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/admin/autonomous/run", requireAdminMiddleware, async (req, res) => {
     try {
-      const engine = await getCoreStreamEngine();
-      const result = await engine.runAgentCycle({ maxItems: Number(req.body?.batchSize) || 10 });
+      const { runAutonomousScan } = await import("./src/lib/autonomous.server.ts");
+      const result = await runAutonomousScan(Number(req.body?.batchSize) || 3);
       invalidateBootstrapCache();
-      res.json({
-        ...result,
-        processedSeeds: result.validatedCount,
-        savedItems: result.discoveredCount,
-        failed: result.ok ? 0 : 1,
-      });
+      res.json({ ok: true, ...result });
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || String(e) });
     }
@@ -4461,16 +4145,10 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/admin/autonomous/bootstrap", requireAdminMiddleware, async (_req, res) => {
     try {
-      const engine = await getCoreStreamEngine();
-      const result = await engine.runCrawl({ category: "Live TV", maxPages: 2, maxItems: 50 });
+      const { bootstrapPublicSources } = await import("./src/lib/autonomous.server.ts");
+      const result = await bootstrapPublicSources();
       invalidateBootstrapCache();
-      res.json({
-        ok: result.ok,
-        bootstrapped: result.pagesVisited,
-        processedSeeds: result.pagesVisited,
-        savedItems: result.discovered,
-        failed: result.errors.length,
-      });
+      res.json({ ok: true, ...result });
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || String(e) });
     }
@@ -4562,9 +4240,10 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
       if (!sec.safe) return res.status(400).json({ ok: false, error: sec.reason || "Güvenlik engeli." });
 
       if (content.includes("#EXTM3U") || content.includes("#EXTINF")) {
-        const result = await importM3uViaCoreEngine({
+        const result = await importM3uPlaylistAtomic({
           content,
           autoActivate: activateStreams !== false,
+          enableAiVision: enableAiVision !== false,
         });
         invalidateBootstrapCache();
         return res.json({
@@ -4642,14 +4321,15 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
     }
   });
 
-  // Core Stream Engine agent status & maintenance endpoints (Admin)
+  // 7/24 Autonomous Agents per-tab endpoints + Turksat & YouTube Audits
   app.get("/api/admin/agents/24-7", requireAdminMiddleware, async (req, res) => {
     try {
       const tabScope = req.query.tab ? String(req.query.tab) : undefined;
-      const store = loadStore();
-      const savedToggles = (store as any).agent_tab_toggles || {};
-      const runs = await listRecentAgentRuns(40, tabScope).catch(() => []);
-      res.json({ ok: true, toggles: savedToggles, runs });
+      const [toggles, runs] = await Promise.all([
+        getTabAgentToggles(),
+        listRecentAgentRuns(40, tabScope),
+      ]);
+      res.json({ ok: true, toggles, runs });
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || String(e) });
     }
@@ -4658,28 +4338,22 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   app.post("/api/admin/agents/24-7/toggle", requireAdminMiddleware, async (req, res) => {
     try {
       const { tabScope, enabled } = req.body || {};
-      const store = loadStore(true);
-      const toggles = { ...((store as any).agent_tab_toggles || {}) };
-      toggles[String(tabScope || "overview")] = Boolean(enabled);
-      (store as any).agent_tab_toggles = toggles;
-      saveStore(store);
-      await setKvSetting("agent_tab_toggles", toggles).catch(() => {});
+      const toggles = await setTabAgentToggle(String(tabScope || "overview"), Boolean(enabled));
       res.json({ ok: true, toggles });
     } catch (e: any) {
       res.status(400).json({ ok: false, error: e?.message || String(e) });
     }
   });
 
-  app.post("/api/admin/agents/24-7/run", requireAdminMiddleware, async (_req, res) => {
+  app.post("/api/admin/agents/24-7/run", requireAdminMiddleware, async (req, res) => {
     try {
-      const engine = await getCoreStreamEngine();
-      const result = await engine.runAgentCycle({ maxItems: 25 });
-      invalidateBootstrapCache();
-      res.json({
-        ...result,
-        scannedCount: result.validatedCount,
-        fixedCount: result.healedCount,
+      const { tabScope, deep } = req.body || {};
+      const result = await runTabAgent(String(tabScope || "overview"), {
+        triggerMode: "manual",
+        runDeepProbe: Boolean(deep),
       });
+      invalidateBootstrapCache();
+      res.json(result);
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || String(e) });
     }
@@ -4687,11 +4361,9 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/admin/turksat/expand", requireAdminMiddleware, async (req, res) => {
     try {
-      const engine = await getCoreStreamEngine();
-      const result = await engine.runCrawl({
-        category: "Live TV",
-        maxPages: 2,
-        maxItems: Math.min(100, Number(req.body?.maxNew) || 40),
+      const result = await expandVerifiedTurkishChannels({
+        maxNew: Number(req.body?.maxNew) || 80,
+        probeLimit: Number(req.body?.probeLimit) || 160,
       });
       invalidateBootstrapCache();
       res.json(result);
@@ -4702,22 +4374,21 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/admin/youtube/audit", requireAdminMiddleware, async (req, res) => {
     try {
-      const limit = Math.min(100, Math.max(10, Number(req.body?.limit) || 40));
-      const engine = await getCoreStreamEngine();
-      const store = loadStore();
-      const ytRows = (store.user_streams || [])
-        .filter((s: any) => !s.deleted_at && s.is_active !== false && /youtube\.com|youtu\.be/i.test(String(s.source_url || "")))
-        .slice(0, limit);
-      let checked = 0;
-      let okCount = 0;
-      let brokenCount = 0;
-      for (const row of ytRows) {
-        const v = await engine.validateSource(row.source_url).catch(() => null);
-        checked++;
-        if (v?.valid) okCount++;
-        else brokenCount++;
+      const { limit, category, scanAll, includeEpisodes } = req.body || {};
+      const result = await auditYouTubeEmbeds({
+        limit: Number(limit) || 60,
+        category: category || "vod",
+        scanAll: Boolean(scanAll),
+        includeEpisodes: includeEpisodes !== false,
+      });
+      if (Array.isArray(result.touchedStreams) && result.touchedStreams.length > 0) {
+        await upsertStreamsBatchToSql(result.touchedStreams.slice(0, 200)).catch(() => 0);
       }
-      res.json({ ok: true, checked, okCount, brokenCount });
+      invalidateBootstrapCache();
+      res.json({
+        ...result,
+        touchedStreams: undefined,
+      });
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || String(e) });
     }
@@ -5056,25 +4727,11 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
     const resolved = rows
       .map((r: any) => {
-        const isRecentRow =
-          r.id === "row-recent-m3u" ||
-          String(r.title || "").toLowerCase().includes("yeni eklenen");
-        const rRule = r.rule || {};
-        const allowedCategories: string[] | undefined =
-          Array.isArray(rRule.categories) && rRule.categories.length > 0
-            ? rRule.categories
-            : isRecentRow && !rRule.category
-              ? ["Series", "Movies"]
-              : undefined;
-
         if (custCheck?.valid && custCheck.customer) {
-          if (rRule.category && !isCategoryAllowedForCustomer(custCheck.customer, rRule.category)) {
+          if (r?.rule?.category && !isCategoryAllowedForCustomer(custCheck.customer, r.rule.category)) {
             return null;
           }
-          if (allowedCategories && !allowedCategories.some((c) => isCategoryAllowedForCustomer(custCheck.customer!, c))) {
-            return null;
-          }
-          if (rRule.is_foreign === true && !isFeatureAllowedForCustomer(custCheck.customer, "foreign-channels")) {
+          if (r?.rule?.is_foreign === true && !isFeatureAllowedForCustomer(custCheck.customer, "foreign-channels")) {
             return null;
           }
         }
@@ -5084,13 +4741,9 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
             .filter((l: any) => l.row_id === r.id)
             .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))
             .map((l: any) => byId.get(l.stream_id))
-            .filter((s: any) => {
-              if (!s) return false;
-              if (allowedCategories && !allowedCategories.includes(s.category)) return false;
-              return true;
-            });
+            .filter(Boolean);
         } else {
-          const rule = rRule;
+          const rule = r.rule || {};
           const nationalPriority = (titleRaw: string): number => {
             const t = titleRaw.toLowerCase();
             if (/^trt\s*1\b/.test(t)) return 1;
@@ -5107,65 +4760,31 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
             if (/^cnn\s*t/.test(t)) return 12;
             return 999;
           };
-          const maxItems = Math.min(Math.max(r.max_items || 20, 1), 100);
-          items = active.filter((s: any) => {
-            if (rule.category && s.category !== rule.category) return false;
-            if (allowedCategories && !allowedCategories.includes(s.category)) return false;
-            if ((s.source_url || "").includes("ais-dev-huuxdzemgo7ekmtcd74fbq")) return false;
-            if ((rule.category === "Movies" || s.category === "Movies") && /\.m3u8(\?|$)/i.test(String(s.source_url || ""))) return false;
-            if (rule.sub_category && s.sub_category !== rule.sub_category) return false;
-            if (rule.country && s.country !== rule.country) return false;
-            if (typeof rule.is_foreign === "boolean" && Boolean(s.is_foreign) !== rule.is_foreign) return false;
-            if (rule.search && !String(s.title || "").toLowerCase().includes(String(rule.search).toLowerCase())) return false;
-            return !snippetRe.test(String(s.title || ""));
-          });
+          items = active
+            .filter((s: any) => {
+              if (rule.category && s.category !== rule.category) return false;
+              if (rule.category === "Movies" && /\.m3u8(\?|$)/i.test(String(s.source_url || ""))) return false;
+              if (rule.sub_category && s.sub_category !== rule.sub_category) return false;
+              if (rule.country && s.country !== rule.country) return false;
+              if (typeof rule.is_foreign === "boolean" && Boolean(s.is_foreign) !== rule.is_foreign) return false;
+              if (rule.search && !String(s.title || "").toLowerCase().includes(String(rule.search).toLowerCase())) return false;
+              return !snippetRe.test(String(s.title || ""));
+            });
           if (rule.sort === "newest") {
-            const getTs = (x: any) =>
-              new Date(x.created_at || x.published_at || 0).getTime() || 0;
-            if (allowedCategories && allowedCategories.length > 1) {
-              const perCat = allowedCategories
-                .map((cat) =>
-                  items
-                    .filter((s: any) => s.category === cat)
-                    .sort((a: any, b: any) => getTs(b) - getTs(a)),
-                )
-                .filter((arr) => arr.length > 0);
-              const chronological = [...items]
-                .sort((a: any, b: any) => getTs(b) - getTs(a))
-                .slice(0, maxItems);
-              const presentCats = new Set(chronological.map((x: any) => x.category));
-              if (perCat.length > 1 && presentCats.size < perCat.length) {
-                const blended: any[] = [];
-                const seen = new Set<string>();
-                const maxLen = Math.max(...perCat.map((arr) => arr.length));
-                for (let i = 0; i < maxLen && blended.length < maxItems; i++) {
-                  for (const list of perCat) {
-                    const candidate = list[i];
-                    if (candidate && !seen.has(candidate.id) && blended.length < maxItems) {
-                      seen.add(candidate.id);
-                      blended.push(candidate);
-                    }
-                  }
-                }
-                items = blended;
-              } else {
-                items = chronological;
-              }
-            } else {
-              items = [...items].sort((a: any, b: any) => getTs(b) - getTs(a)).slice(0, maxItems);
-            }
+            items = [...items].sort((a: any, b: any) => {
+              const ta = new Date(a.created_at || a.published_at || a.updated_at || 0).getTime() || 0;
+              const tb = new Date(b.created_at || b.published_at || b.updated_at || 0).getTime() || 0;
+              return tb - ta;
+            });
           } else if (r.kind === "hero" || rule.sub_category === "Ulusal") {
-            items = [...items]
-              .sort((a: any, b: any) => {
-                const pa = nationalPriority(String(a.title || ""));
-                const pb = nationalPriority(String(b.title || ""));
-                if (pa !== pb) return pa - pb;
-                return (a.sort_order ?? 0) - (b.sort_order ?? 0);
-              })
-              .slice(0, maxItems);
-          } else {
-            items = items.slice(0, maxItems);
+            items = [...items].sort((a: any, b: any) => {
+              const pa = nationalPriority(String(a.title || ""));
+              const pb = nationalPriority(String(b.title || ""));
+              if (pa !== pb) return pa - pb;
+              return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+            });
           }
+          items = items.slice(0, Math.min(Math.max(r.max_items || 20, 1), 100));
         }
         if (custCheck?.valid && custCheck.customer && items.length === 0) {
           return null;
@@ -5325,6 +4944,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
       const { streamId, url, code } = req.body || {};
       if (!streamId && !url) return res.status(400).json({ ok: false });
+      const { probeYouTubeOembed } = await import("./src/lib/turksat-expand.server.ts");
       const store = loadStore(true);
       const list = Array.isArray(store.user_streams) ? store.user_streams : [];
       const row = list.find(
@@ -5356,14 +4976,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         return res.json({ ...resolved, ok: true, recovered: true });
       }
 
-      const oembedRes = await fetch(
-        `https://www.youtube.com/oembed?url=${encodeURIComponent(row.source_url)}&format=json`,
-        { signal: AbortSignal.timeout(6000) },
-      ).catch(() => null);
-      const probe = {
-        ok: Boolean(oembedRes && oembedRes.ok),
-        reason: oembedRes ? `HTTP ${oembedRes.status}` : "oembed_unreachable",
-      };
+      const probe = await probeYouTubeOembed(row.source_url);
       if (probe.ok) {
         return res.json({ ok: true, verifiedHealthy: true });
       }
@@ -5395,16 +5008,16 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
     res.json({ ranked });
   });
 
-  // Autonomous background synchronizer for Core Stream Engine (runs every 30 mins when enabled)
+  // Autonomous background synchronizer for Core Stream Engine (runs every 30 mins)
   const coreSyncTimer = setInterval(async () => {
     try {
-      const store = loadStore();
-      const cfg = (store as any).core_engine_config || {};
-      if (cfg.autoSync) {
-        const engine = await getCoreStreamEngine();
-        const resHeal = await engine.runSelfHeal();
+      const { getCoreEngineConfig, syncCoreStreamEngine } = await import("./src/lib/core-engine.server.ts");
+      const config = await getCoreEngineConfig();
+      if (config.apiUrl && config.autoSync) {
+        console.log("[Core Stream Engine] Starting scheduled background sync...");
+        const resSync = await syncCoreStreamEngine();
         invalidateBootstrapCache();
-        console.log(`[Core Stream Engine] Scheduled self-heal completed: ${resHeal.recovered} recovered.`);
+        console.log(`[Core Stream Engine] Scheduled sync completed: ${resSync.newOrUpdated} items.`);
       }
     } catch (err: any) {
       console.warn("[Core Stream Engine] Scheduled sync error:", err?.message || err);
@@ -5491,7 +5104,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
     shuttingDown = true;
     console.log(`[TG NexoRA TV] ${signal} alındı, bağlantılar kapatılıyor...`);
     clearInterval(coreSyncTimer);
-    await resetCoreStreamEngine().catch(() => {});
+    stop247AutonomousScheduler();
     const forceExit = setTimeout(() => process.exit(0), 8_000);
     forceExit.unref?.();
     await new Promise<void>((resolve) => {

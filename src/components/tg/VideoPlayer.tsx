@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
+import { resolveFallbackProxyUrl, resolvePlayableUrl } from "../../lib/coreEnginePlayer";
 import {
   Play,
   Pause,
@@ -393,22 +394,9 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           } catch {}
         };
 
-        const getLiveTargetSeconds = () => {
-          if (media.isLive && media.liveSlotStartAt) {
-            const elapsed = Math.max(0, Math.floor((Date.now() - new Date(media.liveSlotStartAt).getTime()) / 1000));
-            if (media.isBreak && Array.isArray(media.breakTrailers) && media.breakTrailers.length > 0) {
-              return elapsed % 30;
-            }
-            return elapsed;
-          }
-          return Math.max(0, Math.floor(ytStartAtRef.current || (media.isLive ? media.liveOffsetSeconds || 0 : 0)));
-        };
-
-        ytDidSeekRef.current = false;
-
         const applyLiveOffsetSeek = (player: any) => {
           if (ytDidSeekRef.current) return;
-          const rawTarget = getLiveTargetSeconds();
+          const rawTarget = ytStartAtRef.current || (media.isLive ? media.liveOffsetSeconds || 0 : 0);
           if (rawTarget <= 0) {
             ytDidSeekRef.current = true;
             return;
@@ -417,10 +405,7 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           if (d > 30) {
             const safeSeek = computeLiveOffsetSeconds(rawTarget, d);
             try {
-              const curT = Number(player.getCurrentTime?.() || 0);
-              if (safeSeek > 0 && Math.abs(curT - safeSeek) > 6) {
-                player.seekTo(safeSeek, true);
-              }
+              if (safeSeek > 0) player.seekTo(safeSeek, true);
               ytDidSeekRef.current = true;
             } catch {}
           }
@@ -508,8 +493,6 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
             ? window.location.origin
             : "https://www.youtube.com";
 
-        const initialYtStart = getLiveTargetSeconds();
-
         ytPlayerRef.current = new YT.Player(targetDiv, {
           width: "100%",
           height: "100%",
@@ -526,8 +509,6 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
             iv_load_policy: 3,
             cc_load_policy: 0,
             enablejsapi: 1,
-            vq: "hd1080",
-            ...(initialYtStart > 0 && initialYtStart < 21600 ? { start: initialYtStart } : {}),
             origin: safeOrigin,
             widget_referrer: safeOrigin,
           },
@@ -717,14 +698,8 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
     let hls: Hls | null = null;
     let disposed = false;
     const isLinearLive = Boolean(media.isLive && !media.channelId);
-    const computedStartOffset =
-      !isLinearLive && media.isLive && media.liveSlotStartAt
-        ? Math.max(0, Math.floor((Date.now() - new Date(media.liveSlotStartAt).getTime()) / 1000))
-        : !isLinearLive && media.isLive && media.liveOffsetSeconds && media.liveOffsetSeconds > 0
-          ? media.liveOffsetSeconds
-          : 0;
     const resumeAt = {
-      t: computedStartOffset,
+      t: !isLinearLive && media.isLive && media.liveOffsetSeconds && media.liveOffsetSeconds > 0 ? media.liveOffsetSeconds : 0,
     };
     const primaryUrl = activePlayableUrl || "";
     if (getYouTubeVideoId(primaryUrl)) return;
@@ -733,13 +708,35 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
       (u, i, arr) => u && arr.indexOf(u) === i,
     );
     const attempts: string[] = [];
-    for (const raw of sources) {
+    const pushUnique = (u: string | null | undefined) => {
+      if (u && !attempts.includes(u)) attempts.push(u);
+    };
+    const streamId = String(media.streamId || media.id || "").trim();
+    for (let sIdx = 0; sIdx < sources.length; sIdx++) {
+      const raw = sources[sIdx];
+      const isLocalAsset = raw.startsWith("/assets/");
+      if (!isLocalAsset) {
+        const primaryProxy = resolvePlayableUrl(
+          {
+            id: sIdx === 0 ? streamId : "",
+            playback_url: sIdx === 0 ? ((media as any).playback_url || null) : null,
+            stream_url: raw,
+            source_website: media.referer || null,
+          },
+          ""
+        );
+        pushUnique(primaryProxy);
+        const fallbackCors = resolveFallbackProxyUrl(
+          { id: streamId, stream_url: raw, source_website: media.referer || null },
+          ""
+        );
+        pushUnique(fallbackCors);
+      }
       const viaProxy = `/api/public/stream-proxy?url=${encodeURIComponent(raw)}${
         media.referer ? `&referer=${encodeURIComponent(media.referer)}` : ""
       }`;
-      const first = proxiedStreamUrl(raw, media.referer);
-      attempts.push(first);
-      if (first !== viaProxy) attempts.push(viaProxy);
+      pushUnique(viaProxy);
+      pushUnique(proxiedStreamUrl(raw, media.referer));
     }
     let idx = 0;
     let stallTimer: number | undefined;
@@ -787,21 +784,21 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           abrEwmaDefaultEstimate: 10_000_000,
           abrEwmaFastLive: 3.0,
           abrEwmaSlowLive: 9.0,
-          fragLoadingMaxRetry: isDirectAttempt ? 2 : 5,
+          fragLoadingMaxRetry: isDirectAttempt ? 1 : 4,
           fragLoadingRetryDelay: 350,
-          fragLoadingTimeOut: isDirectAttempt ? 5_000 : 12_000,
-          manifestLoadingMaxRetry: isDirectAttempt ? 2 : 3,
+          fragLoadingTimeOut: isDirectAttempt ? 4_500 : 12_000,
+          manifestLoadingMaxRetry: isDirectAttempt ? 1 : 3,
           manifestLoadingRetryDelay: 350,
-          manifestLoadingTimeOut: isDirectAttempt ? 4_500 : 8_000,
-          levelLoadingMaxRetry: isDirectAttempt ? 2 : 3,
+          manifestLoadingTimeOut: isDirectAttempt ? 3_500 : 8_000,
+          levelLoadingMaxRetry: isDirectAttempt ? 1 : 3,
           levelLoadingRetryDelay: 350,
           levelLoadingTimeOut: 8_000,
-          maxBufferLength: 30,
-          maxMaxBufferLength: isLinearLive ? 60 : 60,
-          backBufferLength: isLinearLive ? 15 : 20,
-          liveSyncDurationCount: 4,
-          liveMaxLatencyDurationCount: 12,
-          liveBackBufferLength: 15,
+          maxBufferLength: isLinearLive ? 24 : 30,
+          maxMaxBufferLength: isLinearLive ? 45 : 60,
+          backBufferLength: isLinearLive ? 10 : 20,
+          liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 8,
+          liveBackBufferLength: 10,
         });
         hlsRef.current = hls;
         hls.loadSource(source);
@@ -842,13 +839,13 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
             }
             if (bestIdx >= 0) {
               hls.startLevel = bestIdx;
-              hls.currentLevel = -1; // Keep ABR enabled so live TV never freezes on bandwidth dips
+              hls.currentLevel = bestIdx;
+              hls.nextLoadLevel = bestIdx;
               setCurrentHeight(allLevels[bestIdx]?.height || 1080);
             } else if (heights[0]) {
               const highestIdx = allLevels.findIndex((l) => l.height === heights[0]);
               if (highestIdx >= 0) {
                 hls.startLevel = highestIdx;
-                hls.currentLevel = -1;
                 setCurrentHeight(heights[0]);
               }
             }
@@ -1449,32 +1446,18 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
         </button>
       </div>
 
-      {/* Video surface overlay — tap/click wakes controls without pausing; double-click toggles fullscreen */}
-      <div
-        onClick={(e) => {
-          e.stopPropagation();
-          pingUI();
-        }}
-        onDoubleClick={(e) => {
-          e.stopPropagation();
-          void toggleFullscreen();
-        }}
-        className="relative z-10 flex flex-1 items-center justify-center select-none"
+      {/* Center play indicator — clicking here toggles play/pause for TG's player */}
+      <div 
+        onClick={() => setPlaying((p) => !p)}
+        className="relative z-10 flex flex-1 items-center justify-center cursor-pointer select-none"
       >
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            if (!playing) setPlaying(true);
-            else pingUI();
-          }}
-          aria-label="Yayını Başlat"
-          className={`flex h-20 w-20 items-center justify-center rounded-full bg-purple-600/90 text-white shadow-[0_0_80px_rgba(168,85,247,0.8)] transition-all duration-300 sm:h-28 sm:w-28 cursor-pointer ${
-            playing ? "scale-0 opacity-0 pointer-events-none" : "scale-100 opacity-100 pointer-events-auto"
+        <div
+          className={`flex h-20 w-20 items-center justify-center rounded-full bg-purple-600/90 text-white shadow-[0_0_80px_rgba(168,85,247,0.8)] transition-all duration-300 sm:h-28 sm:w-28 ${
+            playing ? "scale-0 opacity-0" : "scale-100 opacity-100"
           }`}
         >
           <Play className="h-10 w-10 fill-white sm:h-12 sm:w-12" />
-        </button>
+        </div>
       </div>
 
       {/* Stream Error Modal */}

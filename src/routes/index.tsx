@@ -427,7 +427,6 @@ function TGApp() {
             streamId: m.streamId,
             category: m.genre,
             subCategory: m.subCategory,
-            channelId: m.channelId,
           }),
         });
         const json = await res.json();
@@ -488,7 +487,7 @@ function TGApp() {
   }
 
   return (
-    <div className="tg-neon-canvas flex h-screen w-screen flex-col overflow-hidden text-white">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-black text-white">
       {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
