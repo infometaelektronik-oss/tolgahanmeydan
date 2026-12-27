@@ -1,5 +1,5 @@
-import { smartFetch } from "./fetch.server";
-import { getSmartStreamHeaders } from "./smart-referrer";
+import { smartFetch } from "./fetch.server.ts";
+import { getSmartStreamHeaders } from "./smart-referrer.ts";
 import {
   isManifestOrPayloadShort,
   isLiveBroadcast,
@@ -7,7 +7,7 @@ import {
   isVerticalDimensions,
   isVerticalVideoUrl,
   parseHlsAudioLanguages,
-} from "./regex.server";
+} from "./regex.server.ts";
 
 export type Variant = {
   resolution: string;

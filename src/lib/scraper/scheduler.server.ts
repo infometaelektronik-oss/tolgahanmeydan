@@ -9,24 +9,24 @@ import {
   computeDynamicBatchSize,
   isCorruptionError,
   ensureHealthyDbOrRecover,
-} from "../db";
-import { runDiscovery, runWorker, runHealthCheck, runPendingVerification } from "./orchestrator.server";
+} from "../db.ts";
+import { runDiscovery, runWorker, runHealthCheck, runPendingVerification } from "./orchestrator.server.ts";
 import {
   runTurkishMediaCrawler,
   runVodWorker,
   getVodOverviewData,
   reconcileMovieCrawlQueue,
   MAX_VOD_QUEUE_BACKLOG,
-} from "./turkish-media-crawler.server";
-import { runAiMaintenanceAgent } from "./ai-agent.server";
-import { syncEpg } from "./epg.server";
-import { runForumCrawler } from "./forum-crawler.server";
-import { runAutonomousTvBroAgent } from "./tvbro-agent.server";
-import { backfillMissingVodPosters } from "./poster-resolver.server";
-import { getJustWatchCatalogSummary, syncJustWatchTrCatalog } from "./justwatch.server";
-import { getCinemetaCatalogSummary, syncCinemetaTopCatalog } from "./cinemeta.server";
-import { runAutonomousEngineCycle } from "./autonomous-engine.server";
-import { runMasterEngineCycle } from "./master-engine.server";
+} from "./turkish-media-crawler.server.ts";
+import { runAiMaintenanceAgent } from "./ai-agent.server.ts";
+import { syncEpg } from "./epg.server.ts";
+import { runForumCrawler } from "./forum-crawler.server.ts";
+import { runAutonomousTvBroAgent } from "./tvbro-agent.server.ts";
+import { backfillMissingVodPosters } from "./poster-resolver.server.ts";
+import { getJustWatchCatalogSummary, syncJustWatchTrCatalog } from "./justwatch.server.ts";
+import { getCinemetaCatalogSummary, syncCinemetaTopCatalog } from "./cinemeta.server.ts";
+import { runAutonomousEngineCycle } from "./autonomous-engine.server.ts";
+import { runMasterEngineCycle } from "./master-engine.server.ts";
 
 export interface SchedulerIntervals {
   idleSleepMinMs: number;

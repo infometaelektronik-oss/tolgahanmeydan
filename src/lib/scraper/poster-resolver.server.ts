@@ -1,7 +1,7 @@
-import { getRawDb, withTransaction } from "../db";
-import { stripBroadcasterAndShowNoise } from "../turkish-cinema-classifier";
-import { smartFetch } from "./fetch.server";
-import { cleanTitle } from "./regex.server";
+import { getRawDb, withTransaction } from "../db.ts";
+import { stripBroadcasterAndShowNoise } from "../turkish-cinema-classifier.ts";
+import { smartFetch } from "./fetch.server.ts";
+import { cleanTitle } from "./regex.server.ts";
 
 const BROKEN_POSTER_PATTERNS = [
   /upload\.wikimedia\.org.*kanal_d/i,

@@ -15,21 +15,21 @@ import {
   listPoolSites,
   markPoolSiteCrawled,
   recordDomainOutcome,
-} from "../db";
+} from "../db.ts";
 import {
   isNonMediaTrapUrl,
   listTvBroDbStreams,
   persistCapturedStreamToDb,
   type BrowseTargetType,
-} from "../browse-persist";
-import { isBlockedMediaDomainOrUrl } from "../url-blocklist";
-import { aiPlanTvBroNavigation, aiVerifyStreamPreAdmit } from "./ai-router.server";
-import { getPlaywrightCookiesForUrl } from "./cookie-vault.server";
-import { resolveChromiumBinary, smartFetch, withPlaywrightSlot } from "./fetch.server";
-import { deepExtract, isShortOrTrailer, unpackJs } from "./regex.server";
-import { extractStaticPlayerStreams } from "./turkish-media-crawler.server";
-import { isAudioOnlyOrSubVariantUrl, validateStream } from "./validate.server";
-import { normalizeVodQualityFields, scoreVodCandidate } from "./vod-quality.server";
+} from "../browse-persist.ts";
+import { isBlockedMediaDomainOrUrl } from "../url-blocklist.ts";
+import { aiPlanTvBroNavigation, aiVerifyStreamPreAdmit } from "./ai-router.server.ts";
+import { getPlaywrightCookiesForUrl } from "./cookie-vault.server.ts";
+import { resolveChromiumBinary, smartFetch, withPlaywrightSlot } from "./fetch.server.ts";
+import { deepExtract, isShortOrTrailer, unpackJs } from "./regex.server.ts";
+import { extractStaticPlayerStreams } from "./turkish-media-crawler.server.ts";
+import { isAudioOnlyOrSubVariantUrl, validateStream } from "./validate.server.ts";
+import { normalizeVodQualityFields, scoreVodCandidate } from "./vod-quality.server.ts";
 
 const TVBRO_HEARTBEAT_KEY = "tvbro_agent_heartbeat";
 

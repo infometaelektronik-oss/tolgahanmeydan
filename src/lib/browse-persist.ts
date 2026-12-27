@@ -1,10 +1,10 @@
-import { getRawDb } from "./db";
-import { smartHeuristicResolve } from "./scraper/nlp.server";
+import { getRawDb } from "./db.ts";
+import { smartHeuristicResolve } from "./scraper/nlp.server.ts";
 import {
   isNewsStreamOrProgram,
   detectVodAudioLanguage,
   detectPlatformBrand,
-} from "./turkish-cinema-classifier";
+} from "./turkish-cinema-classifier.ts";
 import crypto from "crypto";
 
 function computeTvBroPriority(opts: { tier: string; responseMs: number; baseScore: number }): number {
@@ -42,7 +42,7 @@ export interface PersistedBrowseStream {
   isNew: boolean;
 }
 
-import { isBlockedMediaDomainOrUrl, isNonPlayableEmbedUrl } from "./url-blocklist";
+import { isBlockedMediaDomainOrUrl, isNonPlayableEmbedUrl } from "./url-blocklist.ts";
 
 export function isNonMediaTrapUrl(rawUrl: string): boolean {
   const lower = (rawUrl || "").toLowerCase();

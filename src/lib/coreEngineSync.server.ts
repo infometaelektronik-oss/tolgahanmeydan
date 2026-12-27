@@ -6,6 +6,7 @@
  * delta sync (updated_after), EPG ve M3U uçlarına bağlanır.
  */
 import { loadStore, saveStore } from "../db/native-db.ts";
+import { resolvePlayableUrl } from "./coreEnginePlayer.ts";
 
 export interface CoreEngineStream {
   id: string;
@@ -212,6 +213,120 @@ export function setLastCoreEngineServerTime(serverTime: string): void {
   saveStore(store);
 }
 
+export interface UpsertCoreEngineStats {
+  inserted: number;
+  updated: number;
+  deactivated: number;
+  bySection: Record<string, number>;
+}
+
+/**
+ * Core Stream Engine kayıtlarını `id` üzerinden kalıcı store'a upsert eder.
+ * Kayıtları asla silmez; `is_active === false` veya `status !== "active"` olanları pasife alır.
+ * Sadece Core Stream Engine kayıtları için `resolvePlayableUrl(item, process.env.CORE_ENGINE_BASE_URL)` kullanır.
+ */
+export function upsertCoreEngineStreams(items: CoreEngineStream[]): UpsertCoreEngineStats {
+  const store = loadStore(true);
+  if (!Array.isArray(store.user_streams)) store.user_streams = [];
+  const byId = new Map<string, any>();
+  for (const row of store.user_streams) {
+    if (row?.id) byId.set(String(row.id), row);
+  }
+
+  const engineBaseUrl = (process.env.CORE_ENGINE_BASE_URL || "").trim().replace(/\/+$/, "");
+  let inserted = 0;
+  let updated = 0;
+  let deactivated = 0;
+  const bySection: Record<string, number> = {};
+  const nowIso = new Date().toISOString();
+
+  for (const item of items) {
+    if (!item?.id) continue;
+    const section = mapCoreEngineSection(item);
+    const { category, streamType } = sectionToNexoraCategory(section);
+    const isActive = item.is_active === true && item.status === "active";
+    const foreign =
+      String(item.origin_scope || "").toLowerCase() === "yabanci" ||
+      (item.geo_country ? !["TR", "TUR"].includes(item.geo_country.toUpperCase()) : false);
+    const subCategory =
+      section === "news"
+        ? foreign
+          ? "Yabancı Haber"
+          : "Haber"
+        : item.platform_brand || item.broadcaster || item.iptv_group || item.category || (foreign ? "Yabancı" : "Ulusal");
+
+    // Always keep server-proxied playback_url path so browser never hits raw CDN or sees API key
+    const proxyPlaybackUrl = `/api/public/v1/stream/${encodeURIComponent(item.id)}`;
+    const resolvedRemotePlaybackUrl = resolvePlayableUrl(
+      {
+        id: item.id,
+        playback_url: item.playback_url && /^https?:\/\//i.test(item.playback_url) ? item.playback_url : null,
+        stream_url: item.stream_url,
+        source_website: item.source_website,
+      },
+      engineBaseUrl
+    );
+    const existing = byId.get(item.id);
+    const mapped = {
+      id: item.id,
+      title: item.title,
+      normalized_title: item.normalized_title || null,
+      source_url: item.stream_url || proxyPlaybackUrl,
+      playback_url: proxyPlaybackUrl,
+      remote_playback_url: resolvedRemotePlaybackUrl || item.playback_url || null,
+      category,
+      section,
+      stream_type: streamType,
+      sub_category: subCategory,
+      iptv_group: item.iptv_group || null,
+      genres: Array.isArray(item.genres) ? item.genres : [],
+      channel_group: item.broadcaster || item.platform_brand || subCategory,
+      platform_group: item.platform_brand || null,
+      series_group_key: section === "series" ? normalizeSeriesKey(item) : null,
+      season: item.season_number ?? null,
+      episode: item.episode_number ?? null,
+      release_year: item.release_year ?? null,
+      broadcaster: item.broadcaster || null,
+      audio_lang: item.audio_lang || null,
+      poster_url: item.poster_image_url || null,
+      logo_url: section === "live" || section === "news" || section === "radio" ? item.poster_image_url || null : null,
+      backdrop_url: item.poster_image_url || null,
+      resolution: item.resolution || null,
+      quality_tier: item.quality_tier || null,
+      bitrate_kbps: item.bitrate_kbps ?? null,
+      country: foreign ? item.geo_country || "Uluslararası" : "Türkiye",
+      is_foreign: foreign,
+      source: item.source || "core-stream-engine-remote",
+      source_website: item.source_website || null,
+      failover_group: item.failover_group || null,
+      custom_headers: item.custom_headers || {},
+      status: item.status || (isActive ? "active" : "inactive"),
+      is_active: isActive,
+      failure_count: Number(item.failure_count || 0),
+      quarantine_reason: item.quarantine_reason || null,
+      last_checked_at: item.last_checked_at || null,
+      updated_at: item.updated_at || nowIso,
+      created_at: existing?.created_at || nowIso,
+      deleted_at: null,
+    };
+
+    if (existing) {
+      Object.assign(existing, mapped);
+      updated++;
+    } else {
+      store.user_streams.push(mapped);
+      byId.set(item.id, mapped);
+      inserted++;
+    }
+
+    if (!isActive) deactivated++;
+    bySection[section] = (bySection[section] || 0) + 1;
+  }
+
+  saveStore(store);
+  return { inserted, updated, deactivated, bySection };
+}
+
 /**
  * Remote Core Stream Engine API'den full veya delta sync çalıştırır.
  * Kayıtları `id` üzerinden upsert eder; `is_active === false` olanları SİLMEZ, pasife alır.
@@ -242,18 +357,10 @@ export async function runRemoteCoreEngineSync(opts?: {
   const updatedAfter = mode === "delta" ? previousServerTime : null;
   const status = mode === "delta" ? "all" : "active";
 
-  const store = loadStore(true);
-  if (!Array.isArray(store.user_streams)) store.user_streams = [];
-  const byId = new Map<string, any>();
-  for (const row of store.user_streams) {
-    if (row?.id) byId.set(String(row.id), row);
-  }
-
   let inserted = 0;
   let updated = 0;
   let deactivated = 0;
   const bySection: Record<string, number> = {};
-  const nowIso = new Date().toISOString();
 
   const { serverTime, totalSynced } = await fetchAllCoreEngineStreams({
     updatedAfter,
@@ -261,83 +368,16 @@ export async function runRemoteCoreEngineSync(opts?: {
     status,
     limit: opts?.limit || 250,
     onPage: (page) => {
-      for (const item of page) {
-        if (!item?.id) continue;
-        const section = mapCoreEngineSection(item);
-        const { category, streamType } = sectionToNexoraCategory(section);
-        const isActive = item.is_active === true && item.status === "active";
-        const foreign =
-          String(item.origin_scope || "").toLowerCase() === "yabanci" ||
-          (item.geo_country ? !["TR", "TUR"].includes(item.geo_country.toUpperCase()) : false);
-        const subCategory =
-          section === "news"
-            ? foreign
-              ? "Yabancı Haber"
-              : "Haber"
-            : item.platform_brand || item.broadcaster || item.iptv_group || item.category || (foreign ? "Yabancı" : "Ulusal");
-
-        // Always keep server-proxied playback_url path so browser never hits raw CDN or sees API key
-        const proxyPlaybackUrl = `/api/public/v1/stream/${encodeURIComponent(item.id)}`;
-        const mapped = {
-          id: item.id,
-          title: item.title,
-          normalized_title: item.normalized_title || null,
-          source_url: item.stream_url || proxyPlaybackUrl,
-          playback_url: proxyPlaybackUrl,
-          remote_playback_url: item.playback_url || null,
-          category,
-          section,
-          stream_type: streamType,
-          sub_category: subCategory,
-          iptv_group: item.iptv_group || null,
-          genres: Array.isArray(item.genres) ? item.genres : [],
-          channel_group: item.broadcaster || item.platform_brand || subCategory,
-          platform_group: item.platform_brand || null,
-          series_group_key: section === "series" ? normalizeSeriesKey(item) : null,
-          season: item.season_number ?? null,
-          episode: item.episode_number ?? null,
-          release_year: item.release_year ?? null,
-          broadcaster: item.broadcaster || null,
-          audio_lang: item.audio_lang || null,
-          poster_url: item.poster_image_url || null,
-          logo_url: section === "live" || section === "news" || section === "radio" ? item.poster_image_url || null : null,
-          backdrop_url: item.poster_image_url || null,
-          resolution: item.resolution || null,
-          quality_tier: item.quality_tier || null,
-          bitrate_kbps: item.bitrate_kbps ?? null,
-          country: foreign ? item.geo_country || "Uluslararası" : "Türkiye",
-          is_foreign: foreign,
-          source: item.source || "core-stream-engine-remote",
-          source_website: item.source_website || null,
-          failover_group: item.failover_group || null,
-          custom_headers: item.custom_headers || {},
-          status: item.status || (isActive ? "active" : "inactive"),
-          is_active: isActive,
-          failure_count: Number(item.failure_count || 0),
-          quarantine_reason: item.quarantine_reason || null,
-          last_checked_at: item.last_checked_at || null,
-          updated_at: item.updated_at || nowIso,
-          created_at: byId.get(item.id)?.created_at || nowIso,
-          deleted_at: null,
-        };
-
-        const existing = byId.get(item.id);
-        if (existing) {
-          Object.assign(existing, mapped);
-          updated++;
-        } else {
-          store.user_streams.push(mapped);
-          byId.set(item.id, mapped);
-          inserted++;
-        }
-
-        if (!isActive) deactivated++;
-        bySection[section] = (bySection[section] || 0) + 1;
+      const stats = upsertCoreEngineStreams(page);
+      inserted += stats.inserted;
+      updated += stats.updated;
+      deactivated += stats.deactivated;
+      for (const [sec, count] of Object.entries(stats.bySection)) {
+        bySection[sec] = (bySection[sec] || 0) + count;
       }
     },
   });
 
-  saveStore(store);
   setLastCoreEngineServerTime(serverTime);
 
   return {

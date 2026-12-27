@@ -31,7 +31,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 
 # Server entrypoint, compatibility shim, runtime backend modules, data seeds, and packaging templates
-COPY package.json tsconfig.json server.ts server.js ./
+COPY package.json tsconfig.json server.ts server.js CORE_STREAM_AUTONOMOUS_ENGINE.ts CORE_STREAM_AUTONOMOUS_MASTER.ts ./
 COPY src/db ./src/db
 COPY src/lib ./src/lib
 COPY src/data ./src/data

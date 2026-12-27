@@ -3,12 +3,12 @@ import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import zlib from "node:zlib";
-import { rawFetch, randomProfile, profileHeaders, type FetchResult } from "./user-agents";
-import { applyProxy, loadProxies, pickProxy, reportProxy } from "./proxy.server";
-import { captchaConfigured, detectChallenge, solveChallenge } from "./captcha.server";
-import { extractDomainHost, isDomainCooledDown, recordDomainOutcome } from "@/lib/db";
-import { getPlaywrightCookiesForUrl, getCookieHeaderForUrl } from "./cookie-vault.server";
-import { classifyLocalPageState, recordSiteSkillOutcome } from "./local-skill-browser.server";
+import { rawFetch, randomProfile, profileHeaders, type FetchResult } from "./user-agents.ts";
+import { applyProxy, loadProxies, pickProxy, reportProxy } from "./proxy.server.ts";
+import { captchaConfigured, detectChallenge, solveChallenge } from "./captcha.server.ts";
+import { extractDomainHost, isDomainCooledDown, recordDomainOutcome } from "../db.ts";
+import { getPlaywrightCookiesForUrl, getCookieHeaderForUrl } from "./cookie-vault.server.ts";
+import { classifyLocalPageState, recordSiteSkillOutcome } from "./local-skill-browser.server.ts";
 
 // Ported from VyseTV net.dart: DNS-over-HTTPS (Cloudflare + Google) resolver for ISP/DNS-blocked domains
 const dohCache = new Map<string, { ip: string | null; expiresAt: number }>();

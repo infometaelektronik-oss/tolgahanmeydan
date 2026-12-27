@@ -1,7 +1,7 @@
 // XMLTV EPG ingestion + channel matching.
 import zlib from "node:zlib";
-import { dbAdmin as supabaseAdmin } from "@/lib/db";
-import { smartFetch } from "./fetch.server";
+import { dbAdmin as supabaseAdmin } from "../db.ts";
+import { smartFetch } from "./fetch.server.ts";
 
 export function normKey(name: string) {
   return name
@@ -68,7 +68,7 @@ export async function syncEpg(limitPerSource = 4000) {
     const uniqueNames = Array.from(new Set(rows.map((r) => r.channel_name))).slice(0, 40);
     if (uniqueNames.length > 0) {
       try {
-        const { runRoleStructuredTask } = await import("./ai-router.server");
+        const { runRoleStructuredTask } = await import("./ai-router.server.ts");
         const epgAi = await runRoleStructuredTask<{
           mappings?: Array<{ sourceName: string; canonicalName: string; channelKey: string }>;
         }>(

@@ -1,15 +1,15 @@
 import crypto from "node:crypto";
-import { getRawDb } from "../db";
+import { getRawDb } from "../db.ts";
 import {
   validateStream,
   isAudioOnlyOrSubVariantUrl,
   inferResolutionFromUrl,
   tierFromBitrateKbps,
   type ValidationResult,
-} from "./validate.server";
-import { withPlaywrightSlot } from "./fetch.server";
-import { isShortOrTrailer, cleanTitle } from "./regex.server";
-import { getPlaywrightCookiesForUrl } from "./cookie-vault.server";
+} from "./validate.server.ts";
+import { withPlaywrightSlot } from "./fetch.server.ts";
+import { isShortOrTrailer, cleanTitle } from "./regex.server.ts";
+import { getPlaywrightCookiesForUrl } from "./cookie-vault.server.ts";
 
 export function isNonPlayableWrapperUrl(url: string): boolean {
   const lower = (url || "").toLowerCase();

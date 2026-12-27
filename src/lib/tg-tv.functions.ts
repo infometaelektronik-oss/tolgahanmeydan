@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { TG_CHANNELS, type TGChannelId, type TGChannelInfo } from "./tg-tv-channels";
+import { TG_CHANNELS, type TGChannelId, type TGChannelInfo } from "./tg-tv-channels.ts";
 
 export { TG_CHANNELS, type TGChannelId, type TGChannelInfo };
 

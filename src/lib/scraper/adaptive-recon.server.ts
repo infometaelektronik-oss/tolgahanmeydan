@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
-import { smartFetch } from "./fetch.server";
-import { cleanTitle, isShortOrTrailer, isKanalDHomepageOrShortUrl, isVerticalVideoUrl } from "./regex.server";
+import { smartFetch } from "./fetch.server.ts";
+import { cleanTitle, isShortOrTrailer, isKanalDHomepageOrShortUrl, isVerticalVideoUrl } from "./regex.server.ts";
 
 export type ReconStrategy = "api_json" | "sitemap" | "http_cheerio" | "playwright";
 

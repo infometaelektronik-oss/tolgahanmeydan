@@ -8,20 +8,20 @@ import {
   normalizeFailoverGroup,
   quarantineStream,
   extractVodMetadata,
-} from "@/lib/db";
-import { pushToChoicely, deactivateOnChoicely } from "./choicely.server";
+} from "../db.ts";
+import { pushToChoicely, deactivateOnChoicely } from "./choicely.server.ts";
 import {
   discoverFromPortal,
   DIRECT_PORTAL_SEEDS,
   SEED_PLAYLISTS,
   fetchIptvOrgIndex,
-} from "./discovery.server";
-import { smartFetch, pooled, telemetry } from "./fetch.server";
-import { classifyContent, smartHeuristicResolve, discoverTurkishUrlsWithGeminiGrounding } from "./nlp.server";
-import { classifyDeadStreamsWithAi, type DeadProbeCandidate } from "./dead-stream-ai.server";
-import { isNvidiaCoolingDown } from "./nvidia-nim.server";
-import { normKey } from "./epg.server";
-import { notify } from "./webhooks.server";
+} from "./discovery.server.ts";
+import { smartFetch, pooled, telemetry } from "./fetch.server.ts";
+import { classifyContent, smartHeuristicResolve, discoverTurkishUrlsWithGeminiGrounding } from "./nlp.server.ts";
+import { classifyDeadStreamsWithAi, type DeadProbeCandidate } from "./dead-stream-ai.server.ts";
+import { isNvidiaCoolingDown } from "./nvidia-nim.server.ts";
+import { normKey } from "./epg.server.ts";
+import { notify } from "./webhooks.server.ts";
 import {
   cleanTitle,
   deepExtract,
@@ -32,15 +32,15 @@ import {
   META_DESC_RE,
   OG_IMAGE_RE,
   TITLE_RE,
-} from "./regex.server";
-import { validateStream, inferResolutionFromUrl, tierFromBitrateKbps } from "./validate.server";
-import { parseM3uExtended } from "./m3u-parser";
+} from "./regex.server.ts";
+import { validateStream, inferResolutionFromUrl, tierFromBitrateKbps } from "./validate.server.ts";
+import { parseM3uExtended } from "./m3u-parser.ts";
 import {
   aiTriageCrawlJobs,
   aiVerifyStreamPreAdmit,
   getParallelAiWorkerSlots,
-} from "./ai-router.server";
-import { isBlockedMediaDomainOrUrl, isNonPlayableEmbedUrl } from "@/lib/url-blocklist";
+} from "./ai-router.server.ts";
+import { isBlockedMediaDomainOrUrl, isNonPlayableEmbedUrl } from "../url-blocklist.ts";
 
 type LogRow = {
   level: "info" | "ok" | "warn" | "error";
@@ -1072,8 +1072,8 @@ export async function runHealthCheck(): Promise<HealthSummary> {
         if (sourcePage || embedUrl) {
           try {
             const [{ extractStaticPlayerStreams }, { selectBestFullHdStream }] = await Promise.all([
-              import("./turkish-media-crawler.server"),
-              import("./vod-quality.server"),
+              import("./turkish-media-crawler.server.ts"),
+              import("./vod-quality.server.ts"),
             ]);
             const targetPage = sourcePage || embedUrl;
             const pageRes = await smartFetch(targetPage, {
@@ -1187,7 +1187,7 @@ export async function runHealthCheck(): Promise<HealthSummary> {
       // 1) Timeouts, DNS/network errors, 408/429/5xx go to RETRY QUEUE — NEVER quarantine directly.
       // 2) Active streams require at least 3 failed checks across different times/methods (4 for protected VOD / signed tokens).
       // 3) Every quarantine stores reason, HTTP status code, attempt count, and last method tried (reversible & logged).
-      const { enqueueStreamRetry } = await import("../db");
+      const { enqueueStreamRetry } = await import("../db.ts");
       const methodTried = candidate.isVideo === false && candidate.httpStatus === 0
         ? "hls+direct_get+alt_headers"
         : candidate.httpStatus === 403

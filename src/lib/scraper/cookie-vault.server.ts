@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { getRawDb, withTransaction } from "../db";
+import { getRawDb, withTransaction } from "../db.ts";
 
 export interface ParsedCookie {
   domain: string;

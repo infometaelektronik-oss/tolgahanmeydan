@@ -4,9 +4,9 @@
 // Stores movies, series, and individual episodes in a dedicated `cinemeta_catalog` table so metadata records
 // never pollute `autonomous_streams` or degrade the live health score.
 
-import { isStrictMovieOrSeriesItem } from "./adaptive-recon.server";
-import { computeCanonicalMediaKey } from "./local-skill-browser.server";
-import { getRawDb } from "../db";
+import { isStrictMovieOrSeriesItem } from "./adaptive-recon.server.ts";
+import { computeCanonicalMediaKey } from "./local-skill-browser.server.ts";
+import { getRawDb } from "../db.ts";
 
 export const CINEMETA_CATALOG_BASE_URL = "https://cinemeta-catalogs.strem.io/top/catalog";
 export const IMDB_TITLE_BASE_URL = "https://www.imdb.com/title";

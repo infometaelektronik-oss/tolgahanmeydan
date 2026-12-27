@@ -8,15 +8,15 @@ import {
   extractDomainHost,
   isCorruptionError,
   ensureHealthyDbOrRecover,
-} from "../db";
-import { deduplicateLiveChannelsInDb } from "./channel-resolver";
+} from "../db.ts";
+import { deduplicateLiveChannelsInDb } from "./channel-resolver.ts";
 import {
   isNvidiaConfigured,
   isNvidiaCoolingDown,
   nvidiaNimChatJson,
-} from "./nvidia-nim.server";
-import { runRoleStructuredTask } from "./ai-router.server";
-import { isBlockedMediaDomainOrUrl } from "../url-blocklist";
+} from "./nvidia-nim.server.ts";
+import { runRoleStructuredTask } from "./ai-router.server.ts";
+import { isBlockedMediaDomainOrUrl } from "../url-blocklist.ts";
 
 export interface AiAgentSummary {
   skipped: boolean;

@@ -3,9 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
-import { TURKISH_CHANNELS } from "./turkish-channels";
-import { HDFILMCEHENNEMI_MOVIES, HDFILMCEHENNEMI_PORTAL_SEEDS } from "./hdfilmcehennemi-catalog";
-import { TURKISH_SERIES_EPISODES } from "./turkish-series-catalog";
+import { TURKISH_CHANNELS } from "./turkish-channels.ts";
+import { HDFILMCEHENNEMI_MOVIES, HDFILMCEHENNEMI_PORTAL_SEEDS } from "./hdfilmcehennemi-catalog.ts";
+import { TURKISH_SERIES_EPISODES } from "./turkish-series-catalog.ts";
 import {
   PURE_VOD_SQL_CONDITION,
   PURE_LIVE_TV_SQL_CONDITION,
@@ -30,9 +30,9 @@ import {
   type VodAudioLang,
   type MediaKind,
   type OriginScope,
-} from "./turkish-cinema-classifier";
-import { isBlockedMediaDomainOrUrl, isArchiveOrPlaceholderSource } from "./url-blocklist";
-import { isKanalDHomepageOrShortUrl, isVerticalVideoUrl, isShortOrTrailer } from "./scraper/regex.server";
+} from "./turkish-cinema-classifier.ts";
+import { isBlockedMediaDomainOrUrl, isArchiveOrPlaceholderSource } from "./url-blocklist.ts";
+import { isKanalDHomepageOrShortUrl, isVerticalVideoUrl, isShortOrTrailer } from "./scraper/regex.server.ts";
 
 export interface StreamRow {
   id: string;

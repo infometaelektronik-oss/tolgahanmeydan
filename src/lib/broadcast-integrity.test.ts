@@ -134,7 +134,7 @@ test("Home rows integrity: Clean 7 digital platform titles including TOD without
 
 test("Channel Logos: Every Turkish Live TV channel & Global EPG channel resolves to a valid local image on disk", async () => {
   const store = loadStore();
-  const { getChannelLogo } = await import("./turkishChannelLogos");
+  const { getChannelLogo } = await import("./turkishChannelLogos.ts");
 
   const trLive = store.user_streams.filter((s) => s.category === "Live TV" && !s.is_foreign);
   const missingTr: string[] = [];
@@ -176,8 +176,8 @@ test("Channel Logos: Every Turkish Live TV channel & Global EPG channel resolves
 
 test("TRT 1, Live TV Specialty Categories, Platform Catalog (7 platforms), Foreign Radios & EPG integrity", async () => {
   const store = loadStore();
-  const { getContentPoster } = await import("./contentPosters");
-  const { EPG_CHANNEL_CATALOG } = await import("./epg.server");
+  const { getContentPoster } = await import("./contentPosters.ts");
+  const { EPG_CHANNEL_CATALOG } = await import("./epg.server.ts");
 
   // 1. TRT 1 verified 1080p stream URL
   const trt1 = store.user_streams.find((s) => s.category === "Live TV" && !s.is_foreign && /^trt\s*1$/i.test(s.title));
@@ -233,9 +233,9 @@ test("TRT 1, Live TV Specialty Categories, Platform Catalog (7 platforms), Forei
 
 test("Maddeler 11 & 15: Expanded 6 Turkish Channel Series, Full Episodes & 20 TV Programs with valid local assets", async () => {
   const store = loadStore();
-  const { getContentPoster } = await import("./contentPosters");
-  const { getEpisodesForSeries } = await import("../data/seriesEpisodes");
-  const { getEpisodesForTVProgram } = await import("../data/tvProgramEpisodes");
+  const { getContentPoster } = await import("./contentPosters.ts");
+  const { getEpisodesForSeries } = await import("../data/seriesEpisodes.ts");
+  const { getEpisodesForTVProgram } = await import("../data/tvProgramEpisodes.ts");
 
   const series = store.user_streams.filter((s) => s.category === "Series");
   for (const ch of ["Kanal D", "Show TV", "Star TV", "ATV", "TRT 1", "NOW"]) {

@@ -2,8 +2,8 @@
  * Movie genre classifier backed by existing Cinemeta catalog + NVIDIA NIM.
  * Persists standardized Turkish movie genres into autonomous_streams.genres.
  */
-import { getRawDb } from "../db";
-import { nvidiaNimChatJson, isNvidiaConfigured } from "./nvidia-nim.server";
+import { getRawDb } from "../db.ts";
+import { nvidiaNimChatJson, isNvidiaConfigured } from "./nvidia-nim.server.ts";
 
 export const STANDARD_MOVIE_GENRES = [
   "Aksiyon",

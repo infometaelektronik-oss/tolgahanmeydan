@@ -26,18 +26,18 @@ import {
   type SourceProtocol,
   type SourceStatus,
   type SQLiteDatabase,
-} from "../../../CORE_STREAM_AUTONOMOUS_ENGINE";
-import { getRawDb } from "../db";
-import { smartFetch } from "./fetch.server";
-import { discoverFromPortal } from "./discovery.server";
+} from "../../../CORE_STREAM_AUTONOMOUS_ENGINE.ts";
+import { getRawDb } from "../db.ts";
+import { smartFetch } from "./fetch.server.ts";
+import { discoverFromPortal } from "./discovery.server.ts";
 import {
   discoverTurkishUrlsWithGeminiGrounding,
   resolveStreamWithGemini,
   smartHeuristicResolve,
-} from "./nlp.server";
-import { isNvidiaConfigured, isNvidiaCoolingDown } from "./nvidia-nim.server";
-import { listJustWatchCatalog } from "./justwatch.server";
-import { listCinemetaCatalog } from "./cinemeta.server";
+} from "./nlp.server.ts";
+import { isNvidiaConfigured, isNvidiaCoolingDown } from "./nvidia-nim.server.ts";
+import { listJustWatchCatalog } from "./justwatch.server.ts";
+import { listCinemetaCatalog } from "./cinemeta.server.ts";
 
 const BLOCKED_HOSTS_RE =
   /(?:^|\.)(?:duckduckgo\.com|iptv-org\.github\.io|github\.com|raw\.githubusercontent\.com|archive\.org|youtube\.com|youtu\.be)$/i;

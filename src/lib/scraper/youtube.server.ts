@@ -1,6 +1,6 @@
 // YouTube keşfi: yalnızca doğrulanmış (resmi) kanalların uzun videoları alınır.
 // Link olarak YouTube izleme/embed adresi saklanır; ham video akışı çıkarılmaz.
-import { smartFetch } from "./fetch.server";
+import { smartFetch } from "./fetch.server.ts";
 
 export type YtVideo = {
   id: string; title: string; channel: string; seconds: number; thumb: string | null; verified: boolean;

@@ -39,7 +39,7 @@ function toUserStream(s: {
 }
 
 export const listReplitContent = createServerFn({ method: "GET" }).handler(async () => {
-  const { replitApi } = await import("./replit-content.server");
+  const { replitApi } = await import("./replit-content.server.ts");
   const rows = await replitApi.listStreams();
   return rows.map(toUserStream);
 });
@@ -57,7 +57,7 @@ export const addReplitContent = createServerFn({ method: "POST" })
   .inputValidator((i) => addSchema.parse(i))
   .handler(async ({ data, context }) => {
     await assertAdminRole(context.supabase, context.userId);
-    const { replitApi } = await import("./replit-content.server");
+    const { replitApi } = await import("./replit-content.server.ts");
     return toUserStream(await replitApi.addStream(data));
   });
 
@@ -66,7 +66,7 @@ export const deleteReplitContent = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ id: z.string().min(1) }).parse(i))
   .handler(async ({ data, context }) => {
     await assertAdminRole(context.supabase, context.userId);
-    const { replitApi } = await import("./replit-content.server");
+    const { replitApi } = await import("./replit-content.server.ts");
     await replitApi.deleteStream(data.id);
     return { ok: true };
   });
@@ -74,7 +74,7 @@ export const deleteReplitContent = createServerFn({ method: "POST" })
 export const listReplitEpisodes = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ contentId: z.string().min(1) }).parse(i))
   .handler(async ({ data }) => {
-    const { replitApi } = await import("./replit-content.server");
+    const { replitApi } = await import("./replit-content.server.ts");
     return await replitApi.listEpisodes(data.contentId);
   });
 
@@ -90,7 +90,7 @@ export const addReplitEpisode = createServerFn({ method: "POST" })
   .inputValidator((i) => addEpSchema.parse(i))
   .handler(async ({ data, context }) => {
     await assertAdminRole(context.supabase, context.userId);
-    const { replitApi } = await import("./replit-content.server");
+    const { replitApi } = await import("./replit-content.server.ts");
     return await replitApi.addEpisode(data);
   });
 
@@ -99,7 +99,7 @@ export const deleteReplitEpisode = createServerFn({ method: "POST" })
   .inputValidator((i) => z.object({ id: z.string().min(1) }).parse(i))
   .handler(async ({ data, context }) => {
     await assertAdminRole(context.supabase, context.userId);
-    const { replitApi } = await import("./replit-content.server");
+    const { replitApi } = await import("./replit-content.server.ts");
     await replitApi.deleteEpisode(data.id);
     return { ok: true };
   });

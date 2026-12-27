@@ -1,6 +1,6 @@
 // Otonom keşif motoru (NVIDIA NIM + DDizi + DiziPal + Resmi TR Yayıncılar + Yerli/Güncel VOD Portalları)
 // DuckDuckGo, GitHub Code Search, iptv-org ve eski siyah-beyaz Archive.org taramaları devre dışı bırakıldı.
-import { smartFetch as safeFetch } from "./fetch.server";
+import { smartFetch as safeFetch } from "./fetch.server.ts";
 
 export const DIRECT_PORTAL_SEEDS: Record<string, string[]> = {
   ddizi: [

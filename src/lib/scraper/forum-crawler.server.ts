@@ -15,14 +15,14 @@ import {
   markPoolSiteCrawled,
   normalizeFailoverGroup,
   type PoolSiteRow,
-} from "../db";
-import { isBlockedMediaDomainOrUrl, isNonPlayableEmbedUrl } from "../url-blocklist";
-import { aiVerifyStreamPreAdmit } from "./ai-router.server";
-import { pooled, smartFetch } from "./fetch.server";
-import { parseM3uExtended } from "./m3u-parser";
-import { cleanTitle, deepExtract, isShortOrTrailer } from "./regex.server";
-import { validateStream } from "./validate.server";
-import { normKey } from "./epg.server";
+} from "../db.ts";
+import { isBlockedMediaDomainOrUrl, isNonPlayableEmbedUrl } from "../url-blocklist.ts";
+import { aiVerifyStreamPreAdmit } from "./ai-router.server.ts";
+import { pooled, smartFetch } from "./fetch.server.ts";
+import { parseM3uExtended } from "./m3u-parser.ts";
+import { cleanTitle, deepExtract, isShortOrTrailer } from "./regex.server.ts";
+import { validateStream } from "./validate.server.ts";
+import { normKey } from "./epg.server.ts";
 
 export interface ForumCrawlSummary {
   sitesScanned: number;

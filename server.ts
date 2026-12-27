@@ -140,8 +140,12 @@ import {
   fetchCoreEngineManifest,
   getCoreEnginePublicUrls,
   getCoreEngineRemoteConfig,
+  getLastCoreEngineServerTime,
   runRemoteCoreEngineSync,
+  setLastCoreEngineServerTime,
+  upsertCoreEngineStreams,
 } from "./src/lib/coreEngineSync.server.ts";
+import { startCoreEngineAutoSync } from "./src/lib/coreEngineAutoSync.server.ts";
 import {
   buildReadyColabCellSnippet,
   checkColabConnection,
@@ -5087,10 +5091,25 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
   });
 
   // Trigger non-blocking background initialization immediately after port bind
+  let coreEngineAutoSyncHandle: ReturnType<typeof startCoreEngineAutoSync> | null = null;
   void ensureWarmedUp().then(async () => {
     void prewarmNationalPlaylists();
     const prewarmTimer = setInterval(() => void prewarmNationalPlaylists(), 25_000);
     prewarmTimer.unref?.();
+    if (getCoreEngineRemoteConfig().configured) {
+      coreEngineAutoSyncHandle = startCoreEngineAutoSync({
+        intervalMs: 10 * 60 * 1000,
+        loadCursor: () => getLastCoreEngineServerTime(),
+        saveCursor: (serverTime) => setLastCoreEngineServerTime(serverTime),
+        onUpsert: (items) => {
+          upsertCoreEngineStreams(items);
+          invalidateBootstrapCache();
+        },
+        onLog: (msg) => console.log(msg),
+      });
+    } else {
+      console.log("[CoreEngineSync] CORE_ENGINE_BASE_URL ayarlı değil; otomatik uzak senkronizasyon beklemede.");
+    }
     const st = await getGithubAutomationStatus(false).catch(() => null);
     if (st?.autoSync && st?.hasToken) {
       queueAutoGithubSync("startup-workspace-sync");
@@ -5104,6 +5123,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
     shuttingDown = true;
     console.log(`[TG NexoRA TV] ${signal} alındı, bağlantılar kapatılıyor...`);
     clearInterval(coreSyncTimer);
+    coreEngineAutoSyncHandle?.stop();
     stop247AutonomousScheduler();
     const forceExit = setTimeout(() => process.exit(0), 8_000);
     forceExit.unref?.();

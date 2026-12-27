@@ -1,6 +1,6 @@
 // Dynamic device fingerprint pool. Every request gets a coherent identity:
 // UA + client hints + platform + viewport + language + referer.
-import { getCookieHeaderForUrl } from "./cookie-vault.server";
+import { getCookieHeaderForUrl } from "./cookie-vault.server.ts";
 export type DeviceProfile = {
   id: string;
   family: "desktop" | "mobile" | "tablet" | "smart_tv" | "android_tv" | "player";

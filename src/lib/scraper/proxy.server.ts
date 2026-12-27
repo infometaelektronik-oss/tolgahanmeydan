@@ -3,7 +3,7 @@
 // gateways: a template containing {url} (encoded) or {rawUrl}, and optionally {country}.
 //   https://gw.provider.com/v1?token=XYZ&country={country}&url={url}
 // Rotation is weighted by success rate; poorly performing proxies are temporarily cooled down.
-import { dbAdmin as supabaseAdmin } from "@/lib/db";
+import { dbAdmin as supabaseAdmin } from "../db.ts";
 
 export type ProxyRow = {
   id: string;

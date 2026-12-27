@@ -36,19 +36,19 @@ import {
   type SourceRepository,
   type SourceStatus,
   type StreamProtocol,
-} from "../../../CORE_STREAM_AUTONOMOUS_MASTER";
-import { getRawDb } from "../db";
-import { smartFetch } from "./fetch.server";
-import { discoverFromPortal } from "./discovery.server";
-import { isSafePublicResearchUrl } from "./autonomous-engine.server";
-import { listJustWatchCatalog } from "./justwatch.server";
-import { listCinemetaCatalog } from "./cinemeta.server";
+} from "../../../CORE_STREAM_AUTONOMOUS_MASTER.ts";
+import { getRawDb } from "../db.ts";
+import { smartFetch } from "./fetch.server.ts";
+import { discoverFromPortal } from "./discovery.server.ts";
+import { isSafePublicResearchUrl } from "./autonomous-engine.server.ts";
+import { listJustWatchCatalog } from "./justwatch.server.ts";
+import { listCinemetaCatalog } from "./cinemeta.server.ts";
 import {
   discoverTurkishUrlsWithGeminiGrounding,
   resolveStreamWithGemini,
   smartHeuristicResolve,
-} from "./nlp.server";
-import { isNvidiaConfigured, isNvidiaCoolingDown } from "./nvidia-nim.server";
+} from "./nlp.server.ts";
+import { isNvidiaConfigured, isNvidiaCoolingDown } from "./nvidia-nim.server.ts";
 
 export interface MasterSourceRecord extends DiscoveryCandidate {
   id: string;
@@ -180,8 +180,11 @@ export class AuthorizedEnvDrmLicenseAdapter implements DRMLicenseAdapter {
 /** Real SQLite SourceRepository operating on `master_media_sources` and `master_agent_runs`. */
 export class CoreStreamMasterSQLiteRepository implements SourceRepository {
   private initialized = false;
+  private db: MasterSQLiteLike;
 
-  constructor(private db: MasterSQLiteLike) {}
+  constructor(db: MasterSQLiteLike) {
+    this.db = db;
+  }
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
@@ -595,8 +598,11 @@ export class CoreStreamMasterSQLiteRepository implements SourceRepository {
 /** Real deduplication agent operating on stored SQLite records. */
 export class DeduplicationAgent implements AgentAdapter {
   name = "DEDUPLICATION_AGENT";
+  private repo: CoreStreamMasterSQLiteRepository;
 
-  constructor(private repo: CoreStreamMasterSQLiteRepository) {}
+  constructor(repo: CoreStreamMasterSQLiteRepository) {
+    this.repo = repo;
+  }
 
   async execute(context: AgentContext): Promise<AgentResult> {
     const removed = await this.repo.deduplicateStored();
@@ -612,8 +618,13 @@ export class DeduplicationAgent implements AgentAdapter {
 /** Real recovery agent that gently re-checks pending/inactive/error sources. */
 export class RecoveryAgent implements AgentAdapter {
   name = "RECOVERY_AGENT";
+  private repo: CoreStreamMasterSQLiteRepository;
+  private batchSize: number;
 
-  constructor(private repo: CoreStreamMasterSQLiteRepository, private batchSize = 8) {}
+  constructor(repo: CoreStreamMasterSQLiteRepository, batchSize = 8) {
+    this.repo = repo;
+    this.batchSize = batchSize;
+  }
 
   async execute(context: AgentContext): Promise<AgentResult> {
     const candidates = await this.repo.listRecoverable(this.batchSize);

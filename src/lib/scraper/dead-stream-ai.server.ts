@@ -2,7 +2,7 @@
 import {
   isNvidiaConfigured,
   isNvidiaCoolingDown,
-} from "./nvidia-nim.server";
+} from "./nvidia-nim.server.ts";
 
 export type DeadClassification = "kesin_olu" | "supheli" | "saglam";
 
@@ -160,7 +160,7 @@ export async function classifyDeadStreamsWithAi(
   const targetSlice = aiCandidates.slice(0, MAX_AI_ITEMS_PER_CYCLE);
   if (targetSlice.length > 0 && isNvidiaConfigured() && !isNvidiaCoolingDown().cooling) {
     try {
-      const { runRoleStructuredTask } = await import("./ai-router.server");
+      const { runRoleStructuredTask } = await import("./ai-router.server.ts");
       for (let i = 0; i < targetSlice.length; i += AI_BATCH_SIZE) {
         const batch = targetSlice.slice(i, i + AI_BATCH_SIZE);
         const payload = batch.map((c) => ({

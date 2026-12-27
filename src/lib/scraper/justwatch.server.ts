@@ -3,9 +3,9 @@
 // Stores movies, series, and individual episodes in a dedicated `justwatch_catalog` table so unplayable HTML
 // directory links never pollute `autonomous_streams` or degrade the live health score.
 
-import { isStrictMovieOrSeriesItem } from "./adaptive-recon.server";
-import { computeCanonicalMediaKey } from "./local-skill-browser.server";
-import { enqueueCrawlJobs, getRawDb } from "../db";
+import { isStrictMovieOrSeriesItem } from "./adaptive-recon.server.ts";
+import { computeCanonicalMediaKey } from "./local-skill-browser.server.ts";
+import { enqueueCrawlJobs, getRawDb } from "../db.ts";
 
 export const JUSTWATCH_GRAPHQL_URL = "https://apis.justwatch.com/graphql";
 export const JUSTWATCH_WEB_ORIGIN = "https://www.justwatch.com";

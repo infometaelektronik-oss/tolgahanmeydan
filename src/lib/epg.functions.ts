@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import type { LiveEpgChannel } from "./epg.server";
+import type { LiveEpgChannel } from "./epg.server.ts";
 
-export type { LiveEpgChannel, LiveEpgProgramme } from "./epg.server";
+export type { LiveEpgChannel, LiveEpgProgramme } from "./epg.server.ts";
 
 export const getLiveEpgSchedule = createServerFn({ method: "GET" })
   .handler(async (): Promise<{

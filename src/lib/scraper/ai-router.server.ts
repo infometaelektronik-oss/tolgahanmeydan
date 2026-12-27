@@ -10,15 +10,15 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { getRawDb } from "../db";
-import { isBlockedMediaDomainOrUrl, isNonPlayableEmbedUrl } from "../url-blocklist";
+import { getRawDb } from "../db.ts";
+import { isBlockedMediaDomainOrUrl, isNonPlayableEmbedUrl } from "../url-blocklist.ts";
 import {
   detectPlatformBrand,
   detectVodAudioLanguage,
   isNewsStreamOrProgram,
   type VodAudioLang,
-} from "../turkish-cinema-classifier";
-import { smartHeuristicResolve } from "./nlp.server";
+} from "../turkish-cinema-classifier.ts";
+import { smartHeuristicResolve } from "./nlp.server.ts";
 import {
   CURATED_NVIDIA_MODELS,
   NVIDIA_PRIMARY_MODEL,
@@ -28,7 +28,7 @@ import {
   isNvidiaCoolingDown,
   nvidiaNimChatJson,
   refreshNvidiaModelsInBackground,
-} from "./nvidia-nim.server";
+} from "./nvidia-nim.server.ts";
 
 export { getActiveNvidiaModels, refreshNvidiaModelsInBackground };
 

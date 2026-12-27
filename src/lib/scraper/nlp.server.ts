@@ -5,7 +5,7 @@ import {
   isNvidiaConfigured,
   isNvidiaCoolingDown,
   nvidiaNimChatJson,
-} from "./nvidia-nim.server";
+} from "./nvidia-nim.server.ts";
 
 export const GEMINI_MODEL = NVIDIA_PRIMARY_MODEL;
 

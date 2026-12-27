@@ -5,8 +5,8 @@
 // Coordinates 3 autonomous Master AI Agents and 9 specialized Sub-Agents to audit, classify, repair, and report on the entire system.
 // Uses NVIDIA NIM exclusively (40 RPM free-tier safe rate limit).
 
-import { cleanLegacyDiscoveryQueries, extractVodMetadata, getRawDb, withTransaction } from "../db";
-import { deduplicateLiveChannelsInDb, resolveChannelFromUrl } from "./channel-resolver";
+import { cleanLegacyDiscoveryQueries, extractVodMetadata, getRawDb, withTransaction } from "../db.ts";
+import { deduplicateLiveChannelsInDb, resolveChannelFromUrl } from "./channel-resolver.ts";
 import {
   FOREIGN_SERIES_SQL_CONDITION,
   PURE_LIVE_TV_SQL_CONDITION,
@@ -15,12 +15,12 @@ import {
   TURK_SINEMA_SQL_CONDITION,
   YESILCAM_SQL_CONDITION,
   isNewsStreamOrProgram,
-} from "../turkish-cinema-classifier";
+} from "../turkish-cinema-classifier.ts";
 import {
   isNvidiaConfigured,
   isNvidiaCoolingDown,
   nvidiaNimChatJson,
-} from "./nvidia-nim.server";
+} from "./nvidia-nim.server.ts";
 
 export const CONSORTIUM_MODELS = {
   nemotron: {

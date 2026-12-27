@@ -8,10 +8,10 @@ import {
   normalizeFailoverGroup,
   extractVodMetadata,
   listPoolSites,
-} from "../db";
-import { HDFILMCEHENNEMI_PORTAL_SEEDS } from "../hdfilmcehennemi-catalog";
-import { smartFetch, pooled, withPlaywrightSlot } from "./fetch.server";
-import { notify } from "./webhooks.server";
+} from "../db.ts";
+import { HDFILMCEHENNEMI_PORTAL_SEEDS } from "../hdfilmcehennemi-catalog.ts";
+import { smartFetch, pooled, withPlaywrightSlot } from "./fetch.server.ts";
+import { notify } from "./webhooks.server.ts";
 import {
   extractIframes,
   deepExtract,
@@ -23,14 +23,14 @@ import {
   decodeSpgCerceveUrls,
   computeSpgXSpHeader,
   unpackJs,
-} from "./regex.server";
+} from "./regex.server.ts";
 import {
   selectBestFullHdStream,
   extractPlaywrightVodStreams,
   normalizeVodQualityFields,
   scoreVodCandidate,
-} from "./vod-quality.server";
-import { getPlaywrightCookiesForUrl } from "./cookie-vault.server";
+} from "./vod-quality.server.ts";
+import { getPlaywrightCookiesForUrl } from "./cookie-vault.server.ts";
 import {
   discoverCatalogAdaptive,
   parseJsonLdMedia,
@@ -38,7 +38,7 @@ import {
   inferMediaType,
   titleFromUrlSlug,
   type DiscoveredMediaItem,
-} from "./adaptive-recon.server";
+} from "./adaptive-recon.server.ts";
 import {
   COMEDY_TV_PROGRAM_SQL_CONDITION,
   FOREIGN_PLATFORM_SQL_CONDITION,
@@ -56,17 +56,17 @@ import {
   isForeignOrPlatformSeries,
   isNewsStreamOrProgram,
   isTvOrComedyProgram,
-} from "../turkish-cinema-classifier";
-import { resolvePosterForTitle, isBrokenOrPlaceholderPoster } from "./poster-resolver.server";
-import { isBlockedMediaDomainOrUrl, isNonPlayableEmbedUrl } from "../url-blocklist";
-import { aiVerifyStreamPreAdmit, aiTriageCrawlJobs } from "./ai-router.server";
+} from "../turkish-cinema-classifier.ts";
+import { resolvePosterForTitle, isBrokenOrPlaceholderPoster } from "./poster-resolver.server.ts";
+import { isBlockedMediaDomainOrUrl, isNonPlayableEmbedUrl } from "../url-blocklist.ts";
+import { aiVerifyStreamPreAdmit, aiTriageCrawlJobs } from "./ai-router.server.ts";
 import {
   classifyLocalPageState,
   computeCanonicalMediaKey,
   decideNextAutonomousAction,
   getSiteSkillPlan,
   recordSiteSkillOutcome,
-} from "./local-skill-browser.server";
+} from "./local-skill-browser.server.ts";
 
 async function fetchHtmlWithPlaywrightFallback(
   targetUrl: string,

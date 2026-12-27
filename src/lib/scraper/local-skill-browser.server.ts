@@ -5,9 +5,9 @@
 // - Fully autonomous escalation (`http_static` -> `playwright_dom` / `playwright_network` -> cooldown + auto-requeue)
 // - Strict movie/series filtering (no music/shorts/trailers), 1 record per episode, cross-source merge keys
 
-import { canonicalizeMediaUrl, isStrictMovieOrSeriesItem } from "./adaptive-recon.server";
-import { cleanTitle } from "./regex.server";
-import { getRawDb } from "../db";
+import { canonicalizeMediaUrl, isStrictMovieOrSeriesItem } from "./adaptive-recon.server.ts";
+import { cleanTitle } from "./regex.server.ts";
+import { getRawDb } from "../db.ts";
 
 export type LocalStrategy = "http_static" | "playwright_dom" | "playwright_network";
 

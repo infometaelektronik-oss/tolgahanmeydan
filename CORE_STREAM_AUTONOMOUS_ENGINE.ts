@@ -254,8 +254,11 @@ export const POLICY_DISABLED_PROVIDERS = new Set(["iptv", "iptv_org", "duckduckg
 export class UniversalDiscoveryEngine {
   private providers = new Map<string, DiscoveryProvider>();
   private sources = new Map<string, MediaSource>();
+  private config: EngineConfig;
 
-  constructor(private config: EngineConfig = DEFAULT_CONFIG) {}
+  constructor(config: EngineConfig = DEFAULT_CONFIG) {
+    this.config = config;
+  }
 
   registerProvider(provider: DiscoveryProvider): void {
     const normalized = provider.name.trim().toLowerCase();
@@ -403,10 +406,16 @@ export interface ProbeResult {
 }
 
 export class CoreStreamSafeProbe {
+  private adapter: SafeFetchAdapter;
+  private timeoutMs: number;
+
   constructor(
-    private adapter: SafeFetchAdapter,
-    private timeoutMs = 12000
-  ) {}
+    adapter: SafeFetchAdapter,
+    timeoutMs = 12000
+  ) {
+    this.adapter = adapter;
+    this.timeoutMs = timeoutMs;
+  }
 
   async check(url: string): Promise<ProbeResult> {
     const checkedAt = new Date().toISOString();
@@ -508,14 +517,25 @@ export interface AgentAdapter {
 
 export class CoreStreamIntelligenceEngine {
   private running = false;
+  private discovery: UniversalDiscoveryEngine;
+  private probe: CoreStreamSafeProbe;
+  private repository: SourceRepository;
+  private agents: AgentAdapter;
+  private config: EngineConfig;
 
   constructor(
-    private discovery: UniversalDiscoveryEngine,
-    private probe: CoreStreamSafeProbe,
-    private repository: SourceRepository,
-    private agents: AgentAdapter = {},
-    private config: EngineConfig = DEFAULT_CONFIG
-  ) {}
+    discovery: UniversalDiscoveryEngine,
+    probe: CoreStreamSafeProbe,
+    repository: SourceRepository,
+    agents: AgentAdapter = {},
+    config: EngineConfig = DEFAULT_CONFIG
+  ) {
+    this.discovery = discovery;
+    this.probe = probe;
+    this.repository = repository;
+    this.agents = agents;
+    this.config = config;
+  }
 
   async initialize(): Promise<void> {
     await this.repository.initialize();
@@ -724,8 +744,11 @@ export interface EngineRunRecord {
  */
 export class CoreStreamSQLiteRepository implements SourceRepository {
   private initialized = false;
+  private db: SQLiteDatabase;
 
-  constructor(private db: SQLiteDatabase) {}
+  constructor(db: SQLiteDatabase) {
+    this.db = db;
+  }
 
   async initialize(): Promise<void> {
     if (this.initialized) return;

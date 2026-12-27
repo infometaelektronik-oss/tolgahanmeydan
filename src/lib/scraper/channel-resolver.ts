@@ -1,8 +1,8 @@
 // Channel Name & Category Auto-Resolver for Core Stream Engine
 // Extracts clean channel names, country, and categories from stream URLs, slugs, and domains.
 
-import { getRawDb, withTransaction } from "../db";
-import { resolveDirectChannelFromUrl } from "./bulk-playlist-unpacker";
+import { getRawDb, withTransaction } from "../db.ts";
+import { resolveDirectChannelFromUrl } from "./bulk-playlist-unpacker.ts";
 
 export interface ResolvedChannelInfo {
   title: string;

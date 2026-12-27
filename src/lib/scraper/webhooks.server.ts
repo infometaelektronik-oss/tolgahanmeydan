@@ -1,5 +1,5 @@
 // Alerting: Discord / Telegram / WhatsApp / generic webhook notifications with SSRF protection.
-import { dbAdmin as supabaseAdmin } from "@/lib/db";
+import { dbAdmin as supabaseAdmin } from "../db.ts";
 
 export type AlertEvent = "stream_down" | "new_source" | "run_failed" | "run_done" | "consortium_report";
 

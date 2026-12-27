@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import crypto from "node:crypto";
-import { getRawDb, withTransaction } from "../db";
+import { getRawDb, withTransaction } from "../db.ts";
 
 interface ExtInfItem {
   title: string;

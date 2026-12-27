@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadStore, nativeDb } from "./native-db";
+import { loadStore, nativeDb } from "./native-db.ts";
 
 test("Database loads initial exported data correctly", () => {
   const store = loadStore();
