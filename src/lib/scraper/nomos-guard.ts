@@ -13,8 +13,8 @@ export const NOMOS_ZERO_DELETE_POLICY = {
   id: "nomos_zero_delete_v1",
   allowAutonomousStreamDelete: false,
   allowAutonomousDiscovery: true,
-  leadDiscoveryModel: "nvidia/nemotron-3-ultra-550b-a55b",
-  discoveryFallbacks: ["moonshotai/kimi-k3.1-pro", "qwen/qwen4-35b-a3b"],
+  leadDiscoveryModel: "qwen/qwen4-35b-a3b",
+  discoveryFallbacks: ["poolside/laguna-xs-2.1"],
 } as const;
 
 export type NomosActionKind =

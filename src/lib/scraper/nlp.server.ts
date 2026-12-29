@@ -82,8 +82,8 @@ export async function discoverTurkishUrlsWithGeminiGrounding(
       : "Türkçe Canlı TV, yerli dizi tam bölümler ve Türk sinema filmleri (archive.org ve github hariç)";
 
   const res = await nvidiaNimChatJson<{ items?: Array<{ url?: string; title?: string }> }>({
-    model: "nvidia/nemotron-3-ultra-550b-a55b",
-    fallbackModels: ["moonshotai/kimi-k3.1-pro", "qwen/qwen4-35b-a3b"],
+    model: "qwen/qwen4-35b-a3b",
+    fallbackModels: ["poolside/laguna-xs-2.1"],
     systemPrompt:
       "Sen Core Stream Engine'in en güçlü Derin Keşif Ajanısın (Canlı TV, Film, Dizi). Herkese açık resmi yayıncı ve Türkçe portal URL'lerini eksiksiz tara. archive.org, github.com, iptv-org, fragman sitelerini KESİNLİKLE döndürme. Hiçbir silme eylemi önerme. JSON: {\"items\": [{\"url\": string, \"title\": string}]}",
     userPrompt: `Sorgu: ${query}\nOdak: ${focusHint}\nCanlı TV, uzun metraj film (Yeşilçam 1950-1989, Güncel Türk 1990-2026, Yabancı) ve dizi (1. bölümden son bölüme, 13 dijital platform dahil) için en fazla 15 farklı gerçek HTTPS portal veya yayıncı sayfası URL'si öner.`,
@@ -170,8 +170,8 @@ JSON döndür: {"queries": [{"engine": "...", "query": "...", "reasoning": "..."
     | Array<{ engine?: string; query?: string; reasoning?: string }>
     | { queries?: Array<{ engine?: string; query?: string; reasoning?: string }> }
   >({
-    model: "nvidia/nemotron-3-ultra-550b-a55b",
-    fallbackModels: ["moonshotai/kimi-k3.1-pro", "qwen/qwen4-35b-a3b"],
+    model: "qwen/qwen4-35b-a3b",
+    fallbackModels: ["poolside/laguna-xs-2.1"],
     systemPrompt: "Sen Derin Keşif ve Sorgu Planlayıcı Ajanısın. Hiçbir silme önerme. Sadece geçerli JSON döndür.",
     userPrompt: prompt,
     maxTokens: 1100,

@@ -39,6 +39,7 @@ export type AdminOverviewData = {
     missingLogosCount: number;
     brokenMarkedCount: number;
     epgProgrammes: number;
+    epgChannels?: number;
     tgTvSlots: number;
   };
   categoryCounts: {
@@ -47,10 +48,24 @@ export type AdminOverviewData = {
     movies: number;
     radio: number;
     tvPrograms: number;
+    documentaries?: number;
+    episodes?: number;
   };
+  categoryBreakdown?: Array<{
+    key: string;
+    label: string;
+    total: number;
+    active: number;
+    broken: number;
+    quarantined: number;
+    detail?: string;
+  }>;
   platformCoverage: Array<{
     platform: string;
     count: number;
+    seriesTitles?: number;
+    episodesCount?: number;
+    moviesCount?: number;
     status: "healthy" | "low" | "empty";
   }>;
   weakCategories: Array<{
@@ -493,6 +508,101 @@ export function OverviewPanel({
           </div>
         </button>
       </div>
+
+      {/* Category & Platform Detailed Breakdown Table (Overview Only) */}
+      {Array.isArray(overview?.categoryBreakdown) && overview.categoryBreakdown.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
+          <article className="overflow-hidden rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)]">
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+              <div>
+                <h3 className="text-sm font-semibold text-white">Kategori Bazlı İçerik Durumu</h3>
+                <p className="text-[11px] text-[#7f89a8]">
+                  Toplam, aktif ve bozuk / karantina sayıları ayrı ayrı ({kpis.epgProgrammes.toLocaleString("tr-TR")} EPG programı
+                  {kpis.epgChannels ? ` · ${kpis.epgChannels} kanal` : ""})
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/10 bg-black/20 text-[11px] text-[#8f99b8]">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">Tür</th>
+                    <th className="px-3 py-2 text-right font-medium">Toplam</th>
+                    <th className="px-3 py-2 text-right font-medium text-[#63d9ad]">Aktif</th>
+                    <th className="px-3 py-2 text-right font-medium text-[#f2b85c]">Karantina</th>
+                    <th className="px-3 py-2 text-right font-medium text-rose-400">Pasif / Bozuk</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {overview.categoryBreakdown.map((row) => (
+                    <tr key={row.key} className="hover:bg-white/[0.02]">
+                      <td className="px-4 py-2.5">
+                        <div className="font-medium text-white">{row.label}</div>
+                        {row.detail && (
+                          <div className="text-[10px] text-[#7f89a8]">{row.detail}</div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono text-slate-200 tabular-nums">
+                        {row.total.toLocaleString("tr-TR")}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono font-semibold text-[#63d9ad] tabular-nums">
+                        {row.active.toLocaleString("tr-TR")}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono text-[#f2b85c] tabular-nums">
+                        {row.quarantined.toLocaleString("tr-TR")}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono text-rose-400 tabular-nums">
+                        {row.broken.toLocaleString("tr-TR")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <article className="overflow-hidden rounded-xl border border-white/10 bg-[linear-gradient(145deg,#151a2d,#111629)]">
+            <div className="border-b border-white/10 px-4 py-3">
+              <h3 className="text-sm font-semibold text-white">Platform Dağılımı (Dizi / Film)</h3>
+              <p className="text-[11px] text-[#7f89a8]">
+                Her platformda kaç dizi, bölüm ve film olduğu ayrı gösterilir
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/10 bg-black/20 text-[11px] text-[#8f99b8]">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">Platform</th>
+                    <th className="px-2.5 py-2 text-right font-medium text-[#b89aff]">Dizi</th>
+                    <th className="px-2.5 py-2 text-right font-medium text-[#7f89a8]">Bölüm</th>
+                    <th className="px-2.5 py-2 text-right font-medium text-[#68d9e7]">Film</th>
+                    <th className="px-3 py-2 text-right font-medium">Toplam</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {overview.platformCoverage.map((p) => (
+                    <tr key={p.platform} className="hover:bg-white/[0.02]">
+                      <td className="px-4 py-2 font-medium text-white">{p.platform}</td>
+                      <td className="px-2.5 py-2 text-right font-mono text-[#b89aff] tabular-nums">
+                        {(p.seriesTitles ?? 0).toLocaleString("tr-TR")}
+                      </td>
+                      <td className="px-2.5 py-2 text-right font-mono text-slate-300 tabular-nums">
+                        {(p.episodesCount ?? 0).toLocaleString("tr-TR")}
+                      </td>
+                      <td className="px-2.5 py-2 text-right font-mono text-[#68d9e7] tabular-nums">
+                        {(p.moviesCount ?? 0).toLocaleString("tr-TR")}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono font-semibold text-white tabular-nums">
+                        {p.count.toLocaleString("tr-TR")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      )}
 
       {/* Dashboard Grid: 7-Day Activity SVG Chart + System Components */}
       <div className="grid gap-4 lg:grid-cols-[1.65fr_1fr]">

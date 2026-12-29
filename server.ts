@@ -595,23 +595,49 @@ async function startServer() {
     }
   });
 
-  // Proxy playback_url (/api/public/v1/stream/:id) attaching X-API-Key server-side
+  // Proxy playback_url (/api/public/v1/stream/:id) attaching X-API-Key server-side (streaming, no RAM buffering)
+  const pipeUpstreamStream = (req: express.Request, res: express.Response, upstream: Response) => {
+    const ct = upstream.headers.get("content-type");
+    if (ct) res.setHeader("Content-Type", ct);
+    const cl = upstream.headers.get("content-length");
+    if (cl) res.setHeader("Content-Length", cl);
+    const cr = upstream.headers.get("content-range");
+    if (cr) res.setHeader("Content-Range", cr);
+    const ar = upstream.headers.get("accept-ranges");
+    if (ar) res.setHeader("Accept-Ranges", ar);
+    res.setHeader("Cache-Control", "no-store");
+    res.status(upstream.status);
+    if (!upstream.body) return res.end();
+    const nodeStream = Readable.fromWeb(upstream.body as any);
+    const cleanup = () => {
+      try {
+        nodeStream.destroy();
+      } catch {}
+    };
+    req.once("close", cleanup);
+    nodeStream.once("error", () => {
+      if (!res.headersSent) res.status(502).end();
+      else res.end();
+    });
+    nodeStream.pipe(res);
+  };
+
   app.get("/api/public/v1/stream/:id", async (req, res) => {
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ ok: false, error: "id gerekli" });
     const { baseUrl, apiKey, configured } = getCoreEngineRemoteConfig();
     if (configured) {
       try {
+        const headers = buildCoreEngineHeaders(apiKey);
+        if (typeof req.headers.range === "string" && req.headers.range) {
+          headers["Range"] = req.headers.range;
+        }
         const upstream = await fetch(`${baseUrl}/api/public/v1/stream/${encodeURIComponent(id)}`, {
-          headers: buildCoreEngineHeaders(apiKey),
+          headers,
           redirect: "follow",
         });
         if (!upstream.ok) return res.status(upstream.status).end();
-        const ct = upstream.headers.get("content-type");
-        if (ct) res.setHeader("Content-Type", ct);
-        res.setHeader("Cache-Control", "no-store");
-        const buf = Buffer.from(await upstream.arrayBuffer());
-        return res.status(upstream.status).send(buf);
+        return pipeUpstreamStream(req, res, upstream);
       } catch (err: any) {
         return res.status(502).json({ ok: false, error: err?.message || "Proxy bağlantı hatası" });
       }
@@ -625,7 +651,7 @@ async function startServer() {
     return res.redirect(302, target);
   });
 
-  // Proxy cors-proxy fallback validating target URL to prevent SSRF
+  // Proxy cors-proxy fallback validating target URL to prevent SSRF (streaming, no RAM buffering)
   app.get("/api/public/v1/cors-proxy", async (req, res) => {
     const rawUrl = String(req.query.url || "").trim();
     const rawRef = String(req.query.referer || "").trim();
@@ -639,16 +665,16 @@ async function startServer() {
       try {
         const sp = new URLSearchParams({ url: rawUrl });
         if (rawRef) sp.set("referer", rawRef);
+        const headers = buildCoreEngineHeaders(apiKey);
+        if (typeof req.headers.range === "string" && req.headers.range) {
+          headers["Range"] = req.headers.range;
+        }
         const upstream = await fetch(`${baseUrl}/api/public/v1/cors-proxy?${sp.toString()}`, {
-          headers: buildCoreEngineHeaders(apiKey),
+          headers,
           redirect: "follow",
         });
         if (!upstream.ok) return res.status(upstream.status).end();
-        const ct = upstream.headers.get("content-type");
-        if (ct) res.setHeader("Content-Type", ct);
-        res.setHeader("Cache-Control", "no-store");
-        const buf = Buffer.from(await upstream.arrayBuffer());
-        return res.status(upstream.status).send(buf);
+        return pipeUpstreamStream(req, res, upstream);
       } catch (err: any) {
         return res.status(502).json({ ok: false, error: err?.message || "CORS proxy hatası" });
       }
@@ -2009,7 +2035,43 @@ async function startServer() {
     }
   });
 
-  // Google Gemini Real-Time Turkish Dubbing & Scene Analysis Endpoint (gated & rate-limited)
+  // Real 4-Stage Free Turkish Dubbing Capabilities Endpoint
+  app.get("/api/ai/dubbing-status", async (_req, res) => {
+    try {
+      const { getRealDubbingStatus } = await import("./src/lib/real-dubbing.server.ts");
+      res.json(getRealDubbingStatus());
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || String(e) });
+    }
+  });
+
+  // Real 4-Stage Free Turkish Dubbing Preview / TTS Endpoint
+  app.post("/api/ai/dubbing-tts", async (req, res) => {
+    try {
+      const ip = getClientIp(req);
+      const rl = checkIpRateLimit("dubbing_tts", ip, 25, 60_000);
+      if (!rl.allowed) {
+        res.setHeader("Retry-After", String(rl.retryAfterSec));
+        return res.status(429).json({ ok: false, error: "Çok fazla seslendirme isteği. Lütfen bekleyin." });
+      }
+      const text = String(req.body?.text || "").trim().slice(0, 380);
+      if (text.length < 2) {
+        return res.status(400).json({ ok: false, error: "text parametresi zorunludur." });
+      }
+      const { synthesizeTurkishSpeech, VOICE_PROFILES } = await import("./src/lib/real-dubbing.server.ts");
+      const rawRole = String(req.body?.speaker || "male");
+      const role = rawRole in VOICE_PROFILES ? (rawRole as keyof typeof VOICE_PROFILES) : "male";
+      const result = await synthesizeTurkishSpeech(text, role);
+      if (!result) {
+        return res.status(502).json({ ok: false, error: "Ücretsiz Türkçe seslendirme yanıt vermedi." });
+      }
+      res.json({ ok: true, speaker: role, ...result });
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e?.message || String(e) });
+    }
+  });
+
+  // Real 4-Stage Free Turkish Live Dubbing Endpoint (gated & rate-limited)
   app.post("/api/ai/live-dubbing", async (req, res) => {
     try {
       const ip = getClientIp(req);
@@ -2031,23 +2093,38 @@ async function startServer() {
         return res.status(403).json({ ok: false, error: "Canlı dublaj özelliği paketinizde yer almıyor." });
       }
 
-      const { title, category, genre, description, currentTime, history } = req.body || {};
-      if (!title) {
-        return res.status(400).json({ ok: false, error: "title parametresi zorunludur" });
-      }
-      const { generateLiveDubbingDialogue } = await import("./src/lib/gemini-dubbing.server.ts");
-      const result = await generateLiveDubbingDialogue({
-        title: String(title).slice(0, 160),
-        category: category ? String(category).slice(0, 80) : undefined,
-        genre: genre ? String(genre).slice(0, 80) : undefined,
-        description: description ? String(description).slice(0, 1200) : undefined,
-        currentTime: Number(currentTime) || 0,
-        history: Array.isArray(history) ? history.slice(-12) : [],
+      const b = req.body || {};
+      const { runRealDubbingPipeline, VOICE_PROFILES } = await import("./src/lib/real-dubbing.server.ts");
+      const rawVoice = String(b.manualVoice || "auto");
+      const manualVoice =
+        rawVoice === "auto" || rawVoice in VOICE_PROFILES
+          ? (rawVoice as "auto" | keyof typeof VOICE_PROFILES)
+          : "auto";
+      const rawLastSpeaker = b.lastSpeaker ? String(b.lastSpeaker) : "";
+      const lastSpeaker =
+        rawLastSpeaker in VOICE_PROFILES
+          ? (rawLastSpeaker as keyof typeof VOICE_PROFILES)
+          : undefined;
+
+      const result = await runRealDubbingPipeline({
+        title: b.title ? String(b.title).slice(0, 160) : undefined,
+        subtitleText: b.subtitleText ? String(b.subtitleText).slice(0, 500) : undefined,
+        sourceLang: b.sourceLang ? String(b.sourceLang).slice(0, 24) : undefined,
+        audioBase64: typeof b.audioBase64 === "string" ? b.audioBase64.slice(0, 1_500_000) : undefined,
+        audioMime: b.audioMime ? String(b.audioMime).slice(0, 64) : undefined,
+        streamUrl: b.streamUrl ? String(b.streamUrl).slice(0, 1200) : undefined,
+        currentTime: Number(b.currentTime) || 0,
+        clipDurationSec: Number(b.clipDurationSec) || 5,
+        frameBase64: typeof b.frameBase64 === "string" ? b.frameBase64.slice(0, 900_000) : undefined,
+        manualVoice,
+        lastSpeaker,
+        history: Array.isArray(b.history) ? b.history.slice(-6) : [],
+        skipTts: b.skipTts === true,
       });
       res.json(result);
     } catch (e: any) {
       console.error("[Live Dubbing API Error]", e);
-      res.status(500).json({ ok: false, error: e.message || String(e) });
+      res.status(500).json({ ok: false, error: e?.message || String(e) });
     }
   });
 
@@ -2164,11 +2241,11 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
       return res.status(401).json({ ok: false, error: "Yetkisiz cron erişimi." });
     }
     try {
-      const { runAutonomousScan } = await import("./src/lib/autonomous.server.ts");
-      const batchSize = Number(req.query.batch) || (req.method === "POST" ? 3 : 1);
-      const result = await runAutonomousScan(batchSize);
+      const batchSize = Math.max(1, Math.min(50, Number(req.query.batch) || (req.method === "POST" ? 20 : 10)));
+      const worker = await runWorkerCycle(batchSize);
+      const sync = syncActiveCoreStreamsToNexoraStore();
       invalidateBootstrapCache();
-      res.json({ ok: true, ...result, executedAt: new Date().toISOString() });
+      res.json({ ok: true, engine: "Stream-Core-Engine-v2", worker, sync, executedAt: new Date().toISOString() });
     } catch (err: any) {
       console.error("[Autonomous Scan Endpoint] Error:", err?.message || err);
       res.status(500).json({ ok: false, error: err?.message || String(err) });
@@ -4138,10 +4215,12 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/admin/autonomous/run", requireAdminMiddleware, async (req, res) => {
     try {
-      const { runAutonomousScan } = await import("./src/lib/autonomous.server.ts");
-      const result = await runAutonomousScan(Number(req.body?.batchSize) || 3);
+      const batchSize = Math.max(1, Math.min(50, Number(req.body?.batchSize) || 20));
+      const worker = await runWorkerCycle(batchSize);
+      const health = await runHealthCycle(batchSize);
+      const sync = syncActiveCoreStreamsToNexoraStore();
       invalidateBootstrapCache();
-      res.json({ ok: true, ...result });
+      res.json({ ok: true, engine: "Stream-Core-Engine-v2", worker, health, sync });
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || String(e) });
     }
@@ -4149,10 +4228,10 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
 
   app.post("/api/admin/autonomous/bootstrap", requireAdminMiddleware, async (_req, res) => {
     try {
-      const { bootstrapPublicSources } = await import("./src/lib/autonomous.server.ts");
-      const result = await bootstrapPublicSources();
+      const discover = await runDiscoverCycle();
+      const sync = syncActiveCoreStreamsToNexoraStore();
       invalidateBootstrapCache();
-      res.json({ ok: true, ...result });
+      res.json({ ok: true, engine: "Stream-Core-Engine-v2", discover, sync });
     } catch (e: any) {
       res.status(500).json({ ok: false, error: e?.message || String(e) });
     }

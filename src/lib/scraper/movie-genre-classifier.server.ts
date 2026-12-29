@@ -235,7 +235,7 @@ export async function classifyMovieGenres(opts?: {
       timeoutMs: 14_000,
       maxTokens: 1600,
       maxRateWaitMs: 2500,
-      fallbackModels: ["nvidia/nemotron-3.5-lightning-30b-a3b"],
+      fallbackModels: ["poolside/laguna-xs-2.1"],
     });
 
     const items = res?.data?.items;

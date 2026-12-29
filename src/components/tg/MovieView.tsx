@@ -65,6 +65,9 @@ function isForeignMovie(m: Media): boolean {
   if (m.isForeign) return true;
   const sub = (m.subCategory || "").toLowerCase();
   if (sub.includes("yabancı")) return true;
+  if (/^baba(\s*2|\s*\(1972\))?$/i.test(m.title.trim()) && (m.year === 1972 || m.year === 1974 || /fastplay\.mom/i.test(m.video || ""))) {
+    return true;
+  }
   return /interstellar|inception|dark knight|gladiator|matrix|shawshank|godfather|pulp fiction|fight club|general|nosferatu|sherlock|stranger|detour|carnival|scarlet|cyrano|bunny|sintel|metropolis|night of the living dead|charade|his girl friday|39 steps|haunted hill|little shop|my man godfrey|plan 9|last man on earth|doa|tears of steel|gulliver|popeye|ingress|attraction|drinkwater|cemetery junction|soldiers of fortune|point of entry|ten inch hero|5th passenger|tara road|lower learning|expat|transmission/i.test(
     m.title,
   );

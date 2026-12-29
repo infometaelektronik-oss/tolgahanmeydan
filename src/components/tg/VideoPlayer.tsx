@@ -30,6 +30,15 @@ import { getTGTVLogo } from "@/lib/tg-tv.functions";
 import { FavoriteButton } from "./FavoriteButton";
 import { TGTVAnimatedLogo } from "./TGTVAnimatedLogo";
 import { customerFetch } from "@/lib/customer-session.client";
+import {
+  base64AudioToObjectUrl,
+  captureVideoFrameBase64,
+  readActiveSubtitleCue,
+  recordVideoAudioChunk,
+  type DubbingResult,
+  type DubbingStatusResponse,
+  type DubbingVoiceRole,
+} from "../../lib/liveDubbingClient";
 
 const FALLBACK_POSTER = "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png";
 
@@ -103,6 +112,27 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
   const [activeAudio, setActiveAudio] = useState<number>(-1);
   const [activeSub, setActiveSub] = useState<number>(-1);
   const [showLang, setShowLang] = useState(false);
+  const [aiDubEnabled, setAiDubEnabled] = useState(false);
+  const [aiDubVoice, setAiDubVoice] = useState<DubbingVoiceRole | "auto">("auto");
+  const [aiDubStatus, setAiDubStatus] = useState<DubbingStatusResponse | null>(null);
+  const [aiDubBusy, setAiDubBusy] = useState(false);
+  const [aiDubTesting, setAiDubTesting] = useState(false);
+  const [aiDubNote, setAiDubNote] = useState<string | null>(null);
+  const [aiDubLine, setAiDubLine] = useState<{
+    text: string;
+    speakerLabel: string;
+    speakerEmoji: string;
+    emotion?: string;
+    source: "subtitle" | "gemini_audio";
+  } | null>(null);
+  const dubAudioRef = useRef<HTMLAudioElement | null>(null);
+  const dubAudioUrlRef = useRef<string | null>(null);
+  const dubDuckingRef = useRef(false);
+  const dubLastCueRef = useRef("");
+  const dubLastSpeakerRef = useRef<DubbingVoiceRole | undefined>(undefined);
+  const dubHistoryRef = useRef<Array<{ source?: string; turkish?: string; speaker?: string }>>([]);
+  const dubInFlightRef = useRef(false);
+  const dubVolumeRef = useRef(1);
   const [levels, setLevels] = useState<number[]>([]);
   const [currentHeight, setCurrentHeight] = useState<number | null>(null);
   const [switchNote, setSwitchNote] = useState<string | null>(null);
@@ -1137,17 +1167,241 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
   }, [muted]);
 
   useEffect(() => {
+    dubVolumeRef.current = volume;
     const v = videoRef.current;
     const yt = ytPlayerRef.current;
-    if (v) v.volume = volume;
+    if (v) v.volume = dubDuckingRef.current ? Math.min(volume, Math.max(0.08, volume * 0.18)) : volume;
     if (yt && typeof yt.setVolume === "function") {
       try {
-        yt.setVolume(Math.round(volume * 100));
+        yt.setVolume(Math.round((dubDuckingRef.current ? volume * 0.18 : volume) * 100));
         if (volume > 0 && muted) yt.unMute();
       } catch {}
     }
     if (volume > 0 && muted) setMuted(false);
   }, [volume, muted]);
+
+  const stopDubAudio = useCallback(() => {
+    if (dubAudioRef.current) {
+      try {
+        dubAudioRef.current.pause();
+        dubAudioRef.current.src = "";
+      } catch {}
+      dubAudioRef.current = null;
+    }
+    if (dubAudioUrlRef.current) {
+      try {
+        URL.revokeObjectURL(dubAudioUrlRef.current);
+      } catch {}
+      dubAudioUrlRef.current = null;
+    }
+    if (dubDuckingRef.current) {
+      dubDuckingRef.current = false;
+      const v = videoRef.current;
+      if (v) v.volume = dubVolumeRef.current;
+    }
+  }, []);
+
+  const playDubMp3 = useCallback(
+    (audioBase64: string, mime = "audio/mpeg", onDone?: () => void) => {
+      stopDubAudio();
+      try {
+        const objUrl = base64AudioToObjectUrl(audioBase64, mime);
+        dubAudioUrlRef.current = objUrl;
+        const audio = new Audio(objUrl);
+        audio.volume = Math.min(1, Math.max(0.4, dubVolumeRef.current));
+        dubAudioRef.current = audio;
+        dubDuckingRef.current = true;
+        const v = videoRef.current;
+        if (v) v.volume = Math.min(dubVolumeRef.current, Math.max(0.08, dubVolumeRef.current * 0.18));
+
+        const finish = () => {
+          stopDubAudio();
+          onDone?.();
+        };
+        audio.onended = finish;
+        audio.onerror = finish;
+        audio.play().catch(finish);
+      } catch {
+        stopDubAudio();
+        onDone?.();
+      }
+    },
+    [stopDubAudio]
+  );
+
+  // Fetch live dubbing capabilities when opening the Ses/Dublaj panel or enabling AI dubbing
+  useEffect(() => {
+    if (!showLang && !aiDubEnabled) return;
+    let cancelled = false;
+    customerFetch("/api/ai/dubbing-status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: DubbingStatusResponse | null) => {
+        if (!cancelled && d?.ok) setAiDubStatus(d);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showLang, aiDubEnabled]);
+
+  const handleTestDubVoice = useCallback(async () => {
+    setAiDubTesting(true);
+    setAiDubNote(null);
+    const targetRole: DubbingVoiceRole = aiDubVoice === "auto" ? "female" : aiDubVoice;
+    const sampleLines: Record<DubbingVoiceRole, string> = {
+      male: "Merhaba, şu an erkek karakter Türkçe dublaj sesini dinliyorsunuz.",
+      elder_male: "Yıllar geçti ama bu sesin tonu hiç değişmedi evlat.",
+      female: "Merhaba, şu an kadın karakter Türkçe dublaj sesini dinliyorsunuz.",
+      elder_female: "Gel otur bakalım yavrum, sana her şeyi anlatayım.",
+      girl: "Hey, buradaki ışıkları görüyor musun? Çok güzel!",
+      boy: "Hadi çabuk gel, oyun başlıyor!",
+      child: "Anne bak, gökyüzünde ne kadar çok yıldız var!",
+      narrator: "O gece şehirde kimsenin beklemediği bir fırtına başlamıştı.",
+    };
+    try {
+      const res = await customerFetch("/api/ai/dubbing-tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: sampleLines[targetRole], speaker: targetRole }),
+      });
+      const data = await res.json();
+      if (data?.ok && data.audioBase64) {
+        playDubMp3(data.audioBase64, data.audioMime || "audio/mpeg");
+        setAiDubNote(`Önizleme oynatılıyor (${data.voice} · ${data.pitch})`);
+      } else {
+        setAiDubNote(data?.error || "Ses testi başarısız oldu.");
+      }
+    } catch {
+      setAiDubNote("Ses testi bağlantısı kurulamadı.");
+    } finally {
+      setAiDubTesting(false);
+    }
+  }, [aiDubVoice, playDubMp3]);
+
+  // Real 4-stage AI Turkish Dubbing loop (subtitle-first, Gemini multimodal audio fallback)
+  useEffect(() => {
+    if (!aiDubEnabled) {
+      stopDubAudio();
+      setAiDubLine(null);
+      setAiDubBusy(false);
+      dubLastCueRef.current = "";
+      dubInFlightRef.current = false;
+      return;
+    }
+    if (isYouTube) {
+      setAiDubNote("YouTube oynatıcısında doğrudan ses/altyazı yakalama tarayıcı tarafından kısıtlıdır.");
+      return;
+    }
+
+    let cancelled = false;
+
+    const runCycle = async () => {
+      if (cancelled || dubInFlightRef.current || !playing) return;
+      const v = videoRef.current;
+      if (!v || v.paused || v.readyState < 2) return;
+
+      const activeCue = readActiveSubtitleCue(v);
+      const canUseGeminiAudio = Boolean(aiDubStatus?.sttReady);
+
+      if (activeCue) {
+        if (activeCue === dubLastCueRef.current) return;
+        dubLastCueRef.current = activeCue;
+      } else if (!canUseGeminiAudio) {
+        setAiDubNote(
+          subTracks.length > 0 && activeSub === -1
+            ? "Dublaj için yukarıdan bir yabancı altyazı seçin (veya canlı ses dinleme için Settings > Secrets bölümünde GEMINI_API_KEY ekleyin)."
+            : "Bu yayında aktif altyazı yok. Altyazısız canlı ses dinleme için Settings > Secrets bölümünde GEMINI_API_KEY ekleyin."
+        );
+        return;
+      }
+
+      dubInFlightRef.current = true;
+      setAiDubBusy(true);
+      try {
+        let audioBase64: string | undefined;
+        let audioMime: string | undefined;
+        let streamUrlForServer: string | undefined;
+
+        if (!activeCue && canUseGeminiAudio) {
+          const clip = await recordVideoAudioChunk(v, 4500);
+          if (clip) {
+            audioBase64 = clip.audioBase64;
+            audioMime = clip.audioMime;
+          } else if (rawStreamUrl && /^https?:\/\//i.test(rawStreamUrl)) {
+            streamUrlForServer = rawStreamUrl;
+          } else {
+            return;
+          }
+        }
+
+        const frameBase64 = aiDubVoice === "auto" ? captureVideoFrameBase64(v) : null;
+        if (cancelled) return;
+
+        const resp = await customerFetch("/api/ai/live-dubbing", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: media.title,
+            subtitleText: activeCue || undefined,
+            audioBase64,
+            audioMime,
+            streamUrl: !frameBase64 || streamUrlForServer ? rawStreamUrl : undefined,
+            currentTime: Math.floor(v.currentTime || 0),
+            clipDurationSec: 5,
+            frameBase64: frameBase64 || undefined,
+            manualVoice: aiDubVoice,
+            lastSpeaker: dubLastSpeakerRef.current,
+            history: dubHistoryRef.current.slice(-4),
+          }),
+        });
+        const data: DubbingResult = await resp.json();
+        if (cancelled) return;
+
+        if (data?.ok && data.dialogue && data.audioBase64) {
+          if (data.speaker) dubLastSpeakerRef.current = data.speaker;
+          dubHistoryRef.current.push({
+            source: data.sourceText,
+            turkish: data.dialogue,
+            speaker: data.speakerLabel || data.speaker,
+          });
+          if (dubHistoryRef.current.length > 8) dubHistoryRef.current.shift();
+
+          setAiDubNote(null);
+          setAiDubLine({
+            text: data.dialogue,
+            speakerLabel: data.speakerLabel || "Konuşmacı",
+            speakerEmoji: data.speakerEmoji || "🎙️",
+            emotion: data.emotion,
+            source: data.inputSource || "subtitle",
+          });
+          playDubMp3(data.audioBase64, data.audioMime || "audio/mpeg");
+        } else if (data?.reason === "missing_gemini_key") {
+          setAiDubNote(data.message || "Canlı ses dinleme için GEMINI_API_KEY gerekiyor.");
+        } else if (data?.reason === "already_turkish") {
+          setAiDubNote("Kaynak zaten Türkçe — seslendirme atlandı.");
+        } else if (data?.reason && data.reason !== "silence") {
+          setAiDubNote(data.message || "Dublaj işlenemedi.");
+        }
+      } catch {
+        if (!cancelled) setAiDubNote("Dublaj sunucusuna bağlanılamadı.");
+      } finally {
+        dubInFlightRef.current = false;
+        if (!cancelled) setAiDubBusy(false);
+      }
+    };
+
+    const intervalMs = aiDubStatus?.sttReady ? 5500 : 1200;
+    const timer = window.setInterval(runCycle, intervalMs);
+    runCycle();
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [aiDubEnabled, aiDubStatus?.sttReady, aiDubVoice, activeSub, isYouTube, media.title, playDubMp3, playing, rawStreamUrl, stopDubAudio, subTracks.length]);
+
+  useEffect(() => {
+    return () => stopDubAudio();
+  }, [stopDubAudio]);
 
   const handleSkipBack = useCallback(() => {
     if (media.isLive) {
@@ -1643,6 +1897,82 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
             {subTracks.length === 0 && (
               <div className="text-[11px] text-white/50">Yayında altyazı bulunmuyor.</div>
             )}
+
+            <div className="mt-3 border-t border-white/10 pt-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase tracking-widest text-purple-300">
+                  AI Türkçe Dublaj
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAiDubEnabled((v) => !v)}
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                    aiDubEnabled
+                      ? "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40"
+                      : "bg-white/10 text-white/70 hover:bg-white/20"
+                  }`}
+                >
+                  {aiDubEnabled ? "Açık" : "Kapalı"}
+                </button>
+              </div>
+              <div className="mb-2 flex flex-wrap gap-1 text-[9px] text-white/70">
+                <span className={aiDubStatus?.visionReady ? "text-emerald-300" : "text-white/40"}>
+                  ● Görüntü
+                </span>
+                <span className={aiDubStatus?.translateReady ? "text-emerald-300" : "text-white/40"}>
+                  ● Çeviri
+                </span>
+                <span className="text-emerald-300">● Türkçe Ses</span>
+                <span className={aiDubStatus?.sttReady ? "text-emerald-300" : "text-amber-300"}>
+                  ● Dinleme{aiDubStatus?.sttReady ? " (Gemini)" : " (Gemini Yok)"}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={aiDubVoice}
+                  onChange={(e) => setAiDubVoice(e.target.value as DubbingVoiceRole | "auto")}
+                  aria-label="Dublaj karakter sesi"
+                  className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/80 px-2 py-1.5 text-[11px] text-white outline-none"
+                >
+                  <option value="auto">Otomatik (Sahne Analizi)</option>
+                  <option value="male">Erkek (Ahmet)</option>
+                  <option value="elder_male">Yaşlı Erkek</option>
+                  <option value="female">Kadın (Emel)</option>
+                  <option value="elder_female">Yaşlı Kadın</option>
+                  <option value="girl">Genç Kız</option>
+                  <option value="boy">Erkek Çocuk</option>
+                  <option value="child">Çocuk</option>
+                  <option value="narrator">Anlatıcı</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={aiDubTesting}
+                  onClick={handleTestDubVoice}
+                  className="shrink-0 rounded-lg border border-purple-400/35 bg-purple-600/25 px-2.5 py-1.5 text-[10px] font-bold text-purple-100 hover:bg-purple-600/40 disabled:opacity-50"
+                >
+                  {aiDubTesting ? "…" : "Test"}
+                </button>
+              </div>
+              {aiDubNote && (
+                <div className="mt-1.5 rounded-lg bg-white/5 px-2 py-1 text-[10px] leading-snug text-amber-200">
+                  {aiDubNote}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Active real AI dubbing subtitle line */}
+        {aiDubEnabled && aiDubLine && (
+          <div className="pointer-events-none mx-auto mb-2.5 max-w-2xl rounded-xl border border-white/15 bg-black/75 px-3.5 py-2 text-center backdrop-blur-md">
+            <div className="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-300">
+              {aiDubLine.speakerEmoji} {aiDubLine.speakerLabel}
+              {aiDubLine.emotion ? ` · ${aiDubLine.emotion}` : ""}
+              {aiDubBusy ? " · Çevriliyor…" : ""}
+            </div>
+            <div className="text-sm font-semibold leading-snug text-white md:text-base">
+              {aiDubLine.text}
+            </div>
           </div>
         )}
 

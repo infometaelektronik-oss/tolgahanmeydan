@@ -459,111 +459,131 @@ const PLATFORM_BLUEPRINTS: Array<
   },
 ];
 
+let cachedShowcase: { payload: any; expiresAt: number } | null = null;
+let inflightShowcase: Promise<any> | null = null;
+
 export async function getPublicShowcasePayload(forceRefresh = false) {
-  const [config, gateConfig, packages] = await Promise.all([
-    getReleaseDistributionConfig(),
-    getCustomerGateConfig(),
-    ensureDefaultPackages(),
-  ]);
+  const now = Date.now();
+  if (!forceRefresh && cachedShowcase && cachedShowcase.expiresAt > now) {
+    return cachedShowcase.payload;
+  }
+  if (!forceRefresh && inflightShowcase) {
+    return inflightShowcase;
+  }
 
-  const ghRelease = config.githubRepo
-    ? await fetchLatestGitHubRelease(config.githubRepo, forceRefresh)
-    : null;
+  const run = async () => {
+    const [config, gateConfig, packages] = await Promise.all([
+      getReleaseDistributionConfig(),
+      getCustomerGateConfig(),
+      ensureDefaultPackages(),
+    ]);
 
-  const activeVersion = ghRelease?.tagName
-    ? ghRelease.tagName.replace(/^v/i, "")
-    : config.appVersion;
+    const ghRelease = config.githubRepo
+      ? await fetchLatestGitHubRelease(config.githubRepo, forceRefresh)
+      : null;
 
-  const platforms: ResolvedPlatformItem[] = PLATFORM_BLUEPRINTS.map((bp) => {
-    const overrideUrl = config.overrides?.[bp.id];
-    const ghAsset = ghRelease ? matchAssetForPlatform(bp.id, ghRelease.assets) : null;
+    const activeVersion = ghRelease?.tagName
+      ? ghRelease.tagName.replace(/^v/i, "")
+      : config.appVersion;
 
-    let downloadUrl: string | null = null;
-    let fileName: string | null = null;
-    let fileSizeBytes: number | null = null;
-    let sourceKind: ResolvedPlatformItem["sourceKind"] = bp.id === "web" ? "pwa" : "builtin";
+    const platforms: ResolvedPlatformItem[] = PLATFORM_BLUEPRINTS.map((bp) => {
+      const overrideUrl = config.overrides?.[bp.id];
+      const ghAsset = ghRelease ? matchAssetForPlatform(bp.id, ghRelease.assets) : null;
 
-    const BUILTIN_FILES: Partial<Record<PlatformDownloadId, string>> = {
-      windows: "TG-NexoRA-TV-Windows-Kurulum.zip",
-      macos: "TG-NexoRA-TV-macOS-Kurulum.zip",
-      linux: "TG-NexoRA-TV-Linux-Kurulum.zip",
-      "android-tv": "TG-NexoRA-TV-Android-TV-Paketi.zip",
-      android: "TG-NexoRA-TV-Android-Paketi.zip",
-      tizen: "TG-NexoRA-TV-Samsung-TizenOS.wgt",
-      webos: "TG-NexoRA-TV-LG-webOS-Paketi.zip",
-    };
+      let downloadUrl: string | null = null;
+      let fileName: string | null = null;
+      let fileSizeBytes: number | null = null;
+      let sourceKind: ResolvedPlatformItem["sourceKind"] = bp.id === "web" ? "pwa" : "builtin";
 
-    if (overrideUrl) {
-      downloadUrl = overrideUrl;
-      fileName = decodeURIComponent(overrideUrl.split("/").pop() || bp.id);
-      sourceKind = "override";
-    } else if (ghAsset) {
-      downloadUrl =
-        ghRelease?.isPrivateRepo && ghAsset.id > 0
-          ? `/api/public/download/github-asset/${ghAsset.id}`
-          : ghAsset.browserDownloadUrl;
-      fileName = ghAsset.name;
-      fileSizeBytes = ghAsset.size;
-      sourceKind = "github";
-    } else if (bp.id !== "web" && BUILTIN_FILES[bp.id]) {
-      downloadUrl = `/api/public/download/${bp.id}`;
-      fileName = BUILTIN_FILES[bp.id] || null;
-      sourceKind = "builtin";
-    }
+      const BUILTIN_FILES: Partial<Record<PlatformDownloadId, string>> = {
+        windows: "TG-NexoRA-TV-Windows-Kurulum.zip",
+        macos: "TG-NexoRA-TV-macOS-Kurulum.zip",
+        linux: "TG-NexoRA-TV-Linux-Kurulum.zip",
+        "android-tv": "TG-NexoRA-TV-Android-TV-Paketi.zip",
+        android: "TG-NexoRA-TV-Android-Paketi.zip",
+        tizen: "TG-NexoRA-TV-Samsung-TizenOS.wgt",
+        webos: "TG-NexoRA-TV-LG-webOS-Paketi.zip",
+      };
 
-    return {
-      ...bp,
-      downloadUrl,
-      fileName,
-      fileSizeBytes,
+      if (overrideUrl) {
+        downloadUrl = overrideUrl;
+        fileName = decodeURIComponent(overrideUrl.split("/").pop() || bp.id);
+        sourceKind = "override";
+      } else if (ghAsset) {
+        downloadUrl =
+          ghRelease?.isPrivateRepo && ghAsset.id > 0
+            ? `/api/public/download/github-asset/${ghAsset.id}`
+            : ghAsset.browserDownloadUrl;
+        fileName = ghAsset.name;
+        fileSizeBytes = ghAsset.size;
+        sourceKind = "github";
+      } else if (bp.id !== "web" && BUILTIN_FILES[bp.id]) {
+        downloadUrl = `/api/public/download/${bp.id}`;
+        fileName = BUILTIN_FILES[bp.id] || null;
+        sourceKind = "builtin";
+      }
+
+      return {
+        ...bp,
+        downloadUrl,
+        fileName,
+        fileSizeBytes,
+        version: activeVersion,
+        sourceKind,
+      };
+    });
+
+    // Aggregate counts ONLY — zero stream URLs or IDs leaked
+    const store = loadStore();
+    const activeStreams = (store.user_streams || []).filter(
+      (s: any) => !s.deleted_at && s.is_active !== false,
+    );
+    const liveTvCount = activeStreams.filter((s: any) => s.category === "Live TV").length;
+    const moviesCount = activeStreams.filter((s: any) => s.category === "Movies").length;
+    const seriesCount = activeStreams.filter((s: any) => s.category === "Series").length;
+    const radioCount = activeStreams.filter((s: any) => s.category === "Radio").length;
+
+    const payload = {
+      ok: true,
+      appName: "TG NexoRA TV",
       version: activeVersion,
-      sourceKind,
+      releaseNotes: config.releaseNotes,
+      githubRepo: config.githubRepo || null,
+      githubReleaseUrl: ghRelease?.htmlUrl || (config.githubRepo ? `https://github.com/${config.githubRepo}/releases` : null),
+      publishedAt: ghRelease?.publishedAt || config.updatedAt || null,
+      syncWarning: ghRelease?.error || null,
+      stats: {
+        totalActive: activeStreams.length,
+        liveTvCount,
+        moviesCount,
+        seriesCount,
+        radioCount,
+        supportedPlatforms: 8,
+      },
+      platforms,
+      packages: packages
+        .filter((p) => p.isActive)
+        .map((p) => ({
+          slug: p.slug,
+          name: p.name,
+          description: p.description || "",
+          priceLabel: p.priceLabel,
+          durationDays: p.durationDays,
+          maxDevices: p.maxDevices,
+          featuresCount: p.allowedFeatures.length,
+        })),
+      contact: {
+        renewalPhone: gateConfig.renewalPhone || "",
+        renewalUrl: gateConfig.renewalUrl || "",
+        contactMessage: gateConfig.contactMessage || "",
+      },
     };
-  });
-
-  // Aggregate counts ONLY — zero stream URLs or IDs leaked
-  const store = loadStore();
-  const activeStreams = (store.user_streams || []).filter(
-    (s: any) => !s.deleted_at && s.is_active !== false,
-  );
-  const liveTvCount = activeStreams.filter((s: any) => s.category === "Live TV").length;
-  const moviesCount = activeStreams.filter((s: any) => s.category === "Movies").length;
-  const seriesCount = activeStreams.filter((s: any) => s.category === "Series").length;
-  const radioCount = activeStreams.filter((s: any) => s.category === "Radio").length;
-
-  return {
-    ok: true,
-    appName: "TG NexoRA TV",
-    version: activeVersion,
-    releaseNotes: config.releaseNotes,
-    githubRepo: config.githubRepo || null,
-    githubReleaseUrl: ghRelease?.htmlUrl || (config.githubRepo ? `https://github.com/${config.githubRepo}/releases` : null),
-    publishedAt: ghRelease?.publishedAt || config.updatedAt || null,
-    syncWarning: ghRelease?.error || null,
-    stats: {
-      totalActive: activeStreams.length,
-      liveTvCount,
-      moviesCount,
-      seriesCount,
-      radioCount,
-      supportedPlatforms: 8,
-    },
-    platforms,
-    packages: packages
-      .filter((p) => p.isActive)
-      .map((p) => ({
-        slug: p.slug,
-        name: p.name,
-        description: p.description || "",
-        priceLabel: p.priceLabel,
-        durationDays: p.durationDays,
-        maxDevices: p.maxDevices,
-        featuresCount: p.allowedFeatures.length,
-      })),
-    contact: {
-      renewalPhone: gateConfig.renewalPhone || "",
-      renewalUrl: gateConfig.renewalUrl || "",
-      contactMessage: gateConfig.contactMessage || "",
-    },
+    cachedShowcase = { payload, expiresAt: Date.now() + 60_000 };
+    return payload;
   };
+
+  inflightShowcase = run().finally(() => {
+    inflightShowcase = null;
+  });
+  return inflightShowcase;
 }

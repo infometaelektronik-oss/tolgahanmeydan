@@ -1,7 +1,7 @@
 // Triple NVIDIA NIM AI Agent Consortium:
-//   1. Nemotron 3 Ultra 550B (nvidia/nemotron-3-ultra-550b-a55b)
-//   2. Kimi K3.1 Pro (moonshotai/kimi-k3.1-pro via NVIDIA NIM)
-//   3. Qwen 4 35B (qwen/qwen4-35b-a3b via NVIDIA NIM)
+//   1. Qwen 4 35B (qwen/qwen4-35b-a3b via NVIDIA NIM)
+//   2. Laguna XS 2.1 (poolside/laguna-xs-2.1 via NVIDIA NIM)
+//   3. Kimi K3.1 Pro (yedek: moonshotai/kimi-k3.1-pro via NVIDIA NIM)
 // Coordinates 3 autonomous Master AI Agents and 9 specialized Sub-Agents to audit, classify, repair, and report on the entire system.
 // Uses NVIDIA NIM exclusively (40 RPM free-tier safe rate limit).
 
@@ -25,18 +25,18 @@ import {
 export const CONSORTIUM_MODELS = {
   nemotron: {
     id: "nemotron_ultra",
-    name: "Nemotron 3 Ultra 550B" as const,
-    modelId: "nvidia/nemotron-3-ultra-550b-a55b",
+    name: "Qwen 4 35B (NIM)" as const,
+    modelId: "qwen/qwen4-35b-a3b",
   },
   kimi: {
     id: "kimi_k3_pro_nim",
-    name: "Kimi K3.1 Pro (NIM)" as const,
-    modelId: "moonshotai/kimi-k3.1-pro",
+    name: "Laguna XS 2.1 (NIM)" as const,
+    modelId: "poolside/laguna-xs-2.1",
   },
   qwen: {
     id: "qwen4_35b_nim",
-    name: "Qwen 4 35B (NIM)" as const,
-    modelId: "qwen/qwen4-35b-a3b",
+    name: "Laguna XS 2.1 (NIM)" as const,
+    modelId: "poolside/laguna-xs-2.1",
   },
 };
 
@@ -50,7 +50,7 @@ export interface SubAgentReport {
 }
 
 export interface AgentResult {
-  agentName: "Nemotron 3 Ultra 550B" | "Kimi K3.1 Pro (NIM)" | "Qwen 4 35B (NIM)";
+  agentName: "Qwen 4 35B (NIM)" | "Laguna XS 2.1 (NIM)";
   modelId: string;
   title: string;
   category: string;
@@ -75,7 +75,7 @@ export interface TriConsortiumConsensus {
 
 export interface ConsortiumMasterAgentAudit {
   id: "nemotron_ultra" | "kimi_k3_pro_nim" | "qwen4_35b_nim";
-  name: "Nemotron 3 Ultra 550B" | "Kimi K3.1 Pro (NIM)" | "Qwen 4 35B (NIM)";
+  name: "Qwen 4 35B (NIM)" | "Laguna XS 2.1 (NIM)";
   modelId: string;
   role: string;
   status: "active" | "ready";
@@ -989,7 +989,7 @@ export async function runFullSystemConsortiumAudit(options: { repair?: boolean }
     `• Türk Sineması: Yeşilçam ${diagnostics.vodYesilcam} | Güncel ${diagnostics.vodTurkSinema} | Full HD VOD: ${diagnostics.vodFhd}\n` +
     `• Temizlik/Karantina: ${diagnostics.quarantinedStreams} Karantina, ${diagnostics.deadStreams} Ölü, ${diagnostics.duplicateLiveExcessEstimate} Tekrar Adayı\n` +
     `• Kuyruk: ${diagnostics.queuedJobs} Bekleyen, ${diagnostics.doneJobs} Tamamlanan\n` +
-    `• Konsorsiyum (NVIDIA NIM · 40 RPM): Nemotron 3 Ultra 550B + Kimi K3.1 Pro + Qwen 4 35B (9 Alt Ajan Aktif)`;
+    `• Konsorsiyum (NVIDIA NIM · 40 RPM): Qwen 4 35B + Laguna XS 2.1 (9 Alt Ajan Aktif)`;
 
   const generatedAt = new Date().toISOString();
   try {

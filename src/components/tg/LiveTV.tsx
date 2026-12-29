@@ -81,21 +81,23 @@ function isTurkishStream(s: UserStream): boolean {
   const t = (s.title || "").toLowerCase().trim();
   const url = (s.sourceUrl || "").toLowerCase();
 
-  // Exclude foreign / broken external servers masquerading under Turkish titles
+  // Exclude foreign / broken external servers and VOD/news clips masquerading under Turkish titles
   if (
     url.includes("c3921155.edmonst.net") ||
     url.includes("dvhp2vb5qxl7uc") ||
     url.includes("samsungspain") ||
     url.includes("vivekanald") ||
     url.includes("4utv.live") ||
-    url.includes("stream8.cinerama.uz")
+    url.includes("stream8.cinerama.uz") ||
+    /(vdocipher\.com\/blog|video\.piri\.net|takvim-vod|stargazetesi-vod|kanaldvod\.duhnet|samsun\.bel\.tr\/uploads|siyah_beyaz_ask_dizi|list\.iptvcat\.net\/my_list)/i.test(url) ||
+    /(jmp2\.uk|tangotv\.in|pishow\.tv|smartplaytv\.in|ektv\.in|bozztv\.com|tubi\.video|klowdtv\.com|skygo\.mn|ngenix\.net|antik\.sk|amagi\.tv|wurl\.tv|rakuten\.tv|30a-tv\.com|alvetv\.com|olidigital\.in|mcquack\.net|sofast\.tv|telvue\.com|ottera\.tv|trace\.plus|tvkaista\.net|antenaplay\.ro|persiana\.live|yuppcdn\.net|cdnvideo\.ru|rttv\.com|itworkscdn\.net|gpcdn\.net|aurora\.enhanced|abnvideos\.com|whiplash\.cc|berosat\.live|zillarbarta|qazcdn\.net|wns\.live|onnethn\.com|tvstitch\.com|livebox\.co\.in|ottlive\.co\.in|livelegitpro\.in|thelegitpro\.in|we2live\.in|streamlock\.net|usastreams\.com|infomaniak\.com|3catdirectes\.cat|playoutcenter\.de|ard-mcdn\.de|medienasa|ok-stendal|augsburgtv|ecable\.tv|stingray\.com|streamhoster\.com|getpublica\.com|youtube\.com\/watch|youtu\.be\/)/i.test(url)
   ) {
     return false;
   }
 
-  // Strictly reject foreign channels masquerading as Turkish
+  // Strictly reject foreign channels and non-live clips masquerading as Turkish
   if (
-    /\bkanal\s*d\s*drama\b|\b4u\s*tv\b|star\s*(international|cinema|sinema|world|plus|gold|action|movies|channel|101|sports|trek|maa|kentrikis|central|family)|pluto|cinemax|fox\s*(life|live\s*now|sports|news|weather)|tvs\s*drive|ntv\s*(kenya|telugu|series)|abp\s*majha|first\s*india|mh\s*1|almahriah|mekameleen|rselvatv|360tunebox|kn\s*music|rock\s*now|now\s*(70s|80s|90s|tv\s*102)|atv\+\s*noticias|tlc\s*finland|elsharq|madinah|al-zahra|groovy\s*tv|classique\s*tv|epic\s*bhojpuri|maxcine|persiana/i.test(
+    /\bkanal\s*d\s*drama\b|\b4u\s*tv\b|star\s*(international|cinema|sinema|world|plus|gold|action|movies|channel|101|sports|trek|maa|kentrikis|central|family)|pluto|cinemax|fox\s*(life|live\s*now|sports|news|weather)|tvs\s*drive|ntv\s*(kenya|telugu|series)|abp\s*majha|first\s*india|mh\s*1|almahriah|mekameleen|rselvatv|360tunebox|kn\s*music|rock\s*now|now\s*(70s|80s|90s|tv\s*102)|atv\+\s*noticias|tlc\s*finland|elsharq|madinah|al-zahra|groovy\s*tv|classique\s*tv|epic\s*bhojpuri|maxcine|persiana|moviesphere|gravitas|filmrise|wedobigdocs|waterbear|rt\s*documentary|lds\s*timeline|safari\s*tv|lollywood|suriyan|sidebar\s*video\s*tv|mahalle\s*baskısı|fethiyespor.*düzcespor|siyah\s*beyaz\s*aşk/i.test(
       t
     )
   ) {

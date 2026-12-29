@@ -2,6 +2,22 @@ import { gunzipSync } from "node:zlib";
 import { loadStore, saveStore } from "../db/native-db.ts";
 import { supabaseAdmin } from "../integrations/supabase/client.server.ts";
 
+function openCoreDbReadOnly(): any | null {
+  try {
+    const p = (globalThis as any).process;
+    if (!p || typeof p.getBuiltinModule !== "function") return null;
+    const sqlite = p.getBuiltinModule("node:sqlite");
+    const fs = p.getBuiltinModule("node:fs");
+    const path = p.getBuiltinModule("node:path");
+    if (!sqlite?.DatabaseSync || !fs || !path) return null;
+    const dbPath = p.env?.CORE_STREAM_DB_PATH || path.resolve(p.cwd(), "data/core-engine.db");
+    if (!fs.existsSync(dbPath)) return null;
+    return new sqlite.DatabaseSync(dbPath, { readOnly: true });
+  } catch {
+    return null;
+  }
+}
+
 type XmltvProgramme = {
   channelId: string;
   title: string;
@@ -608,12 +624,154 @@ function formatIstanbulHHMM(iso: string): string {
   }
 }
 
+const SQLITE_KEY_ALIASES: Record<string, string> = {
+  star: "startv",
+  startv: "startv",
+  show: "showtv",
+  showtv: "showtv",
+  fox: "nowtv",
+  now: "nowtv",
+  nowtv: "nowtv",
+  beyaz: "beyaztv",
+  beyaztv: "beyaztv",
+  "24": "tv24",
+  tv24: "tv24",
+  "360": "tv360",
+  tv360: "tv360",
+  "cnntürk": "cnnturk",
+  cnnturk: "cnnturk",
+  "habertürk": "haberturk",
+  haberturk: "haberturk",
+  cnninternational: "cnnint",
+  cnnint: "cnnint",
+  trthaber: "trthaber",
+  trt1: "trt1",
+  trt2: "trt2",
+  atv: "atv",
+  kanald: "kanald",
+  tv8: "tv8",
+  kanal7: "kanal7",
+  teve2: "teve2",
+  a2: "a2",
+  ntv: "ntv",
+  haberglobal: "haberglobal",
+  halktv: "halktv",
+  tgrthaber: "tgrthaber",
+  trtspor: "trtspor",
+  trtsporyildiz: "trtsporyildiz",
+  aspor: "aspor",
+  htspor: "htspor",
+  bloomberght: "bloomberght",
+  cnbce: "cnbce",
+  tlc: "tlc",
+  dmax: "dmax",
+  trtbelgesel: "trtbelgesel",
+  tgrtbelgesel: "tgrtbelgesel",
+  trtcocuk: "trtcocuk",
+  minikacocuk: "minikacocuk",
+};
+
+function resolveCatalogKey(rawKey?: string | null, rawName?: string | null): string | null {
+  const k = String(rawKey || "").toLocaleLowerCase("tr-TR").replace(/\s+/g, "").trim();
+  if (k && SQLITE_KEY_ALIASES[k]) return SQLITE_KEY_ALIASES[k];
+  const asciiK = normalize(rawKey).replace(/\s+/g, "");
+  if (asciiK && SQLITE_KEY_ALIASES[asciiK]) return SQLITE_KEY_ALIASES[asciiK];
+  const def = matchCatalogDef(String(rawKey || ""), rawName);
+  return def?.key || asciiK || null;
+}
+
+export function getCoreEpgSummary(): { programs: number; channels: number; lastSyncedAt: number } {
+  let db: any = null;
+  try {
+    db = openCoreDbReadOnly();
+    if (!db) return { programs: 0, channels: 0, lastSyncedAt: 0 };
+    const progRow = db
+      .prepare("SELECT count(*) as total, count(DISTINCT channel_key) as channels FROM epg_programs")
+      .get() as { total?: number; channels?: number } | undefined;
+    const srcRow = db
+      .prepare("SELECT max(last_synced_at) as last_synced_at FROM epg_sources WHERE active = 1")
+      .get() as { last_synced_at?: string | null } | undefined;
+    return {
+      programs: Number(progRow?.total || 0),
+      channels: Number(progRow?.channels || 0),
+      lastSyncedAt: srcRow?.last_synced_at ? new Date(srcRow.last_synced_at).getTime() : 0,
+    };
+  } catch {
+    return { programs: 0, channels: 0, lastSyncedAt: 0 };
+  } finally {
+    try { db?.close?.(); } catch {}
+  }
+}
+
+function loadSqliteEpgRows(): { rows: any[]; syncedAtMs: number } {
+  let db: any = null;
+  try {
+    db = openCoreDbReadOnly();
+    if (!db) return { rows: [], syncedAtMs: 0 };
+    const rows = db
+      .prepare(
+        `SELECT id, channel_key, channel_name, title, description, start_at, stop_at
+         FROM epg_programs
+         ORDER BY start_at ASC`
+      )
+      .all() as Array<{
+      id: number | string;
+      channel_key: string;
+      channel_name: string;
+      title: string;
+      description: string | null;
+      start_at: string;
+      stop_at: string;
+    }>;
+    const src = db
+      .prepare("SELECT max(last_synced_at) as last_synced_at FROM epg_sources WHERE active = 1")
+      .get() as { last_synced_at?: string | null } | undefined;
+    const mapped = rows.map((r) => ({
+      id: `core-epg-${r.id}`,
+      channel_key: resolveCatalogKey(r.channel_key, r.channel_name) || r.channel_key,
+      raw_channel_key: r.channel_key,
+      channel_id: r.channel_key,
+      channel_name: r.channel_name || r.channel_key,
+      title: r.title,
+      description: r.description || null,
+      category: null,
+      start_at: r.start_at,
+      end_at: r.stop_at,
+    }));
+    return {
+      rows: mapped,
+      syncedAtMs: src?.last_synced_at ? new Date(src.last_synced_at).getTime() : 0,
+    };
+  } catch (err) {
+    console.warn("[EPG] SQLite read warning:", err);
+    return { rows: [], syncedAtMs: 0 };
+  } finally {
+    try { db?.close?.(); } catch {}
+  }
+}
+
 export async function syncXmltvSources(limit = 10) {
+  // Primary: use Stream-Core-Engine-v2 SQLite epg_sources (`active = 1`)
+  try {
+    const scraperModPath = "./scraper/epg.server.ts";
+    const { syncEpg } = await import(/* @vite-ignore */ scraperModPath);
+    const coreRes = await syncEpg(4000);
+    if (coreRes.programs > 0) {
+      return {
+        sources: coreRes.sources,
+        imported: coreRes.programs,
+        failed: 0,
+        timezone: ISTANBUL_TZ,
+      };
+    }
+  } catch (err) {
+    console.warn("[EPG] Core syncEpg fallback:", err);
+  }
+
   const { data: sources, error } = await supabaseAdmin
     .from("epg_sources")
-    .select("id,name,url,channel_id,channel_name,stream_title_match,timezone")
-    .eq("disabled", false)
-    .order("last_synced_at", { ascending: true, nullsFirst: true })
+    .select("id,url,active,last_synced_at")
+    .eq("active", 1)
     .limit(limit);
   if (error) throw new Error(error.message);
 
@@ -654,7 +812,6 @@ export async function syncXmltvSources(limit = 10) {
       const xml = (isGzip ? gunzipSync(rawBuf) : rawBuf).toString("utf8");
 
       const programmes = parseProgrammes(xml).filter((p) => {
-        if (source.channel_id && p.channelId !== source.channel_id) return false;
         const startMs = new Date(p.startAt).getTime();
         const endMs = new Date(p.endAt).getTime();
         return endMs > windowMin && startMs < windowMax;
@@ -682,25 +839,20 @@ export async function syncXmltvSources(limit = 10) {
           poster_url: p.posterUrl,
           start_at: p.startAt,
           end_at: p.endAt,
-          timezone: source.timezone || ISTANBUL_TZ,
+          timezone: ISTANBUL_TZ,
           raw: p.raw,
         });
       }
 
-      source.last_synced_at = new Date().toISOString();
-      source.last_error = null;
       await supabaseAdmin
         .from("epg_sources")
-        .update({ last_synced_at: new Date().toISOString(), last_error: null })
+        .update({ last_synced_at: new Date().toISOString(), program_count: programmes.length })
         .eq("id", source.id);
-    } catch (err) {
+    } catch {
       failed++;
       await supabaseAdmin
         .from("epg_sources")
-        .update({
-          last_synced_at: new Date().toISOString(),
-          last_error: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300),
-        })
+        .update({ last_synced_at: new Date().toISOString() })
         .eq("id", source.id);
     }
   }
@@ -722,16 +874,25 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
   timezone: string;
 }> {
   let store = loadStore();
-  const progs = store.epg_programmes || [];
-  const latestSourceSync = (store.epg_sources || [])
-    .map((s) => (s.last_synced_at ? new Date(s.last_synced_at).getTime() : 0))
-    .sort((a, b) => b - a)[0] || 0;
+  let sqliteEpg = loadSqliteEpgRows();
 
-  const isStale = progs.length === 0 || Date.now() - latestSourceSync > 4 * 3600_000;
+  const jsonProgs = store.epg_programmes || [];
+  let effectiveProgs = sqliteEpg.rows.length > 0 ? sqliteEpg.rows : jsonProgs;
+  let latestSourceSync =
+    sqliteEpg.syncedAtMs ||
+    (store.epg_sources || [])
+      .map((s) => (s.last_synced_at ? new Date(s.last_synced_at).getTime() : 0))
+      .sort((a, b) => b - a)[0] ||
+    0;
+
+  const isStale = effectiveProgs.length === 0 || Date.now() - latestSourceSync > 4 * 3600_000;
   if (forceRefresh || isStale) {
     try {
       await syncXmltvSources(10);
+      sqliteEpg = loadSqliteEpgRows();
       store = loadStore();
+      effectiveProgs = sqliteEpg.rows.length > 0 ? sqliteEpg.rows : store.epg_programmes || [];
+      if (sqliteEpg.syncedAtMs > 0) latestSourceSync = sqliteEpg.syncedAtMs;
     } catch (e) {
       console.warn("[EPG] Auto-sync fallback to cached EPG:", e);
     }
@@ -742,25 +903,31 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
   );
 
   const byKey = new Map<string, any[]>();
-  for (const row of store.epg_programmes || []) {
+  const extraMeta = new Map<string, { name: string; rawKey: string }>();
+  for (const row of effectiveProgs) {
     const key =
-      row.channel_key ||
+      resolveCatalogKey(row.channel_key, row.channel_name) ||
       matchCatalogDef(row.channel_id || "", row.channel_name)?.key;
     if (!key) continue;
     if (!byKey.has(key)) byKey.set(key, []);
     byKey.get(key)!.push(row);
+    if (!extraMeta.has(key)) {
+      extraMeta.set(key, { name: row.channel_name || key, rawKey: row.raw_channel_key || key });
+    }
   }
 
   const nowMs = Date.now();
   const channels: LiveEpgChannel[] = [];
+  const usedKeys = new Set<string>();
 
   for (const def of EPG_CHANNEL_CATALOG) {
+    usedKeys.add(def.key);
     const allForKey = (byKey.get(def.key) || [])
       .slice()
       .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
 
     let rawList = allForKey
-      .filter((p) => new Date(p.end_at).getTime() > nowMs - 2 * 3600_000)
+      .filter((p) => new Date(p.end_at || p.stop_at).getTime() > nowMs - 2 * 3600_000)
       .slice(0, 12);
 
     if (rawList.length === 0 && allForKey.length > 0) {
@@ -772,7 +939,7 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
     const matchedStream = liveStreams.find((s) => {
       const t = normalize(s.title);
       if (def.category === "local" && s.is_foreign) return false;
-      if (/drama|arabi|kurd|world/.test(t) && def.category === "local") return false;
+      if (/drama|arabi|kurd|world/.test(t) && def.category === "local" && !def.key.includes("world")) return false;
       return def.streamMatch.some((m) => t === m || t.startsWith(`${m} `));
     });
 
@@ -785,16 +952,63 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
       streamUrl: matchedStream?.source_url || def.fallbackUrl,
       streamId: matchedStream?.id,
       logoUrl: matchedStream?.logo_url || matchedStream?.poster_url,
-      programs: rawList.map((p) => ({
-        id: p.id,
-        title: p.title,
-        description: p.description || null,
-        category: p.category || null,
-        startAt: p.start_at,
-        endAt: p.end_at,
-        startTime: formatIstanbulHHMM(p.start_at),
-        endTime: formatIstanbulHHMM(p.end_at),
-      })),
+      programs: rawList.map((p) => {
+        const endIso = p.end_at || p.stop_at;
+        return {
+          id: p.id,
+          title: p.title,
+          description: p.description || null,
+          category: p.category || null,
+          startAt: p.start_at,
+          endAt: endIso,
+          startTime: formatIstanbulHHMM(p.start_at),
+          endTime: formatIstanbulHHMM(endIso),
+        };
+      }),
+    });
+  }
+
+  // Also include remaining Turkish/international channels present in Core Engine SQLite EPG
+  let extraRank = 100;
+  for (const [key, list] of byKey.entries()) {
+    if (usedKeys.has(key) || list.length === 0) continue;
+    const meta = extraMeta.get(key)!;
+    const sorted = list.slice().sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
+    let rawList = sorted
+      .filter((p) => new Date(p.end_at || p.stop_at).getTime() > nowMs - 2 * 3600_000)
+      .slice(0, 12);
+    if (rawList.length === 0) rawList = sorted.slice(-8);
+    if (rawList.length === 0) continue;
+
+    const normName = normalize(meta.name);
+    const matchedStream = liveStreams.find((s) => {
+      const t = normalize(s.title);
+      return t === normName || (normName.length >= 4 && (t.startsWith(`${normName} `) || t.includes(normName)));
+    });
+    if (!matchedStream) continue;
+
+    channels.push({
+      id: key,
+      name: meta.name,
+      category: matchedStream.is_foreign ? "foreign" : "local",
+      badge: matchedStream.sub_category?.toUpperCase() || "CANLI YAYIN",
+      rank: extraRank++,
+      streamUrl: matchedStream.source_url,
+      streamId: matchedStream.id,
+      logoUrl: matchedStream.logo_url || matchedStream.poster_url,
+      programs: rawList.map((p) => {
+        const endIso = p.end_at || p.stop_at;
+        return {
+          id: p.id,
+          title: p.title,
+          description: p.description || null,
+          category: p.category || null,
+          startAt: p.start_at,
+          endAt: endIso,
+          startTime: formatIstanbulHHMM(p.start_at),
+          endTime: formatIstanbulHHMM(endIso),
+        };
+      }),
     });
   }
 

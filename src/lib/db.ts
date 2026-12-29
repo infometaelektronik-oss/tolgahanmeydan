@@ -971,7 +971,7 @@ function readJsonArrayLength(filePath: string): number {
 }
 
 export function backupDatabase(opts: { keep?: number } = {}): { ok: boolean; file?: string; pruned: number; error?: string } {
-  const keep = Math.max(1, opts.keep ?? 5);
+  const keep = Math.max(1, opts.keep ?? 2);
   try {
     const db = getRawDb();
     const backupDir = getBackupDir();
@@ -987,26 +987,7 @@ export function backupDatabase(opts: { keep?: number } = {}): { ok: boolean; fil
     const currentStreamCount = Number(currentCountRow?.c || 0);
     const cleanPath = path.join(backupDir, "clean-backup.db");
 
-    // Protect full backups from being pruned if the live DB ever experiences a sharp drop
-    const existingFiles = fs
-      .readdirSync(backupDir)
-      .filter((f) => /^streams-\d{8}-\d{6}\.db$/.test(f))
-      .sort()
-      .reverse();
-    let largestExisting: { file: string; count: number } | null = null;
-    for (const f of existingFiles) {
-      const c = getBackupStreamCount(path.join(backupDir, f));
-      if (!largestExisting || c > largestExisting.count) {
-        largestExisting = { file: f, count: c };
-      }
-    }
-    if (largestExisting && largestExisting.count >= 500 && currentStreamCount < largestExisting.count * 0.5) {
-      const cleanCount = fs.existsSync(cleanPath) ? getBackupStreamCount(cleanPath) : 0;
-      if (largestExisting.count > cleanCount) {
-        fs.copyFileSync(path.join(backupDir, largestExisting.file), cleanPath);
-      }
-    }
-
+    const fullDbBackupsEnabled = process.env.CORE_STREAM_FULL_DB_BACKUPS === "1";
     const now = new Date();
     const stamp = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(
       now.getUTCDate()
@@ -1014,34 +995,57 @@ export function backupDatabase(opts: { keep?: number } = {}): { ok: boolean; fil
       2,
       "0"
     )}${String(now.getUTCSeconds()).padStart(2, "0")}`;
-    const targetName = `streams-${stamp}.db`;
-    const targetPath = path.join(backupDir, targetName);
+    let targetName = "streams_backup.json.gz";
+    const targetPath = path.join(backupDir, `streams-${stamp}.db`);
 
-    if (fs.existsSync(targetPath)) {
-      fs.unlinkSync(targetPath);
-    }
+    if (fullDbBackupsEnabled) {
+      targetName = `streams-${stamp}.db`;
+      // Protect full backups from being pruned if the live DB ever experiences a sharp drop
+      const existingFiles = fs
+        .readdirSync(backupDir)
+        .filter((f) => /^streams-\d{8}-\d{6}\.db$/.test(f))
+        .sort()
+        .reverse();
+      let largestExisting: { file: string; count: number } | null = null;
+      for (const f of existingFiles) {
+        const c = getBackupStreamCount(path.join(backupDir, f));
+        if (!largestExisting || c > largestExisting.count) {
+          largestExisting = { file: f, count: c };
+        }
+      }
+      if (largestExisting && largestExisting.count >= 500 && currentStreamCount < largestExisting.count * 0.5) {
+        const cleanCount = fs.existsSync(cleanPath) ? getBackupStreamCount(cleanPath) : 0;
+        if (largestExisting.count > cleanCount) {
+          fs.copyFileSync(path.join(backupDir, largestExisting.file), cleanPath);
+        }
+      }
 
-    // Atomic snapshot safe under WAL concurrency
-    db.prepare("VACUUM INTO ?").run(targetPath);
+      if (fs.existsSync(targetPath)) {
+        fs.unlinkSync(targetPath);
+      }
 
-    // Maintain a non-empty clean-backup.db whenever live catalog grows cleanly
-    if (currentStreamCount >= 100) {
-      const existingCleanCount = fs.existsSync(cleanPath) ? getBackupStreamCount(cleanPath) : 0;
-      if (currentStreamCount >= existingCleanCount * 0.9) {
-        try {
-          fs.copyFileSync(targetPath, `${cleanPath}.tmp`);
-          fs.renameSync(`${cleanPath}.tmp`, cleanPath);
-        } catch {}
+      // Atomic snapshot safe under WAL concurrency
+      db.prepare("VACUUM INTO ?").run(targetPath);
+
+      // Maintain a non-empty clean-backup.db whenever live catalog grows cleanly
+      if (currentStreamCount >= 100) {
+        const existingCleanCount = fs.existsSync(cleanPath) ? getBackupStreamCount(cleanPath) : 0;
+        if (currentStreamCount >= existingCleanCount * 0.9) {
+          try {
+            fs.copyFileSync(targetPath, `${cleanPath}.tmp`);
+            fs.renameSync(`${cleanPath}.tmp`, cleanPath);
+          } catch {}
+        }
       }
     }
 
-    // Shrink-proof compressed JSON mirror export (<2-3MB gzipped; survives container/git snapshot restores)
+    // Shrink-proof compressed JSON mirror export (~4MB gzipped; keeps production build well under size limits)
     try {
       const gzPath = path.join(backupDir, "streams_backup.json.gz");
       const cleanGzPath = path.join(backupDir, "streams_backup.clean.json.gz");
       const legacyJsonPath = path.join(backupDir, "autonomous_streams.json");
       const existingGzLen = readJsonArrayLength(gzPath);
-      if (existingGzLen >= 100 && currentStreamCount < existingGzLen * 0.5) {
+      if (fullDbBackupsEnabled && existingGzLen >= 100 && currentStreamCount < existingGzLen * 0.5) {
         const cleanGzLen = readJsonArrayLength(cleanGzPath);
         if (existingGzLen > cleanGzLen) {
           fs.copyFileSync(gzPath, cleanGzPath);
@@ -1058,7 +1062,7 @@ export function backupDatabase(opts: { keep?: number } = {}): { ok: boolean; fil
           )
           .all();
         atomicWriteGzipJson(gzPath, allStreams);
-        if (currentStreamCount >= 100 && currentStreamCount >= readJsonArrayLength(cleanGzPath) * 0.9) {
+        if (fullDbBackupsEnabled && currentStreamCount >= 100 && currentStreamCount >= readJsonArrayLength(cleanGzPath) * 0.9) {
           try {
             fs.copyFileSync(gzPath, `${cleanGzPath}.tmp`);
             fs.renameSync(`${cleanGzPath}.tmp`, cleanGzPath);
@@ -1087,13 +1091,13 @@ export function backupDatabase(opts: { keep?: number } = {}): { ok: boolean; fil
       const liveJobs = db.prepare("SELECT * FROM crawl_jobs ORDER BY created_at DESC LIMIT 5000").all() as any[];
       const existingJobsLen = readJsonArrayLength(jobsPath);
       const existingCleanJobsLen = readJsonArrayLength(cleanJobsPath);
-      if (existingJobsLen >= 100 && liveJobs.length < existingJobsLen * 0.5) {
+      if (fullDbBackupsEnabled && existingJobsLen >= 100 && liveJobs.length < existingJobsLen * 0.5) {
         if (existingJobsLen > existingCleanJobsLen) {
           fs.copyFileSync(jobsPath, cleanJobsPath);
         }
       } else if (liveJobs.length > 0) {
         atomicWriteJson(jobsPath, liveJobs);
-        if (liveJobs.length >= 100 && liveJobs.length >= existingCleanJobsLen * 0.9) {
+        if (fullDbBackupsEnabled && liveJobs.length >= 100 && liveJobs.length >= existingCleanJobsLen * 0.9) {
           try {
             fs.copyFileSync(jobsPath, `${cleanJobsPath}.tmp`);
             fs.renameSync(`${cleanJobsPath}.tmp`, cleanJobsPath);
@@ -1108,15 +1112,18 @@ export function backupDatabase(opts: { keep?: number } = {}): { ok: boolean; fil
       .filter((f) => /^streams-\d{8}-\d{6}\.db$/.test(f))
       .sort()
       .reverse();
-    for (const oldFile of files.slice(keep)) {
+    const keepCount = fullDbBackupsEnabled ? keep : 0;
+    for (const oldFile of files.slice(keepCount)) {
       const oldFull = path.join(backupDir, oldFile);
-      const oldCount = getBackupStreamCount(oldFull);
-      if (oldCount >= 500 && currentStreamCount < oldCount * 0.5) {
-        const cleanCount = fs.existsSync(cleanPath) ? getBackupStreamCount(cleanPath) : 0;
-        if (oldCount > cleanCount) {
-          try {
-            fs.copyFileSync(oldFull, cleanPath);
-          } catch {}
+      if (fullDbBackupsEnabled) {
+        const oldCount = getBackupStreamCount(oldFull);
+        if (oldCount >= 500 && currentStreamCount < oldCount * 0.5) {
+          const cleanCount = fs.existsSync(cleanPath) ? getBackupStreamCount(cleanPath) : 0;
+          if (oldCount > cleanCount) {
+            try {
+              fs.copyFileSync(oldFull, cleanPath);
+            } catch {}
+          }
         }
       }
       try {
@@ -1130,7 +1137,7 @@ export function backupDatabase(opts: { keep?: number } = {}): { ok: boolean; fil
         "ok",
         "backup",
         `Veritabanı tutarlı yedeği alındı: ${targetName} (${pruned} eski yedek temizlendi)`,
-        JSON.stringify({ file: targetName, kept: Math.min(files.length, keep), pruned }),
+        JSON.stringify({ file: targetName, kept: Math.min(files.length, keepCount), pruned }),
         now.toISOString()
       );
     } catch {}
@@ -1951,18 +1958,21 @@ function seedIfEmpty(db: DatabaseSync) {
     console.error("[DB] Error seeding pool_sites:", err);
   }
 
-  // Quarantine non-playable web watch / HTML-embed trap URLs so active views stay 100% playable
+  // Quarantine non-playable HTML-embed trap URLs so active views stay 100% playable.
+  // NOTE: YouTube watch URLs are natively supported by NexoRA TV's VideoPlayer (YouTube IFrame Player),
+  // so they must NEVER be auto-quarantined on startup.
   try {
     withTransaction(db, () => {
       const nowIso = new Date().toISOString();
       db.prepare(`
         UPDATE autonomous_streams
-        SET status = 'quarantined',
-            quarantine_reason = 'YouTube watch URL dahili oynatıcıda doğrudan akış desteklemiyor',
-            is_active = 0,
+        SET status = 'active',
+            is_active = 1,
+            quarantine_reason = NULL,
             updated_at = ?
-        WHERE status != 'quarantined'
-          AND (lower(stream_url) LIKE '%youtube.com/watch%' OR lower(stream_url) LIKE '%youtu.be/%')
+        WHERE status = 'quarantined'
+          AND source = 'cloud-sql-archive'
+          AND quarantine_reason LIKE 'YouTube watch URL%'
       `).run(nowIso);
 
       db.prepare(`

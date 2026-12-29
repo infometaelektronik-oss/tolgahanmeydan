@@ -34,7 +34,10 @@ type ChannelFilter =
   | "BluTV"
   | "Disney+"
   | "Gain"
-  | "TOD";
+  | "TOD"
+  | "Prime Video"
+  | "PuhuTV"
+  | "TV8";
 
 const SERIES_GROUP_SECTIONS: { id: string; subFilterTarget: ChannelFilter; title: string; match: (s: UserStream) => boolean }[] = [
   { id: "kanald", subFilterTarget: "Kanal D", title: "Kanal D Dizileri", match: (s) => `${s.channelGroup || ""} ${s.subCategory || ""}`.toLowerCase().includes("kanal d") },
@@ -43,6 +46,7 @@ const SERIES_GROUP_SECTIONS: { id: string; subFilterTarget: ChannelFilter; title
   { id: "now", subFilterTarget: "NOW", title: "NOW TV Dizileri", match: (s) => /now|fox/i.test(`${s.channelGroup || ""} ${s.subCategory || ""}`) },
   { id: "star", subFilterTarget: "Star TV", title: "Star TV Dizileri", match: (s) => `${s.channelGroup || ""} ${s.subCategory || ""}`.toLowerCase().includes("star") },
   { id: "trt1", subFilterTarget: "TRT 1", title: "TRT 1 Dizileri", match: (s) => `${s.channelGroup || ""} ${s.subCategory || ""}`.toLowerCase().includes("trt 1") },
+  { id: "tv8", subFilterTarget: "TV8", title: "TV8 Dizileri", match: (s) => /\btv\s*8\b/i.test(`${s.channelGroup || ""} ${s.subCategory || ""}`) },
   { id: "efsaneler", subFilterTarget: "Efsaneler", title: "Efsane Diziler", match: (s) => `${s.channelGroup || ""} ${s.subCategory || ""}`.toLowerCase().includes("efsane") },
   { id: "yabanci", subFilterTarget: "Yabancı Dizi", title: "Yabancı Diziler", match: (s) => `${s.channelGroup || ""} ${s.subCategory || ""}`.toLowerCase().includes("yabancı") },
   { id: "netflix", subFilterTarget: "Netflix", title: "Netflix Dizileri", match: (s) => `${s.channelGroup || ""} ${s.subCategory || ""}`.toLowerCase().includes("netflix") },
@@ -52,6 +56,8 @@ const SERIES_GROUP_SECTIONS: { id: string; subFilterTarget: ChannelFilter; title
   { id: "disney", subFilterTarget: "Disney+", title: "Disney+ Dizileri", match: (s) => `${s.channelGroup || ""} ${s.subCategory || ""}`.toLowerCase().includes("disney") },
   { id: "gain", subFilterTarget: "Gain", title: "Gain Dizileri", match: (s) => /gain|gaİn/i.test(`${s.channelGroup || ""} ${s.subCategory || ""}`) },
   { id: "tod", subFilterTarget: "TOD", title: "TOD Dizileri", match: (s) => /\btod\b/i.test(`${s.channelGroup || ""} ${s.subCategory || ""}`) },
+  { id: "prime", subFilterTarget: "Prime Video", title: "Prime Video Dizileri", match: (s) => /prime\s*video/i.test(`${s.channelGroup || ""} ${s.subCategory || ""}`) },
+  { id: "puhu", subFilterTarget: "PuhuTV", title: "PuhuTV Dizileri", match: (s) => /puhu\s*tv/i.test(`${s.channelGroup || ""} ${s.subCategory || ""}`) },
 ];
 
 export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrichment, initialOrigin = "all", initialSubFilter = "Tümü" }: Props) {
@@ -84,7 +90,7 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
     return seriesStreams.filter((s) => {
       const isFor = s.isForeign || s.country === "ABD" || (s.country && s.country !== "Türkiye" && s.country !== "Turkey");
       const hayPlat = `${s.channelGroup || ""} ${s.subCategory || ""}`.toLowerCase();
-      const isPlat = /netflix|hbo|tabii|blutv|disney|gain|gaİn|\btod\b/i.test(hayPlat);
+      const isPlat = /netflix|hbo|tabii|blutv|disney|gain|gaİn|\btod\b|prime\s*video|puhu\s*tv/i.test(hayPlat);
 
       if (origin === "local") return !isFor;
       if (origin === "foreign") return isFor;
@@ -154,10 +160,6 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
       return { id: sec.id, subFilterTarget: sec.subFilterTarget, title: sec.title, items: matched.map(streamToMedia) };
     }).filter((sec) => sec.items.length > 0);
 
-    const remaining = originFiltered.filter((s) => !usedIds.has(s.id)).map(streamToMedia);
-    if (remaining.length > 0) {
-      sections.push({ id: "diger", subFilterTarget: "Tümü" as ChannelFilter, title: "Diğer Diziler", items: remaining });
-    }
     return sections;
   }, [originFiltered]);
 
@@ -194,12 +196,12 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
   // Sub-filter buttons based on active origin
   const subFilterOptions: ChannelFilter[] =
     origin === "local"
-      ? ["Tümü", "Kanal D", "Show TV", "Star TV", "ATV", "TRT 1", "NOW", "Efsaneler"]
+      ? ["Tümü", "Kanal D", "Show TV", "Star TV", "ATV", "TRT 1", "NOW", "TV8", "Efsaneler"]
       : origin === "foreign"
-        ? ["Tümü", "Yabancı Dizi", "HBO", "Netflix", "Disney+"]
+        ? ["Tümü", "Yabancı Dizi", "HBO", "Netflix", "Disney+", "Prime Video"]
         : origin === "platform"
-          ? ["Tümü", "Netflix", "HBO", "Tabii TV", "BluTV", "Disney+", "Gain", "TOD"]
-          : ["Tümü", "Kanal D", "Show TV", "Star TV", "ATV", "TRT 1", "NOW", "Efsaneler", "Yabancı Dizi", "Netflix", "HBO", "Tabii TV", "BluTV", "Disney+", "Gain", "TOD"];
+          ? ["Tümü", "Netflix", "HBO", "Tabii TV", "BluTV", "Disney+", "Gain", "TOD", "Prime Video", "PuhuTV"]
+          : ["Tümü", "Kanal D", "Show TV", "Star TV", "ATV", "TRT 1", "NOW", "TV8", "Efsaneler", "Yabancı Dizi", "Netflix", "HBO", "Tabii TV", "BluTV", "Disney+", "Gain", "TOD", "Prime Video", "PuhuTV"];
 
   let cardCounter = 0;
 

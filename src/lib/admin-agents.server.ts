@@ -9,16 +9,61 @@ import { callOpenRouterTask, type AiTaskDomain } from "./openrouter.server.ts";
 import { getChannelLogo } from "./turkishChannelLogos.ts";
 import { validatePublicHttpUrl } from "./url-security.server.ts";
 import { fetchUpstreamWithTlsFallback } from "./m3u-vision-agent.server.ts";
+import { getCoreEpgSummary } from "./epg.server.ts";
 
-const TARGET_PLATFORMS = ["Netflix", "HBO", "Tabii TV", "BluTV", "Disney+", "Gain", "TOD"] as const;
+function openCoreDbReadOnly(): any | null {
+  try {
+    const p = (globalThis as any).process;
+    if (!p || typeof p.getBuiltinModule !== "function") return null;
+    const sqlite = p.getBuiltinModule("node:sqlite");
+    if (!sqlite?.DatabaseSync) return null;
+    const dbPath = p.env?.CORE_STREAM_DB_PATH || path.resolve(p.cwd(), "data/core-engine.db");
+    if (!fs.existsSync(dbPath)) return null;
+    return new sqlite.DatabaseSync(dbPath, { readOnly: true });
+  } catch {
+    return null;
+  }
+}
+
+const TARGET_PLATFORMS = ["Netflix", "HBO", "Tabii TV", "BluTV", "Disney+", "Gain", "TOD", "Prime Video", "PuhuTV"] as const;
 
 export type AgentId = "kanal-ajani" | "icerik-ajani" | "epg-ajani" | "denetci-ajani" | "gunluk-ozet";
+
+function extractSeriesBaseTitle(raw: string): string {
+  return String(raw || "")
+    .replace(/\s*\d+\.\s*Sezon.*$/i, "")
+    .replace(/\s*\d+\.\s*Bölüm.*$/i, "")
+    .replace(/\s*S\d+\s*E\d+.*$/i, "")
+    .replace(/\s*\(\d{4}\)\s*$/i, "")
+    .trim()
+    .toLocaleLowerCase("tr-TR");
+}
+
+function normalizePlatformKey(s: any): string | null {
+  const candidates = [
+    String(s.platform_group || "").trim(),
+    String(s.sub_category || "").trim(),
+    String(s.channel_group || "").trim(),
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    if (/^netflix$/i.test(raw)) return "Netflix";
+    if (/^(max\s*\/\s*hbo|hbo(\s*max)?)$/i.test(raw)) return "HBO";
+    if (/^tabii(\s*tv)?$/i.test(raw)) return "Tabii TV";
+    if (/^blu\s*tv$/i.test(raw)) return "BluTV";
+    if (/^disney\+$/i.test(raw)) return "Disney+";
+    if (/^gain$/i.test(raw)) return "Gain";
+    if (/^tod(\s*\/\s*bein)?$/i.test(raw)) return "TOD";
+    if (/^(amazon\s*)?prime(\s*video)?$/i.test(raw)) return "Prime Video";
+    if (/^puhu\s*tv$/i.test(raw)) return "PuhuTV";
+  }
+  return null;
+}
 
 export function buildAdminOverview() {
   const store = loadStore();
   const allStreams = (store.user_streams || []).filter((s: any) => !s.deleted_at);
   const activeStreams = allStreams.filter((s: any) => s.is_active !== false && !s.quarantine_reason);
-  const quarantinedStreams = allStreams.filter((s: any) => s.is_active === false || Boolean(s.quarantine_reason));
 
   const categoryCounts = {
     liveTv: 0,
@@ -26,17 +71,69 @@ export function buildAdminOverview() {
     movies: 0,
     radio: 0,
     tvPrograms: 0,
+    documentaries: 0,
+    episodes: 0,
   };
 
   let missingLogosCount = 0;
   let brokenMarkedCount = 0;
 
+  // Detailed active breakdowns from user_streams
+  let liveLocal = 0;
+  let liveForeign = 0;
+  let moviesLocal = 0;
+  let moviesForeign = 0;
+  let moviesYesilcam = 0;
+  let moviesClassicForeign = 0;
+  let radioLocal = 0;
+  let radioForeign = 0;
+  let docLive = 0;
+  let docMovies = 0;
+  const uniqueSeriesAll = new Set<string>();
+  const uniqueSeriesLocal = new Set<string>();
+  const uniqueSeriesForeign = new Set<string>();
+  let episodesLocal = 0;
+  let episodesForeign = 0;
+
   for (const s of activeStreams) {
-    if (s.category === "Live TV") categoryCounts.liveTv++;
-    else if (s.category === "Series") categoryCounts.series++;
-    else if (s.category === "Movies") categoryCounts.movies++;
-    else if (s.category === "Radio") categoryCounts.radio++;
-    else if (s.category === "TV Programs") categoryCounts.tvPrograms++;
+    const sub = String(s.sub_category || "");
+    const isDoc = /belgesel/i.test(sub);
+    if (s.category === "Live TV") {
+      categoryCounts.liveTv++;
+      if (s.is_foreign) liveForeign++;
+      else liveLocal++;
+      if (isDoc) {
+        categoryCounts.documentaries++;
+        docLive++;
+      }
+    } else if (s.category === "Series") {
+      categoryCounts.series++;
+      categoryCounts.episodes++;
+      const base = extractSeriesBaseTitle(s.title);
+      if (base) {
+        uniqueSeriesAll.add(base);
+        if (s.is_foreign) uniqueSeriesForeign.add(base);
+        else uniqueSeriesLocal.add(base);
+      }
+      if (s.is_foreign) episodesForeign++;
+      else episodesLocal++;
+    } else if (s.category === "Movies") {
+      categoryCounts.movies++;
+      if (sub === "Yeşilçam Klasikleri") moviesYesilcam++;
+      else if (sub === "Klasik Yabancı Sinema") moviesClassicForeign++;
+      else if (s.is_foreign) moviesForeign++;
+      else moviesLocal++;
+      if (isDoc) {
+        categoryCounts.documentaries++;
+        docMovies++;
+      }
+    } else if (s.category === "Radio") {
+      categoryCounts.radio++;
+      if (s.is_foreign) radioForeign++;
+      else radioLocal++;
+    } else if (s.category === "TV Programs") {
+      categoryCounts.tvPrograms++;
+    }
 
     const poster = String(s.logo_url || s.poster_url || "").trim().toLowerCase();
     if (!poster || poster === "none" || poster.includes("picsum.photos") || poster.includes("imgur.com")) {
@@ -47,21 +144,174 @@ export function buildAdminOverview() {
     }
   }
 
-  const platformCoverage = TARGET_PLATFORMS.map((platform) => {
-    const token = platform.toLowerCase().replace(/\s+/g, "");
-    const count = activeStreams.filter((s: any) => {
-      const sub = String(s.sub_category || "").toLowerCase().replace(/\s+/g, "");
-      const grp = String(s.channel_group || "").toLowerCase().replace(/\s+/g, "");
-      const tags = Array.isArray(s.tags) ? s.tags.join(" ").toLowerCase().replace(/\s+/g, "") : "";
-      if (platform === "HBO") {
-        return sub.includes("hbo") || grp.includes("hbo") || tags.includes("hbo") || sub.includes("max");
+  // Pull real total / quarantined / broken counts from Core Stream Engine SQLite
+  const coreByType: Record<string, { total: number; active: number; broken: number; quarantined: number }> = {};
+  let coreQuarantinedTotal = 0;
+  let coreTotalAll = 0;
+  let coreDb: any = null;
+  try {
+    coreDb = openCoreDbReadOnly();
+    const rows = coreDb
+      ? (coreDb
+          .prepare(
+            `SELECT type, status, is_active, lower(coalesce(category, '')) as cat, count(*) as cnt
+             FROM autonomous_streams
+             GROUP BY type, status, is_active, lower(coalesce(category, ''))`
+          )
+          .all() as Array<{ type: string; status: string; is_active: number; cat: string; cnt: number }>)
+      : [];
+
+    const bump = (bucket: string, status: string, isActive: number, cnt: number) => {
+      if (!coreByType[bucket]) coreByType[bucket] = { total: 0, active: 0, broken: 0, quarantined: 0 };
+      coreByType[bucket].total += cnt;
+      coreTotalAll += cnt;
+      if (status === "active" && isActive === 1) coreByType[bucket].active += cnt;
+      else if (status === "quarantined") {
+        coreByType[bucket].quarantined += cnt;
+        coreByType[bucket].broken += cnt;
+        coreQuarantinedTotal += cnt;
+      } else {
+        coreByType[bucket].broken += cnt;
       }
-      return sub.includes(token) || grp.includes(token) || tags.includes(token);
-    }).length;
+    };
+
+    for (const r of rows) {
+      const t = String(r.type || "live_tv").toLowerCase();
+      if (t === "news") {
+        bump(r.cat.includes("program") ? "program" : "live_tv", r.status, Number(r.is_active), Number(r.cnt));
+      } else {
+        bump(t, r.status, Number(r.is_active), Number(r.cnt));
+      }
+      if (r.cat.includes("belgesel")) {
+        if (!coreByType.documentary) coreByType.documentary = { total: 0, active: 0, broken: 0, quarantined: 0 };
+        coreByType.documentary.total += Number(r.cnt);
+        if (r.status === "active" && Number(r.is_active) === 1) coreByType.documentary.active += Number(r.cnt);
+        else {
+          coreByType.documentary.broken += Number(r.cnt);
+          if (r.status === "quarantined") coreByType.documentary.quarantined += Number(r.cnt);
+        }
+      }
+    }
+  } catch {
+    // Fallback to user_streams counts if SQLite unavailable
+  } finally {
+    try { coreDb?.close?.(); } catch {}
+  }
+
+  const pickStat = (key: string, activeFallback: number) => {
+    const row = coreByType[key];
+    if (!row) return { total: activeFallback, active: activeFallback, broken: 0, quarantined: 0 };
+    return {
+      total: activeFallback + row.broken,
+      active: activeFallback,
+      broken: row.broken,
+      quarantined: row.quarantined,
+    };
+  };
+
+  const liveStat = pickStat("live_tv", categoryCounts.liveTv);
+  const seriesEpStat = pickStat("series", categoryCounts.episodes);
+  const movieStat = pickStat("movie", categoryCounts.movies);
+  const radioStat = pickStat("radio", categoryCounts.radio);
+  const progStat = pickStat("program", categoryCounts.tvPrograms);
+  const docStat = pickStat("documentary", categoryCounts.documentaries);
+
+  const categoryBreakdown = [
+    {
+      key: "liveTv",
+      label: "Canlı TV",
+      total: liveStat.total,
+      active: liveStat.active,
+      broken: liveStat.broken,
+      quarantined: liveStat.quarantined,
+      detail: `${liveLocal.toLocaleString("tr-TR")} Yerli · ${liveForeign.toLocaleString("tr-TR")} Yabancı`,
+    },
+    {
+      key: "seriesTitles",
+      label: "Dizi (Benzersiz)",
+      total: uniqueSeriesAll.size,
+      active: uniqueSeriesAll.size,
+      broken: 0,
+      quarantined: 0,
+      detail: `${uniqueSeriesLocal.size} Yerli · ${uniqueSeriesForeign.size} Yabancı`,
+    },
+    {
+      key: "episodes",
+      label: "Bölüm (Dizi Arşivi)",
+      total: seriesEpStat.total,
+      active: seriesEpStat.active,
+      broken: seriesEpStat.broken,
+      quarantined: seriesEpStat.quarantined,
+      detail: `${episodesLocal.toLocaleString("tr-TR")} Yerli · ${episodesForeign.toLocaleString("tr-TR")} Yabancı`,
+    },
+    {
+      key: "movies",
+      label: "Film",
+      total: movieStat.total,
+      active: movieStat.active,
+      broken: movieStat.broken,
+      quarantined: movieStat.quarantined,
+      detail: `${moviesLocal} Yerli · ${moviesForeign} Yabancı · ${moviesYesilcam} Yeşilçam · ${moviesClassicForeign} Klasik Yab.`,
+    },
+    {
+      key: "documentaries",
+      label: "Belgesel",
+      total: docStat.total,
+      active: docStat.active,
+      broken: docStat.broken,
+      quarantined: docStat.quarantined,
+      detail: `${docLive} Canlı · ${docMovies} Film/VOD`,
+    },
+    {
+      key: "tvPrograms",
+      label: "TV Programı",
+      total: progStat.total,
+      active: progStat.active,
+      broken: progStat.broken,
+      quarantined: progStat.quarantined,
+      detail: "Haber, Komedi, Yarışma, Talk Show",
+    },
+    {
+      key: "radio",
+      label: "Radyo",
+      total: radioStat.total,
+      active: radioStat.active,
+      broken: radioStat.broken,
+      quarantined: radioStat.quarantined,
+      detail: `${radioLocal} Yerli · ${radioForeign} Yabancı`,
+    },
+  ];
+
+  // Platform coverage with separate Series (unique titles), Episodes, and Movies counts
+  const platMap = new Map<string, { seriesSet: Set<string>; episodes: number; movies: number; other: number }>();
+  for (const p of TARGET_PLATFORMS) {
+    platMap.set(p, { seriesSet: new Set<string>(), episodes: 0, movies: 0, other: 0 });
+  }
+  for (const s of activeStreams) {
+    const key = normalizePlatformKey(s);
+    if (!key || !platMap.has(key)) continue;
+    const bucket = platMap.get(key)!;
+    if (s.category === "Series") {
+      bucket.episodes++;
+      const base = extractSeriesBaseTitle(s.title);
+      if (base) bucket.seriesSet.add(base);
+    } else if (s.category === "Movies") {
+      bucket.movies++;
+    } else {
+      bucket.other++;
+    }
+  }
+
+  const platformCoverage = TARGET_PLATFORMS.map((platform) => {
+    const b = platMap.get(platform)!;
+    const totalCount = b.episodes + b.movies;
     return {
       platform,
-      count,
-      status: count >= 5 ? "healthy" : count > 0 ? "low" : "empty",
+      count: totalCount,
+      seriesTitles: b.seriesSet.size,
+      episodesCount: b.episodes,
+      moviesCount: b.movies,
+      status: (totalCount >= 5 ? "healthy" : totalCount > 0 ? "low" : "empty") as "healthy" | "low" | "empty",
     };
   });
 
@@ -88,19 +338,27 @@ export function buildAdminOverview() {
   const recentAuditLogs = (store.audit_logs || []).slice(0, 15);
 
   const scheduleRows = Array.isArray(store.tg_tv_schedule) ? store.tg_tv_schedule : [];
-  const epgCount = Array.isArray(store.epg_programmes) ? store.epg_programmes.length : 0;
+  const coreEpg = getCoreEpgSummary();
+  const epgCount =
+    coreEpg.programs > 0
+      ? coreEpg.programs
+      : Array.isArray(store.epg_programmes)
+        ? store.epg_programmes.length
+        : 0;
 
   return {
     kpis: {
-      totalStreams: allStreams.length,
+      totalStreams: coreTotalAll > 0 ? coreTotalAll : allStreams.length,
       activeStreams: activeStreams.length,
-      quarantinedStreams: quarantinedStreams.length,
+      quarantinedStreams: Math.max(coreQuarantinedTotal, allStreams.length - activeStreams.length),
       missingLogosCount,
       brokenMarkedCount,
       epgProgrammes: epgCount,
+      epgChannels: coreEpg.channels,
       tgTvSlots: scheduleRows.length,
     },
     categoryCounts,
+    categoryBreakdown,
     platformCoverage,
     weakCategories,
     recentSecurityLogs,

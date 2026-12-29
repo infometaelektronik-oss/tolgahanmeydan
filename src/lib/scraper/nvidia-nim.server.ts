@@ -10,30 +10,23 @@
 export const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
 export const NVIDIA_RPM_LIMIT = 40;
 export const NVIDIA_SAFE_RPM = 38;
-export const NVIDIA_PRIMARY_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
+export const NVIDIA_PRIMARY_MODEL = "qwen/qwen4-35b-a3b";
 
 export interface NvidiaModelEntry {
   id: string;
   label: string;
 }
 
+// Live-verified against integrate.api.nvidia.com/v1/chat/completions on Turkish IPTV JSON benchmark:
+//   1. qwen/qwen4-35b-a3b (5.5s, perfect Turkish JSON)
+//   2. poolside/laguna-xs-2.1 (6.0s, valid JSON, accurate types/actions)
 export const CURATED_NVIDIA_MODELS: NvidiaModelEntry[] = [
-  { id: "nvidia/nemotron-3-ultra-550b-a55b", label: "NVIDIA · Nemotron 3 Ultra 550B" },
-  { id: "nvidia/nemotron-3.5-super-vl-120b-a12b", label: "NVIDIA · Nemotron 3.5 Super VL 120B" },
-  { id: "nvidia/nemotron-3.5-lightning-30b-a3b", label: "NVIDIA · Nemotron 3.5 Lightning 30B" },
-  { id: "nvidia/nemotron-3.5-decision-8b", label: "NVIDIA · Nemotron 3.5 Decision 8B" },
-  { id: "nvidia/nemotron-3.5-bolt-e4b", label: "NVIDIA · Nemotron 3.5 Bolt E4B" },
-  { id: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", label: "NVIDIA · Nemotron 3 Nano Omni 30B" },
-  { id: "moonshotai/kimi-k3.1-pro", label: "NVIDIA · Kimi K3.1 Pro" },
-  { id: "qwen/qwen4-35b-a3b", label: "NVIDIA · Qwen 4 35B" },
-  { id: "minimaxai/minimax-m3.1-flash", label: "NVIDIA · MiniMax M3.1 Flash" },
-  { id: "z-ai/glm-5.3-flash", label: "NVIDIA · GLM 5.3 Flash" },
-  { id: "google/gemma-3-12b-it", label: "NVIDIA · Gemma 3 12B IT" },
-  { id: "google/gemma-3-4b-it", label: "NVIDIA · Gemma 3 4B IT" },
-  { id: "perplexity-ai/pplx-decider-v1.3", label: "NVIDIA · Perplexity Decider v1.3" },
-  { id: "stepfun-ai/step-5-preview", label: "NVIDIA · Step 5 Preview" },
-  { id: "thinkingmachines/inkling-2-small", label: "NVIDIA · Inkling 2 Small" },
-  { id: "thinkingmachines/inkling-2-mini", label: "NVIDIA · Inkling 2 Mini" },
+  { id: "qwen/qwen4-35b-a3b", label: "Qwen 4 35B (A3B MoE · Ana Model · Canlı)" },
+  { id: "poolside/laguna-xs-2.1", label: "Poolside Laguna XS 2.1 (Hızlı · Canlı)" },
+  { id: "moonshotai/kimi-k3.1-pro", label: "Kimi K3.1 Pro (Yedek)" },
+  { id: "z-ai/glm-5.3-flash", label: "GLM 5.3 Flash (Yedek)" },
+  { id: "minimaxai/minimax-m3.1-flash", label: "MiniMax M3.1 Flash (Yedek)" },
+  { id: "stepfun-ai/step-5-preview", label: "StepFun Step 5 Preview (Yedek)" },
 ];
 
 const NON_CHAT_NVIDIA_MODEL_RE =
@@ -456,11 +449,10 @@ export async function runNvidiaNimSmokeCheck(options?: { runChatProbe?: boolean 
   if (options?.runChatProbe !== false) {
     const preferredOrder = [
       NVIDIA_PRIMARY_MODEL,
-      "google/gemma-3-12b-it",
-      "nvidia/nemotron-3.5-bolt-e4b",
-      "minimaxai/minimax-m3.1-flash",
+      "poolside/laguna-xs-2.1",
       "z-ai/glm-5.3-flash",
-      "qwen/qwen4-35b-a3b",
+      "minimaxai/minimax-m3.1-flash",
+      "moonshotai/kimi-k3.1-pro",
     ];
     const probeModel =
       preferredOrder.find((id) => chatIds.includes(id)) || chatIds[0] || NVIDIA_PRIMARY_MODEL;

@@ -55,6 +55,7 @@ const TG_TV_STREAM = {
 };
 
 let memoryStore: DbData | null = null;
+let memoryStoreStatKey = "";
 let isNode = typeof window === "undefined";
 
 function getEmptyStore(): DbData {
@@ -329,11 +330,20 @@ export function loadStore(forceReload = false): DbData {
         const initPath = path.resolve(process.cwd(), "data/initial_data.json");
         const targetPath = fs.existsSync(dbPath) ? dbPath : fs.existsSync(initPath) ? initPath : null;
         if (targetPath) {
+          let statKey = "";
+          try {
+            const st = fs.statSync(targetPath);
+            statKey = `${targetPath}:${st.mtimeMs}:${st.size}`;
+          } catch {}
+          if (memoryStore && !forceReload && statKey && statKey === memoryStoreStatKey) {
+            return memoryStore;
+          }
           const raw = fs.readFileSync(targetPath, "utf-8");
           if (raw) {
             const parsed = JSON.parse(raw);
             Object.assign(current, parsed);
           }
+          memoryStoreStatKey = statKey;
         }
       }
     } catch (e) {
@@ -396,6 +406,12 @@ export function saveStore(store: DbData): void {
         const jsonStr = JSON.stringify(store);
         fs.writeFileSync(tmpPath, jsonStr, "utf-8");
         fs.renameSync(tmpPath, dbPath);
+        try {
+          const st = fs.statSync(dbPath);
+          memoryStoreStatKey = `${dbPath}:${st.mtimeMs}:${st.size}`;
+        } catch {
+          memoryStoreStatKey = "";
+        }
       }
     } catch (e) {
       console.warn("[NativeDB] Could not write to disk:", e);
