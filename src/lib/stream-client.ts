@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { loadStore, memoryDbSync } from "@/db/native-db";
 import { rowToStream, type UserStream } from "@/lib/streams.functions";
 import { getContentPoster } from "@/lib/contentPosters";
+import { getChannelLogo } from "@/lib/turkishChannelLogos";
 import { adminFetch, getAdminToken } from "@/lib/admin-session.client";
 import { customerFetch } from "@/lib/customer-session.client";
 import type { Media } from "@/components/tg/data";
@@ -12,11 +13,19 @@ const prefetchedUrls = new Set<string>();
 const preconnectedHosts = new Set<string>();
 
 export function streamToMedia(stream: UserStream): Media {
-  const verified = getContentPoster(stream.id, stream.title);
+  const isChannelOrRadio = stream.category === "Live TV" || stream.category === "Radio";
+  const resolvedLogo = isChannelOrRadio
+    ? getChannelLogo(stream.title, stream.logoUrl || stream.posterUrl, stream.isForeign)
+    : null;
+  const verified = isChannelOrRadio ? null : getContentPoster(stream.id, stream.title);
   const poster =
+    resolvedLogo ||
     verified?.poster ||
     (stream.posterUrl && !stream.posterUrl.includes("picsum.photos") ? stream.posterUrl : fallbackPoster);
-  const backdrop = verified?.backdrop || stream.backdropUrl || stream.posterUrl || fallbackPoster;
+  const backdrop =
+    verified?.backdrop ||
+    (isChannelOrRadio ? resolvedLogo || stream.backdropUrl || stream.posterUrl : stream.backdropUrl || stream.posterUrl) ||
+    fallbackPoster;
 
   return {
     id: `custom-${stream.id}`,
@@ -43,6 +52,7 @@ export function streamToMedia(stream: UserStream): Media {
     backdrop,
     description: stream.description || `${stream.category}`,
     video: stream.sourceUrl,
+    playbackUrl: stream.remotePlaybackUrl,
     publishedAt: stream.publishedAt,
     subCategory: typeof stream.subCategory === "string" ? stream.subCategory : undefined,
     country: stream.country,

@@ -307,13 +307,10 @@ export const POLICY_DISABLED_MASTER_PROVIDERS = new Set(["iptv", "iptv_org", "du
 
 export class UniversalDiscoveryEngine {
   private providers: DiscoveryProvider[] = [];
-  private logger: Logger;
 
   constructor(
-    logger: Logger = defaultLogger
-  ) {
-    this.logger = logger;
-  }
+    private logger: Logger = defaultLogger
+  ) {}
 
   register(provider: DiscoveryProvider): void {
     if (
@@ -725,25 +722,14 @@ export class CoreStreamAgentCoordinator {
 
 export class CoreStreamOrchestrator {
   private running = false;
-  private discovery: UniversalDiscoveryEngine;
-  private agents: CoreStreamAgentCoordinator;
-  private repository: SourceRepository;
-  private http: SafeHttpClient;
-  private logger: Logger;
 
   constructor(
-    discovery: UniversalDiscoveryEngine,
-    agents: CoreStreamAgentCoordinator,
-    repository: SourceRepository,
-    http: SafeHttpClient,
-    logger: Logger = defaultLogger
-  ) {
-    this.discovery = discovery;
-    this.agents = agents;
-    this.repository = repository;
-    this.http = http;
-    this.logger = logger;
-  }
+    private discovery: UniversalDiscoveryEngine,
+    private agents: CoreStreamAgentCoordinator,
+    private repository: SourceRepository,
+    private http: SafeHttpClient,
+    private logger: Logger = defaultLogger
+  ) {}
 
   async initialize(): Promise<void> {
     await this.repository.initialize();
@@ -821,16 +807,11 @@ export class CoreStreamOrchestrator {
 
 export class CoreStreamScheduler {
   private timer?: ReturnType<typeof setInterval>;
-  private orchestrator: CoreStreamOrchestrator;
-  private logger: Logger;
 
   constructor(
-    orchestrator: CoreStreamOrchestrator,
-    logger: Logger = defaultLogger
-  ) {
-    this.orchestrator = orchestrator;
-    this.logger = logger;
-  }
+    private orchestrator: CoreStreamOrchestrator,
+    private logger: Logger = defaultLogger
+  ) {}
 
   start(intervalMs = 30 * 60 * 1000): void {
     this.stop();

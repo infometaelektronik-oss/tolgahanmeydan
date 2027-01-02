@@ -29,12 +29,7 @@ export type YouTubeResolveResult = {
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
 const PUBLIC_EXTRACTOR_MIRRORS = [
-  "https://pipedapi.kavin.rocks",
-  "https://pipedapi.adminforge.de",
   "https://api.piped.private.coffee",
-  "https://inv.nadeko.net",
-  "https://invidious.nerdvpn.de",
-  "https://yewtu.be",
 ];
 
 type CacheEntry<T> = { value: T; expiresAt: number };
@@ -156,7 +151,7 @@ async function fetchPipedDirectStream(base: string, videoId: string): Promise<{ 
     const endpoint = validatePublicHttpUrl(`${base}/streams/${encodeURIComponent(videoId)}`);
     const res = await fetch(endpoint.toString(), {
       headers: { Accept: "application/json", "User-Agent": "TG-NexoRA-Resolver/1.0" },
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) return null;
     const data: any = await res.json().catch(() => null);

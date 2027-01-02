@@ -39,7 +39,7 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
   const [crawlInputMode, setCrawlInputMode] = useState<"url" | "raw">("url");
   const [crawlUrl, setCrawlUrl] = useState("");
   const [crawlRawText, setCrawlRawText] = useState("");
-  const [crawlCategory, setCrawlCategory] = useState<"Live TV" | "Movies" | "Series" | "Radio">("Movies");
+  const [crawlCategory, setCrawlCategory] = useState<"Live TV" | "Movies" | "Series" | "TV Programs" | "Radio">("Movies");
   const [crawlAutoImport, setCrawlAutoImport] = useState(true);
   const [crawlAiVision, setCrawlAiVision] = useState(true);
   const [crawling, setCrawling] = useState(false);
@@ -368,6 +368,7 @@ export function AutonomousPanel({ onChanged }: { onChanged?: () => void }) {
           {[
             { id: "Movies", label: "Film (Movies)" },
             { id: "Series", label: "Dizi (Series)" },
+            { id: "TV Programs", label: "TV Programı" },
             { id: "Live TV", label: "Canlı TV" },
             { id: "Radio", label: "Radyo" },
           ].map((cat) => (

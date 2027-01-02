@@ -49,7 +49,16 @@ export type AdminOverviewData = {
     radio: number;
     tvPrograms: number;
     documentaries?: number;
+    education?: number;
     episodes?: number;
+  };
+  reconciliation?: {
+    appActiveTotal: number;
+    appAllNonDeleted: number;
+    coreDbTotal: number;
+    coreDbActive: number;
+    coreDbInactive: number;
+    coreDbQuarantined: number;
   };
   categoryBreakdown?: Array<{
     key: string;
@@ -517,8 +526,19 @@ export function OverviewPanel({
               <div>
                 <h3 className="text-sm font-semibold text-white">Kategori Bazlı İçerik Durumu</h3>
                 <p className="text-[11px] text-[#7f89a8]">
-                  Toplam, aktif ve bozuk / karantina sayıları ayrı ayrı ({kpis.epgProgrammes.toLocaleString("tr-TR")} EPG programı
-                  {kpis.epgChannels ? ` · ${kpis.epgChannels} kanal` : ""})
+                  Uygulama aktif (database.json):{" "}
+                  <b className="text-white">{(overview.reconciliation?.appActiveTotal ?? kpis.activeStreams).toLocaleString("tr-TR")}</b>
+                  {overview.reconciliation?.coreDbTotal ? (
+                    <>
+                      {" "}· Yerel motor (core-engine.db):{" "}
+                      <b className="text-slate-200">{overview.reconciliation.coreDbTotal.toLocaleString("tr-TR")}</b>{" "}
+                      ({overview.reconciliation.coreDbActive.toLocaleString("tr-TR")} aktif,{" "}
+                      {overview.reconciliation.coreDbQuarantined.toLocaleString("tr-TR")} karantina,{" "}
+                      {overview.reconciliation.coreDbInactive.toLocaleString("tr-TR")} pasif)
+                    </>
+                  ) : null}
+                  {" "}· {kpis.epgProgrammes.toLocaleString("tr-TR")} EPG programı
+                  {kpis.epgChannels ? ` (${kpis.epgChannels} kanal)` : ""}
                 </p>
               </div>
             </div>
@@ -928,9 +948,11 @@ export function ContentHealthPanel({
 
   const cats = [
     { key: "liveTv", label: "Canlı TV", count: overview.categoryCounts.liveTv, icon: Tv },
-    { key: "series", label: "Diziler", count: overview.categoryCounts.series, icon: Layers },
+    { key: "series", label: "Diziler (Bölüm)", count: overview.categoryCounts.series, icon: Layers },
     { key: "movies", label: "Filmler", count: overview.categoryCounts.movies, icon: Film },
     { key: "tvPrograms", label: "TV Programları", count: overview.categoryCounts.tvPrograms, icon: Sparkles },
+    { key: "documentaries", label: "Belgesel", count: overview.categoryCounts.documentaries ?? 0, icon: Layers },
+    { key: "education", label: "Eğitim / EBA TV", count: overview.categoryCounts.education ?? 0, icon: Sparkles },
     { key: "radio", label: "Radyo", count: overview.categoryCounts.radio, icon: Radio },
   ];
   const maxCount = Math.max(1, ...cats.map((c) => c.count));

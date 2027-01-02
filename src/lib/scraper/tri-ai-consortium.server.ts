@@ -21,6 +21,11 @@ import {
   isNvidiaCoolingDown,
   nvidiaNimChatJson,
 } from "./nvidia-nim.server.ts";
+import {
+  geminiChatJson,
+  isGeminiFallbackConfigured,
+  isGeminiFallbackCoolingDown,
+} from "./gemini-fallback.server.ts";
 
 export const CONSORTIUM_MODELS = {
   nemotron: {
@@ -236,6 +241,32 @@ Sadece JSON döndür:
     }
   }
 
+  if (isGeminiFallbackConfigured() && !isGeminiFallbackCoolingDown().cooling) {
+    const gemRes = await geminiChatJson<ParsedAgentJson>({
+      systemPrompt: "Sen 1. Uzman Ajan (CDN & HLS analiz uzmanısın). Yalnızca geçerli JSON üret.",
+      userPrompt: `Akışı analiz et ve sadece JSON döndür (title, category, type: live_tv|movie|series|radio, quality, country, confidence, reasoning):\nBaşlık: ${stream.title || "Bilinmeyen"}\nURL: ${stream.stream_url}\nKaynak: ${stream.source || "Bilinmiyor"}\nKategori: ${stream.category || "Diğer"}`,
+      maxTokens: 450,
+      timeoutMs: 12000,
+    });
+    const parsed = gemRes?.data;
+    if (parsed) {
+      const finalTitle = parsed.title || stream.title || "Gemini Çözümlendi";
+      const finalQuality = parsed.quality || "1080P";
+      return {
+        agentName: CONSORTIUM_MODELS.nemotron.name,
+        modelId: gemRes.model,
+        title: finalTitle,
+        category: parsed.category || "Diğer",
+        type: normalizeType(parsed.type),
+        quality: finalQuality,
+        country: parsed.country || "TR",
+        confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0.94,
+        reasoning: parsed.reasoning || "Gemini AI yedek CDN ve protokol analizi tamamlandı.",
+        subAgents: defaultSubAgents(finalTitle, finalQuality),
+      };
+    }
+  }
+
   const rule = resolveChannelFromUrl(stream.stream_url, stream.title);
   const title = rule?.title || stream.title || "Bilinmeyen Akış";
   const quality = rule?.quality_tier || "1080P";
@@ -319,6 +350,32 @@ Gerekli alanlar: title, category, type (live_tv|movie|series|radio), quality, co
       }
     } catch (err: any) {
       console.info("[Kimi K3.1 Pro NIM Fallback]:", err?.message || err);
+    }
+  }
+
+  if (isGeminiFallbackConfigured() && !isGeminiFallbackCoolingDown().cooling) {
+    const gemRes = await geminiChatJson<ParsedAgentJson>({
+      systemPrompt: "Sen 2. Uzman Ajan (bölgesel yayıncı ve sinema denetçisisin). Sadece geçerli JSON döndür.",
+      userPrompt: `Şu IPTV/VOD akışını Türkiye yayıncı ve sinema standartlarına göre doğrula ve JSON döndür (title, category, type, quality, country, reasoning):\nURL: ${stream.stream_url}\nBaşlık: ${stream.title || "Bilinmeyen"}\nKaynak: ${stream.source || "Bilinmiyor"}`,
+      maxTokens: 450,
+      timeoutMs: 12000,
+    });
+    const content = gemRes?.data;
+    if (content) {
+      const finalTitle = content.title || stream.title || "Gemini Çözümlendi";
+      const finalCategory = content.category || "Diğer";
+      return {
+        agentName: CONSORTIUM_MODELS.kimi.name,
+        modelId: gemRes.model,
+        title: finalTitle,
+        category: finalCategory,
+        type: normalizeType(content.type),
+        quality: content.quality || "1080P",
+        country: content.country || "TR",
+        confidence: typeof content.confidence === "number" ? content.confidence : 0.93,
+        reasoning: content.reasoning || "Gemini AI yedek bölgesel denetimi tamamlandı.",
+        subAgents: buildSubAgents(finalTitle, finalCategory),
+      };
     }
   }
 
@@ -414,6 +471,32 @@ async function runQwenNimAgent(stream: StreamCandidate): Promise<AgentResult> {
       }
     } catch (err: any) {
       console.info("[Qwen 4 35B NIM Fallback]:", err?.message || err);
+    }
+  }
+
+  if (isGeminiFallbackConfigured() && !isGeminiFallbackCoolingDown().cooling) {
+    const gemRes = await geminiChatJson<ParsedAgentJson>({
+      systemPrompt: "Sen 3. Uzman Ajan (IPTV ve medya akış sınıflandırıcısısın). Başlığı temizle, doğru Türkçe kategori üret, sadece JSON döndür (title, category, type, quality, country, reasoning).",
+      userPrompt: `Başlık: ${stream.title || "Bilinmeyen"}, URL: ${stream.stream_url}, Kaynak: ${stream.source || "Bilinmiyor"}`,
+      maxTokens: 420,
+      timeoutMs: 12000,
+    });
+    const content = gemRes?.data;
+    if (content) {
+      const finalTitle = content.title || stream.title || "Gemini Çözümlendi";
+      const finalCategory = content.category || "Diğer";
+      return {
+        agentName: CONSORTIUM_MODELS.qwen.name,
+        modelId: gemRes.model,
+        title: finalTitle,
+        category: finalCategory,
+        type: normalizeType(content.type),
+        quality: content.quality || "1080P",
+        country: content.country || "TR",
+        confidence: typeof content.confidence === "number" ? content.confidence : 0.92,
+        reasoning: content.reasoning || "Gemini AI yedek taksonomi ve semantik temizleme uygulandı.",
+        subAgents: buildSubAgents(finalTitle, finalCategory),
+      };
     }
   }
 
@@ -844,6 +927,7 @@ export async function runFullSystemConsortiumAudit(options: { repair?: boolean }
   healthScore = Math.max(45, Math.min(100, healthScore));
 
   const nvidiaConfigured = isNvidiaConfigured();
+  const anyAiConfigured = nvidiaConfigured || isGeminiFallbackConfigured();
 
   const masterAgents: ConsortiumMasterAgentAudit[] = [
     {
@@ -852,9 +936,9 @@ export async function runFullSystemConsortiumAudit(options: { repair?: boolean }
       modelId: CONSORTIUM_MODELS.nemotron.modelId,
       role: "Keşif Motoru, CDN/HLS Analizi & Dizi Bölüm Takibi (NVIDIA NIM)",
       status: "active",
-      apiConfigured: nvidiaConfigured,
-      score: nvidiaConfigured ? 98 : 91,
-      summary: `NVIDIA NIM üzerinden ${diagnostics.activeDiscoveryQueries} aktif keşif hedefini ve ${diagnostics.vodSeries} dizi bölümünü denetliyor.`,
+      apiConfigured: anyAiConfigured,
+      score: anyAiConfigured ? 98 : 91,
+      summary: `${nvidiaConfigured ? "NVIDIA NIM" : isGeminiFallbackConfigured() ? "Gemini AI (Yedek)" : "Yerel Kural Motoru"} üzerinden ${diagnostics.activeDiscoveryQueries} aktif keşif hedefini ve ${diagnostics.vodSeries} dizi bölümünü denetliyor.`,
       subAgents: [
         {
           id: "nem_search",

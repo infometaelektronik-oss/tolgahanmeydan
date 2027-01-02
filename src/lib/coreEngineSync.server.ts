@@ -60,16 +60,33 @@ export interface CoreEngineSyncResponse {
 
 export const CORE_ENGINE_LAST_SERVER_TIME_KEY = "core_engine_last_server_time";
 
+export function normalizeCoreEngineBaseUrl(rawUrl?: string | null): string {
+  const trimmed = String(rawUrl || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.origin;
+  } catch {
+    return trimmed.replace(/\/console(?:\/.*)?$/i, "").replace(/\/+$/, "");
+  }
+}
+
 export function getCoreEngineRemoteConfig() {
-  const baseUrl = (process.env.CORE_ENGINE_BASE_URL || "").trim().replace(/\/+$/, "");
-  const apiKey = (process.env.CORE_ENGINE_API_KEY || "").trim();
+  const baseUrl = normalizeCoreEngineBaseUrl(
+    process.env.CORE_STREAM_BASE_URL || process.env.CORE_ENGINE_BASE_URL
+  );
+  const apiKey = (
+    process.env.CORE_STREAM_API_KEY ||
+    process.env.CORE_ENGINE_API_KEY ||
+    ""
+  ).trim();
   return { baseUrl, apiKey, configured: Boolean(baseUrl) };
 }
 
 function getRequiredConfig() {
   const { baseUrl, apiKey } = getCoreEngineRemoteConfig();
   if (!baseUrl) {
-    throw new Error("CORE_ENGINE_BASE_URL ortam değişkeni ayarlı değil.");
+    throw new Error("CORE_STREAM_BASE_URL / CORE_ENGINE_BASE_URL ortam değişkeni ayarlı değil.");
   }
   return { baseUrl, apiKey };
 }
@@ -229,11 +246,16 @@ export function upsertCoreEngineStreams(items: CoreEngineStream[]): UpsertCoreEn
   const store = loadStore(true);
   if (!Array.isArray(store.user_streams)) store.user_streams = [];
   const byId = new Map<string, any>();
+  const byUrl = new Map<string, any>();
   for (const row of store.user_streams) {
     if (row?.id) byId.set(String(row.id), row);
+    const u = String(row?.source_url || "").trim().toLowerCase();
+    if (u && !byUrl.has(u)) byUrl.set(u, row);
   }
 
-  const engineBaseUrl = (process.env.CORE_ENGINE_BASE_URL || "").trim().replace(/\/+$/, "");
+  const engineBaseUrl = normalizeCoreEngineBaseUrl(
+    process.env.CORE_STREAM_BASE_URL || process.env.CORE_ENGINE_BASE_URL
+  );
   let inserted = 0;
   let updated = 0;
   let deactivated = 0;
@@ -296,7 +318,8 @@ export function upsertCoreEngineStreams(items: CoreEngineStream[]): UpsertCoreEn
       bitrate_kbps: item.bitrate_kbps ?? null,
       country: foreign ? item.geo_country || "Uluslararası" : "Türkiye",
       is_foreign: foreign,
-      source: item.source || "core-stream-engine-remote",
+      source: item.source || "remote_core",
+      engine_source: "remote_core",
       source_website: item.source_website || null,
       failover_group: item.failover_group || null,
       custom_headers: item.custom_headers || {},
@@ -310,12 +333,46 @@ export function upsertCoreEngineStreams(items: CoreEngineStream[]): UpsertCoreEn
       deleted_at: null,
     };
 
+    const urlKey = String(item.stream_url || "").trim().toLowerCase();
+    const existingByUrl = urlKey ? byUrl.get(urlKey) : undefined;
+
     if (existing) {
-      Object.assign(existing, mapped);
+      // Never resurrect deleted streams
+      if (existing.deleted_at) continue;
+      // Preserve curated fields when manually locked — only refresh stream URLs/health metadata
+      if (existing.manual_lock) {
+        existing.remote_playback_url = mapped.remote_playback_url || existing.remote_playback_url || null;
+        if (mapped.source_website && !existing.source_website) existing.source_website = mapped.source_website;
+        existing.status = mapped.status;
+        existing.is_active = mapped.is_active;
+        existing.last_checked_at = mapped.last_checked_at;
+        existing.updated_at = mapped.updated_at;
+      } else {
+        // Keep existing curated Belgesel/Eğitim/TV Programs categories & existing posters/logos
+        const keepCuratedCat =
+          ["Belgesel", "Eğitim", "TV Programs"].includes(String(existing.category || "")) ||
+          ["Belgesel", "Yabancı Belgesel", "Eğitim"].includes(String(existing.sub_category || ""));
+        Object.assign(existing, {
+          ...mapped,
+          category: keepCuratedCat ? existing.category : mapped.category,
+          sub_category: keepCuratedCat ? existing.sub_category : mapped.sub_category,
+          poster_url: mapped.poster_url || existing.poster_url || null,
+          logo_url: mapped.logo_url || existing.logo_url || null,
+          backdrop_url: mapped.backdrop_url || existing.backdrop_url || null,
+          referer: existing.referer || mapped.source_website || null,
+        });
+      }
+      updated++;
+    } else if (existingByUrl && existingByUrl.engine_source === "embedded_engine" && !existingByUrl.deleted_at) {
+      // Avoid duplicating an URL already managed by the embedded engine; enrich remote playback fallback only
+      if (!existingByUrl.remote_playback_url && mapped.remote_playback_url) {
+        existingByUrl.remote_playback_url = mapped.remote_playback_url;
+      }
       updated++;
     } else {
       store.user_streams.push(mapped);
       byId.set(item.id, mapped);
+      if (urlKey) byUrl.set(urlKey, mapped);
       inserted++;
     }
 

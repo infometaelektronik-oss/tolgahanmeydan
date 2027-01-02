@@ -29,6 +29,14 @@ import {
   nvidiaNimChatJson,
   refreshNvidiaModelsInBackground,
 } from "./nvidia-nim.server.ts";
+import {
+  CURATED_GEMINI_MODELS,
+  GEMINI_PRIMARY_MODEL,
+  geminiChatJson,
+  getGeminiFallbackBudget,
+  getGeminiFallbackKey,
+  isGeminiFallbackCoolingDown,
+} from "./gemini-fallback.server.ts";
 
 export { getActiveNvidiaModels, refreshNvidiaModelsInBackground };
 
@@ -46,7 +54,7 @@ export type AiRoleId =
   | "playlist_surgeon"
   | "quality_shield";
 
-export type AiProviderId = "nvidia" | "local_heuristic";
+export type AiProviderId = "nvidia" | "gemini" | "local_heuristic";
 
 export interface AiRoleConfig {
   roleId: AiRoleId;
@@ -163,6 +171,11 @@ export const PROVIDER_CATALOG: Record<
     label: "NVIDIA NIM (40 İstek/dk)",
     envVarName: "NVIDIA_API_KEY",
     models: CURATED_NVIDIA_MODELS,
+  },
+  gemini: {
+    label: "Gemini AI Yedek (Sunucu)",
+    envVarName: "GEMINI_API_KEY",
+    models: CURATED_GEMINI_MODELS,
   },
   local_heuristic: {
     label: "Yerel Kural Motoru (Yedek)",
@@ -284,11 +297,13 @@ export const DEFAULT_ROLE_CONFIGS: Record<AiRoleId, AiRoleConfig> = {
 
 function getEnvKeyForProvider(provider: AiProviderId): string | null {
   if (provider === "nvidia") return getNvidiaApiKey();
+  if (provider === "gemini") return getGeminiFallbackKey();
   return "built-in";
 }
 
 function isProviderCoolingDown(provider: AiProviderId): { cooling: boolean; remainingSec: number; lastError: string | null } {
   if (provider === "nvidia") return isNvidiaCoolingDown();
+  if (provider === "gemini") return isGeminiFallbackCoolingDown();
   return { cooling: false, remainingSec: 0, lastError: null };
 }
 
@@ -327,7 +342,7 @@ function ensureRoleStatsLoaded(): Record<AiRoleId, AiRoleRuntimeStat> {
         if (parsed[roleId]) {
           const rawProv = String(parsed[roleId]?.lastProvider || "");
           const safeProv: AiProviderId | null =
-            rawProv === "nvidia" || rawProv === "local_heuristic" ? rawProv : null;
+            rawProv === "nvidia" || rawProv === "gemini" || rawProv === "local_heuristic" ? rawProv : null;
           base[roleId] = {
             ...base[roleId],
             ...parsed[roleId],
@@ -391,14 +406,21 @@ export function getAiRoleConfigs(): Record<AiRoleId, AiRoleConfig> {
       for (const roleId of Object.keys(result) as AiRoleId[]) {
         const override = parsed[roleId];
         if (!override) continue;
-        // Force any legacy non-NVIDIA provider override straight to NVIDIA NIM
         const prov: AiProviderId =
-          override.primaryProvider === "local_heuristic" ? "local_heuristic" : "nvidia";
+          override.primaryProvider === "local_heuristic"
+            ? "local_heuristic"
+            : override.primaryProvider === "gemini"
+            ? "gemini"
+            : "nvidia";
         const model =
           override.primaryProvider === "nvidia" &&
           typeof override.primaryModel === "string" &&
           override.primaryModel.trim().length > 0
             ? override.primaryModel.trim()
+            : prov === "gemini"
+            ? typeof override.primaryModel === "string" && override.primaryModel.startsWith("gemini-")
+              ? override.primaryModel.trim()
+              : GEMINI_PRIMARY_MODEL
             : prov === "local_heuristic"
             ? PROVIDER_CATALOG.local_heuristic.models[0].id
             : result[roleId].primaryModel;
@@ -407,7 +429,12 @@ export function getAiRoleConfigs(): Record<AiRoleId, AiRoleConfig> {
           ...result[roleId],
           primaryProvider: prov,
           primaryModel: model,
-          fallbackChain: prov === "local_heuristic" ? ["local_heuristic"] : ["nvidia", "local_heuristic"],
+          fallbackChain:
+            prov === "local_heuristic"
+              ? ["local_heuristic"]
+              : prov === "gemini"
+              ? ["gemini", "nvidia", "local_heuristic"]
+              : ["nvidia", "gemini", "local_heuristic"],
           enabled: typeof override.enabled === "boolean" ? override.enabled : result[roleId].enabled,
         };
       }
@@ -460,6 +487,7 @@ export function saveAiRoleConfig(
 export function getProviderAvailabilityList(): ProviderAvailability[] {
   refreshNvidiaModelsInBackground();
   const budget = getNvidiaRateBudget();
+  const geminiBudget = getGeminiFallbackBudget();
   return (Object.keys(PROVIDER_CATALOG) as AiProviderId[]).map((provider) => {
     const meta = PROVIDER_CATALOG[provider];
     const configured = Boolean(getEnvKeyForProvider(provider));
@@ -473,8 +501,18 @@ export function getProviderAvailabilityList(): ProviderAvailability[] {
       cooldownRemainingSec: cd.remainingSec,
       lastError: cd.lastError,
       availableModels: provider === "nvidia" ? getActiveNvidiaModels() : meta.models,
-      rateLimitPerMin: provider === "nvidia" ? budget.limitPerMin : undefined,
-      remainingThisMin: provider === "nvidia" ? budget.remainingThisMin : undefined,
+      rateLimitPerMin:
+        provider === "nvidia"
+          ? budget.limitPerMin
+          : provider === "gemini"
+          ? geminiBudget.limitPerMin
+          : undefined,
+      remainingThisMin:
+        provider === "nvidia"
+          ? budget.remainingThisMin
+          : provider === "gemini"
+          ? geminiBudget.remainingThisMin
+          : undefined,
     };
   });
 }
@@ -485,6 +523,9 @@ export function getParallelAiWorkerSlots(): Array<{ provider: AiProviderId; mode
     return getActiveNvidiaModels()
       .slice(0, 16)
       .map((m) => ({ provider: "nvidia" as const, model: m.id }));
+  }
+  if (getEnvKeyForProvider("gemini") && !isProviderCoolingDown("gemini").cooling) {
+    return CURATED_GEMINI_MODELS.map((m) => ({ provider: "gemini" as const, model: m.id }));
   }
   return [
     {
@@ -544,7 +585,8 @@ export async function runRoleStructuredTask<T>(
     ? `[AJAN SKILL DOSYASI: ${skill.fileName}]\n${skill.rules}\n\n[GÖREV TALİMATI]\n${systemPrompt}`
     : systemPrompt;
 
-  if (getEnvKeyForProvider("nvidia") && roleCfg.primaryProvider !== "local_heuristic") {
+  const tryNvidia = roleCfg.primaryProvider !== "local_heuristic" && roleCfg.primaryProvider !== "gemini";
+  if (tryNvidia && getEnvKeyForProvider("nvidia") && !isProviderCoolingDown("nvidia").cooling) {
     const res = await nvidiaNimChatJson<T>({
       model: targetModel,
       systemPrompt: governedSystemPrompt,
@@ -554,6 +596,26 @@ export async function runRoleStructuredTask<T>(
     if (res) {
       recordAiRoleExecution(roleId, "nvidia", res.model, "neutral");
       return { data: res.data, provider: "nvidia", model: res.model };
+    }
+  }
+
+  // Seamless fallback to TG NexoRA TV's Gemini AI when NVIDIA NIM is unconfigured or unavailable (401/403/429)
+  if (roleCfg.primaryProvider !== "local_heuristic" && getEnvKeyForProvider("gemini") && !isProviderCoolingDown("gemini").cooling) {
+    const gemModel =
+      preferredOverride?.provider === "gemini" && preferredOverride.model
+        ? preferredOverride.model
+        : roleCfg.primaryProvider === "gemini" && roleCfg.primaryModel.startsWith("gemini-")
+        ? roleCfg.primaryModel
+        : GEMINI_PRIMARY_MODEL;
+    const gemRes = await geminiChatJson<T>({
+      model: gemModel,
+      systemPrompt: governedSystemPrompt,
+      userPrompt,
+      timeoutMs: 11_000,
+    });
+    if (gemRes) {
+      recordAiRoleExecution(roleId, "gemini", gemRes.model, "neutral");
+      return { data: gemRes.data, provider: "gemini", model: gemRes.model };
     }
   }
 

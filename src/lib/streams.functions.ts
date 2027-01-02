@@ -39,6 +39,7 @@ export type UserStream = {
   imdbRating?: number;
   castList?: string[];
   quarantineReason?: string;
+  remotePlaybackUrl?: string;
 };
 
 
@@ -113,6 +114,7 @@ export type Row = {
   imdb_rating?: number | string | null;
   cast_list?: string[] | null;
   quarantine_reason?: string | null;
+  remote_playback_url?: string | null;
 };
 
 export function rowToStream(row: Row): UserStream {
@@ -149,6 +151,7 @@ export function rowToStream(row: Row): UserStream {
     releaseYear: row.release_year ?? undefined,
     imdbRating: row.imdb_rating != null ? Number(row.imdb_rating) : undefined,
     castList: row.cast_list ?? undefined,
+    remotePlaybackUrl: row.remote_playback_url || undefined,
   };
 }
 

@@ -5,8 +5,10 @@ import { TG_CHANNELS, type TGChannelId, type TGChannelInfo } from "./tg-tv-chann
 export { TG_CHANNELS, type TGChannelId, type TGChannelInfo };
 
 export function getTGTVLogo(channelId?: string | null): string {
-  if (!channelId) return "/assets/tgtv-logos/tgtv-genel-orig.png";
+  const tgTvBrandLogo = "/assets/tgtv-logos/tgtv-genel-orig.png";
+  if (!channelId) return tgTvBrandLogo;
   const id = channelId.toLowerCase();
+  if (id === "tgtv-hd") return tgTvBrandLogo;
   if (id.includes("sinema2") || id.includes("yerli-sinema")) return "/assets/tgtv-logos/tgtv-yerli-sinema-orig.png";
   if (id.includes("yesilcam") || id.includes("yeşilçam")) return "/assets/tgtv-logos/tgtv-yesilcam-orig.png";
   if (id.includes("sinema")) return "/assets/tgtv-logos/tgtv-sinema-orig.png";
@@ -22,7 +24,7 @@ export function getTGTVLogo(channelId?: string | null): string {
   if (id.includes("yasam") || id.includes("yaşam")) return "/assets/tgtv-logos/tgtv-yasam-orig.png";
   if (id.includes("yemek")) return "/assets/tgtv-logos/tgtv-yemek-orig.png";
   if (id.includes("oyun")) return "/assets/tgtv-logos/tgtv-oyun-orig.png";
-  return "/assets/tgtv-logos/tgtv-genel-orig.png";
+  return tgTvBrandLogo;
 }
 
 export const TG_CHANNEL_ANIMATIONS: Record<TGChannelId, string> = {

@@ -10,6 +10,7 @@ const CATS: { v: StreamCategory; l: string }[] = [
   { v: "Live TV", l: "Canlı TV" },
   { v: "Series", l: "Dizi" },
   { v: "Movies", l: "Film" },
+  { v: "TV Programs", l: "TV Programı" },
   { v: "Radio", l: "Radyo" },
 ];
 const PAGE = 60;
@@ -156,8 +157,20 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
       setCategory("Live TV"); setOrigin("foreign"); setSub(""); setStatus("active");
     } else if (presetKey === "movies") {
       setCategory("Movies"); setOrigin("all"); setSub(""); setStatus("active");
+    } else if (presetKey === "movies-yesilcam") {
+      setCategory("Movies"); setOrigin("local"); setSub("Yeşilçam Klasikleri"); setStatus("active");
+    } else if (presetKey === "movies-doc") {
+      setCategory("Movies"); setOrigin("all"); setSub("Belgesel"); setStatus("active");
+    } else if (presetKey === "movies-edu") {
+      setCategory("Movies"); setOrigin("all"); setSub("Eğitim"); setStatus("active");
     } else if (presetKey === "series") {
       setCategory("Series"); setOrigin("all"); setSub(""); setStatus("active");
+    } else if (presetKey === "tvprograms") {
+      setCategory("TV Programs"); setOrigin("all"); setSub(""); setStatus("active");
+    } else if (presetKey === "radio-local") {
+      setCategory("Radio"); setOrigin("local"); setSub("Yerli Radyo"); setStatus("active");
+    } else if (presetKey === "radio-foreign") {
+      setCategory("Radio"); setOrigin("foreign"); setSub("Yabancı Radyo"); setStatus("active");
     } else if (presetKey === "radio") {
       setCategory("Radio"); setOrigin("all"); setSub(""); setStatus("active");
     } else if (presetKey === "quarantine") {
@@ -214,7 +227,7 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
           <div>
             <h3 className="text-base font-semibold text-white">İçerik Yöneticisi &amp; Kategori Ağacı</h3>
             <p className="text-xs text-slate-400">
-              Türk kanalları (Ulusal, Spor, Belgesel, EBA TV, Çocuk) ve yabancı kanallar (4.248+ yayın) ayrı gruplarda korunur.
+              Canlı TV, Dizi, Film, Belgesel, Eğitim, TV Programları ve Yerli/Yabancı Radyo kategorilerini tek ekrandan yönetin.
             </p>
           </div>
           <button
@@ -234,10 +247,15 @@ export function ContentManagerPanel({ onPick }: { onPick: (m: Media) => void }) 
             { id: "tr-sports", label: "Türk Spor" },
             { id: "tr-doc", label: "Türk Belgesel" },
             { id: "tr-eba", label: "Eğitim / EBA TV" },
-            { id: "foreign-tv", label: "Yabancı TV (Korunan)" },
+            { id: "foreign-tv", label: "Yabancı TV" },
             { id: "movies", label: "Film" },
+            { id: "movies-yesilcam", label: "Yeşilçam" },
+            { id: "movies-doc", label: "Film Belgesel" },
+            { id: "movies-edu", label: "Eğitim" },
             { id: "series", label: "Dizi" },
-            { id: "radio", label: "Radyo" },
+            { id: "tvprograms", label: "TV Programları" },
+            { id: "radio-local", label: "Yerli Radyo" },
+            { id: "radio-foreign", label: "Yabancı Radyo" },
             { id: "quarantine", label: "Karantina" },
           ].map((p) => (
             <button

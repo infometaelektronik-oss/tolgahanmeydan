@@ -23,13 +23,14 @@ type Props = {
   onChanged: () => void;
 };
 
-type MainTab = "Tümü" | "Live TV" | "Movies" | "Series" | "Radio";
+type MainTab = "Tümü" | "Live TV" | "Movies" | "Series" | "TV Programs" | "Radio";
 
 const MAIN_TABS: { id: MainTab; label: string; icon: any; color: string }[] = [
   { id: "Tümü", label: "Tüm İçerikler", icon: Layers, color: "text-white" },
   { id: "Live TV", label: "Canlı TV", icon: Tv, color: "text-emerald-400" },
   { id: "Movies", label: "Filmler (Sinema)", icon: Film, color: "text-amber-400" },
   { id: "Series", label: "Diziler", icon: Clapperboard, color: "text-purple-400" },
+  { id: "TV Programs", label: "TV Programları", icon: Layers, color: "text-fuchsia-400" },
   { id: "Radio", label: "Radyolar", icon: Radio, color: "text-cyan-400" },
 ];
 
@@ -54,10 +55,19 @@ const MOVIE_SUB_CATEGORIES = [
   "Yerli Sinema",
   "Yeşilçam Klasikleri",
   "Yabancı Sinema",
-  "Komedi",
-  "Aksiyon",
-  "Dram",
-  "Bilim Kurgu",
+  "Klasik Yabancı Sinema",
+  "Belgesel",
+  "Yabancı Belgesel",
+  "Eğitim",
+  "Netflix",
+  "Max / HBO",
+  "Disney+",
+  "Prime Video",
+  "Tabii TV",
+  "BluTV",
+  "Gain",
+  "TOD / beIN",
+  "Exxen",
 ];
 
 const SERIES_SUB_CATEGORIES = [
@@ -68,16 +78,33 @@ const SERIES_SUB_CATEGORIES = [
   "ATV",
   "TRT 1",
   "NOW",
+  "TV8",
+  "Ulusal TV",
   "Efsaneler",
+  "Netflix",
+  "Max / HBO",
+  "Disney+",
+  "Prime Video",
+  "Tabii TV",
+  "BluTV",
+  "Gain",
+  "TOD / beIN",
+  "PuhuTV",
   "Yabancı Dizi",
+];
+
+const TV_PROGRAM_SUB_CATEGORIES = [
+  "Tümü",
+  "Haberler",
+  "Komedi TV Programları",
+  "Yarışma & Reality",
+  "Gündüz & Talk Show",
 ];
 
 const RADIO_SUB_CATEGORIES = [
   "Tümü",
-  "Ulusal Radyo",
-  "Pop Müzik",
-  "Slow Müzik",
-  "Haber / Spor",
+  "Yerli Radyo",
+  "Yabancı Radyo",
 ];
 
 const FALLBACK_POSTER = "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png";
@@ -112,6 +139,7 @@ export function CardManager({ streams, onChanged }: Props) {
         body: JSON.stringify({
           q: q.trim() || undefined,
           category: mainTab !== "Tümü" ? mainTab : undefined,
+          subCategory: subFilter !== "Tümü" ? subFilter : undefined,
           country: countryFilter !== "Tümü" ? countryFilter : undefined,
           offset: 0,
           limit: 250,
@@ -125,23 +153,24 @@ export function CardManager({ streams, onChanged }: Props) {
       // Fallback to props streams
     }
     if (streams) setLocal(streams);
-  }, [q, mainTab, countryFilter, streams]);
+  }, [q, mainTab, subFilter, countryFilter, streams]);
 
   useEffect(() => {
-    if (streams && streams.length > 0 && !q && mainTab === "Tümü" && countryFilter === "Tümü") {
+    if (streams && streams.length > 0 && !q && mainTab === "Tümü" && subFilter === "Tümü" && countryFilter === "Tümü") {
       setLocal(streams);
     } else {
       const t = setTimeout(reloadFromServer, 200);
       return () => clearTimeout(t);
     }
-  }, [streams, q, mainTab, countryFilter, reloadFromServer]);
+  }, [streams, q, mainTab, subFilter, countryFilter, reloadFromServer]);
 
   const counts = useMemo(() => {
-    const c = { Tümü: local.length, "Live TV": 0, Movies: 0, Series: 0, Radio: 0 };
+    const c = { Tümü: local.length, "Live TV": 0, Movies: 0, Series: 0, "TV Programs": 0, Radio: 0 };
     local.forEach((s) => {
       if (s.category === "Live TV") c["Live TV"]++;
       else if (s.category === "Movies") c.Movies++;
       else if (s.category === "Series") c.Series++;
+      else if (s.category === "TV Programs") c["TV Programs"]++;
       else if (s.category === "Radio") c.Radio++;
     });
     return c;
@@ -151,6 +180,7 @@ export function CardManager({ streams, onChanged }: Props) {
     if (mainTab === "Live TV") return TV_SUB_CATEGORIES;
     if (mainTab === "Movies") return MOVIE_SUB_CATEGORIES;
     if (mainTab === "Series") return SERIES_SUB_CATEGORIES;
+    if (mainTab === "TV Programs") return TV_PROGRAM_SUB_CATEGORIES;
     if (mainTab === "Radio") return RADIO_SUB_CATEGORIES;
     return [];
   }, [mainTab]);

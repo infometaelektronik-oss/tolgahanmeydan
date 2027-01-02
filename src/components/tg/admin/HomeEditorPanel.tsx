@@ -15,6 +15,7 @@ const CATS = [
   { v: "Live TV", l: "Canlı TV" },
   { v: "Series", l: "Dizi" },
   { v: "Movies", l: "Film" },
+  { v: "TV Programs", l: "TV Programı" },
   { v: "Radio", l: "Radyo" },
 ];
 

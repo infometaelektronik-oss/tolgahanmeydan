@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Mic, MicOff, Search } from "lucide-react";
-import { GENRES, type Media } from "./data";
+import { type Media } from "./data";
 import { streamToMedia } from "@/lib/stream-client";
 import type { UserStream } from "@/lib/streams.functions";
 import { PosterCard } from "./PosterCard";
@@ -37,6 +37,33 @@ function getSpeechCtor(): (new () => SpeechRec) | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
+const SEARCH_FILTERS = [
+  "Tümü",
+  "Dizi",
+  "Film",
+  "TV Programı",
+  "Belgesel",
+  "Eğitim",
+  "Radyo",
+  "Netflix",
+  "Disney+",
+  "Prime Video",
+  "Max / HBO",
+  "BluTV",
+  "Tabii TV",
+  "Gain",
+  "PuhuTV",
+  "TOD / beIN",
+  "Exxen",
+  "Kanal D",
+  "Show TV",
+  "ATV",
+  "Star TV",
+  "TRT 1",
+  "NOW",
+  "TV8",
+] as const;
+
 export function SearchView({
   focusedKey,
   registerRef,
@@ -47,10 +74,21 @@ export function SearchView({
   genre,
   setGenre,
 }: Props) {
-  const all = useMemo(() => streams.map(streamToMedia), [streams]);
+  // Canlı TV kanalları Arama motorundan tamamen hariç tutulur
+  const all = useMemo(
+    () =>
+      streams
+        .filter((s) => s.category !== "Live TV")
+        .map(streamToMedia)
+        .filter((m) => m.genre !== "Canlı TV" && !m.isLive),
+    [streams],
+  );
+
+  const activeFilter = SEARCH_FILTERS.includes(genre as (typeof SEARCH_FILTERS)[number]) ? genre : "Tümü";
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const gLower = genre.toLowerCase();
+    const gLower = activeFilter.toLowerCase();
     return all.filter((m) => {
       const hay = [
         m.title,
@@ -62,23 +100,26 @@ export function SearchView({
       ]
         .join(" ")
         .toLowerCase();
+      const platHay = `${m.subCategory || ""} ${m.channelGroup || ""} ${m.genre || ""}`.toLowerCase();
       const matchesQ = !q || hay.includes(q);
       const matchesG =
-        genre === "Tümü" ||
-        m.genre.toLowerCase() === gLower ||
-        m.genres.some((g) => g.toLowerCase().includes(gLower)) ||
-        (m.subCategory || "").toLowerCase().includes(gLower) ||
-        (m.description || "").toLowerCase().includes(gLower) ||
-        (gLower === "eğitim" &&
-          /\beba\b|e[gğ]itim|trt\s*eba|akademi|bilim|satran[çc]/i.test(hay)) ||
-        (gLower === "canlı tv" && (m.genre === "Canlı TV" || Boolean(m.isLive))) ||
-        (gLower === "radyo" && (m.genre === "Radyo" || /radyo|fm\b/i.test(m.genre))) ||
-        (gLower === "tv programı" &&
-          (m.genre === "TV Programları" ||
-            /program|yarışma|belgesel|müge|masterchef|survivor/i.test(hay)));
+        activeFilter === "Tümü" ||
+        (gLower === "film" && (m.genre === "Film" || m.genre === "Filmler")) ||
+        (gLower === "dizi" && (m.genre === "Dizi" || m.genre === "Diziler")) ||
+        (gLower === "tv programı" && m.genre === "TV Programları") ||
+        (gLower === "belgesel" && /belgesel/i.test(platHay)) ||
+        (gLower === "eğitim" && /e[gğ]itim/i.test(platHay)) ||
+        (gLower === "radyo" && (m.genre === "Radyo" || /radyo/i.test(platHay))) ||
+        (gLower === "max / hbo" && /hbo|max\s*\/\s*hbo/i.test(platHay)) ||
+        (gLower === "tod / bein" && /\btod\b|bein/i.test(platHay)) ||
+        (gLower === "now" && /\bnow\b|\bfox\b/i.test(platHay)) ||
+        (gLower === "prime video" && /prime\s*video|amazon/i.test(platHay)) ||
+        (gLower === "tabii tv" && /tabii/i.test(platHay)) ||
+        (gLower === "puhutv" && /puhu/i.test(platHay)) ||
+        platHay.includes(gLower);
       return matchesQ && matchesG;
     });
-  }, [all, query, genre]);
+  }, [all, query, activeFilter]);
 
   const [virtualQ, setVirtualQ] = useState(query);
   const [listening, setListening] = useState(false);
@@ -88,7 +129,7 @@ export function SearchView({
 
   useEffect(() => {
     setShown(60);
-  }, [query, genre]);
+  }, [query, activeFilter]);
 
   const toggleVoice = () => {
     const Ctor = getSpeechCtor();
@@ -137,7 +178,7 @@ export function SearchView({
                 </span>
               </div>
               <p className="mt-1 text-xs text-white/70 sm:text-sm">
-                Tüm yerli diziler, filmler, canlı kanallar ve radyo istasyonları arasında anında veya sesli arama yapın.
+                Dizi, film, TV programı, belgesel, eğitim ve radyo içeriklerini platform ve kategoriye göre arayın.
               </p>
             </div>
           </div>
@@ -161,7 +202,7 @@ export function SearchView({
                 setQuery(e.target.value);
                 setVirtualQ(e.target.value);
               }}
-              placeholder="Dizi, film, kanal veya tür ara… (örn: Kurtlar Vadisi, GORA, TRT, Komedi)"
+              placeholder="Dizi, film, platform veya program ara… (örn: Behzat Ç., GORA, Netflix, BluTV)"
               className="w-full bg-transparent text-lg md:text-xl font-semibold text-white placeholder:text-white/40 outline-none"
             />
             {speechSupported && (
@@ -186,11 +227,11 @@ export function SearchView({
         </div>
       </div>
 
-      {/* Genre filter */}
-      <div className="mb-8 flex flex-wrap gap-3">
-        {GENRES.map((g, i) => {
+      {/* Category & Platform filter */}
+      <div className="mb-8 flex flex-wrap gap-2.5">
+        {SEARCH_FILTERS.map((g, i) => {
           const isFocused = focusedKey === `genre-${i}`;
-          const isActive = genre === g;
+          const isActive = activeFilter === g;
           return (
             <button
               key={g}
@@ -198,12 +239,12 @@ export function SearchView({
               data-focus-key={`genre-${i}`}
               tabIndex={-1}
               onClick={() => setGenre(g)}
-              className={`rounded-full px-5 py-2.5 text-sm font-bold uppercase tracking-wider outline-none transition-all duration-150 ${
+              className={`rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wider outline-none transition-all duration-150 ${
                 isFocused
                   ? "neon-ring scale-105 bg-purple-600 text-white"
                   : isActive
-                    ? "bg-purple-500/30 text-purple-100 ring-1 ring-purple-400/50"
-                    : "bg-white/5 text-white/60 hover:text-white"
+                    ? "bg-emerald-500/30 text-emerald-100 ring-1 ring-emerald-400/60"
+                    : "bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
               }`}
             >
               {g}
@@ -212,13 +253,64 @@ export function SearchView({
         })}
       </div>
 
-      {/* Result grid */}
+      {/* Grouped sections when "Tümü" is selected, or filtered grid */}
       {results.length === 0 ? (
         <div className="rounded-3xl border border-white/10 bg-white/5 p-16 text-center">
           <div className="text-2xl font-black text-white">Sonuç bulunamadı</div>
           <div className="mt-2 text-white/60">
             "{virtualQ || query}" için "{genre}" türünde eşleşme yok.
           </div>
+        </div>
+      ) : activeFilter === "Tümü" ? (
+        <div className="space-y-10">
+          {([
+            { id: "dizi", label: "Diziler", target: "Dizi", test: (m: Media) => m.genre === "Dizi" || m.genre === "Diziler" },
+            { id: "film", label: "Filmler", target: "Film", test: (m: Media) => (m.genre === "Film" || m.genre === "Filmler") && !/belgesel|e[gğ]itim/i.test(`${m.subCategory || ""} ${m.channelGroup || ""}`) },
+            { id: "tvprog", label: "TV Programları", target: "TV Programı", test: (m: Media) => m.genre === "TV Programları" },
+            { id: "belgesel", label: "Belgesel", target: "Belgesel", test: (m: Media) => /belgesel/i.test(`${m.subCategory || ""} ${m.channelGroup || ""} ${m.genre || ""}`) },
+            { id: "egitim", label: "Eğitim", target: "Eğitim", test: (m: Media) => /e[gğ]itim/i.test(`${m.subCategory || ""} ${m.channelGroup || ""} ${m.genre || ""}`) },
+            { id: "radyo", label: "Radyo", target: "Radyo", test: (m: Media) => m.genre === "Radyo" || /radyo/i.test(`${m.subCategory || ""} ${m.channelGroup || ""}`) },
+          ] as const).map((sec) => {
+            const secItems = results.filter(sec.test);
+            if (secItems.length === 0) return null;
+            const preview = secItems.slice(0, 12);
+            return (
+              <section key={sec.id} className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="h-6 w-1.5 rounded-full bg-gradient-to-b from-emerald-400 to-teal-600" />
+                    <h2 className="text-lg font-black tracking-tight text-white md:text-xl">
+                      {sec.label}
+                    </h2>
+                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-black text-emerald-300">
+                      {secItems.length} İçerik
+                    </span>
+                  </div>
+                  {secItems.length > preview.length && (
+                    <button
+                      type="button"
+                      onClick={() => setGenre(sec.target)}
+                      className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-emerald-300 transition hover:bg-white/10"
+                    >
+                      Tümünü Gör ({secItems.length}) →
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-4">
+                  {preview.map((m, i) => (
+                    <PosterCard
+                      key={m.id}
+                      media={m}
+                      focused={focusedKey === `result-${sec.id}-${i}`}
+                      registerRef={(el) => registerRef(`result-${sec.id}-${i}`, el)}
+                      focusKey={`result-${sec.id}-${i}`}
+                      onPick={onPick}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
         </div>
       ) : (
         <>

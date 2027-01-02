@@ -20,7 +20,8 @@
     "paths": {
       "@/*": ["./src/*"],
       "@tanstack/react-start": ["./src/lib/server-fn-bridge.ts"],
-      "@tanstack/react-start/server": ["./src/lib/server-fn-server-bridge.ts"]
+      "@tanstack/react-start/server": ["./src/lib/server-fn-server-bridge.ts"],
+      "next/server": ["./src/lib/next-server-shim.ts"]
     },
     "noImplicitAny": false,
     "allowImportingTsExtensions": true,

@@ -60,10 +60,130 @@ const SERIES_GROUP_SECTIONS: { id: string; subFilterTarget: ChannelFilter; title
   { id: "puhu", subFilterTarget: "PuhuTV", title: "PuhuTV Dizileri", match: (s) => /puhu\s*tv/i.test(`${s.channelGroup || ""} ${s.subCategory || ""}`) },
 ];
 
+type GroupedSeries = {
+  key: string;
+  media: Media;
+  streams: UserStream[];
+  realEpisodes: SeriesEpisode[];
+};
+
+function stripEpisodeNoise(raw: string): string {
+  return String(raw || "")
+    .replace(/\s*\d+\.\s*sezon.*$/i, "")
+    .replace(/\s*\d+\.\s*b[öo]l[üu]m.*$/i, "")
+    .replace(/\s*s\d+\s*e\d+.*$/i, "")
+    .replace(/\s*\((?:full\s*hd|hd|4k|tek\s*parça|final)\).*$/i, "")
+    .replace(/\s*final\s*$/i, "")
+    .replace(/\s*yakında.*$/i, "")
+    .replace(/\s*-\s*yüce\s*zerey.*$/i, "")
+    .replace(/[:\-–—]+\s*$/, "")
+    .trim();
+}
+
+function getSeriesGroupKey(rawTitle: string): string {
+  const cleaned = stripEpisodeNoise(rawTitle)
+    .toLowerCase()
+    .replace(/:\s*bir\s+ankara\s+polisiyesi$/i, "")
+    .replace(/ı/g, "i")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return cleaned || rawTitle.toLowerCase().trim();
+}
+
+function parseSeasonEpisode(s: UserStream): { season: number; episode: number } | null {
+  if (typeof s.season === "number" && s.season > 0 && typeof s.episode === "number" && s.episode > 0) {
+    return { season: s.season, episode: s.episode };
+  }
+  const t = String(s.title || "");
+  const seMatch = t.match(/\b(\d+)\.\s*sezon\s*(\d+)\.\s*b[öo]l[üu]m\b/i);
+  if (seMatch) return { season: Number(seMatch[1]), episode: Number(seMatch[2]) };
+  const sxeMatch = t.match(/\bs(\d+)\s*e(\d+)\b/i);
+  if (sxeMatch) return { season: Number(sxeMatch[1]), episode: Number(sxeMatch[2]) };
+  const epOnly = t.match(/\b(\d+)\.\s*b[öo]l[üu]m\b/i);
+  if (epOnly) return { season: typeof s.season === "number" && s.season > 0 ? s.season : 1, episode: Number(epOnly[1]) };
+  return null;
+}
+
+function groupSeriesStreams(list: UserStream[]): GroupedSeries[] {
+  const groups = new Map<string, { streams: UserStream[] }>();
+  for (const s of list) {
+    const k = getSeriesGroupKey(s.title);
+    const bucket = groups.get(k);
+    if (bucket) bucket.streams.push(s);
+    else groups.set(k, { streams: [s] });
+  }
+
+  const out: GroupedSeries[] = [];
+  for (const [key, { streams }] of groups.entries()) {
+    // Pick canonical representative stream (prefer entry without episode suffix, with poster)
+    const sorted = [...streams].sort((a, b) => {
+      const aHasEp = /\d+\.\s*b[öo]l[üu]m|\d+\.\s*sezon|\bs\d+e\d+\b/i.test(a.title) ? 1 : 0;
+      const bHasEp = /\d+\.\s*b[öo]l[üu]m|\d+\.\s*sezon|\bs\d+e\d+\b/i.test(b.title) ? 1 : 0;
+      if (aHasEp !== bHasEp) return aHasEp - bHasEp;
+      const aPoster = a.posterUrl ? 0 : 1;
+      const bPoster = b.posterUrl ? 0 : 1;
+      if (aPoster !== bPoster) return aPoster - bPoster;
+      return a.title.length - b.title.length;
+    });
+    const rep = sorted[0];
+    const baseMedia = streamToMedia(rep);
+    // Prefer cleanest display title (keep ": Bir Ankara Polisiyesi" if present on any entry)
+    const ankaraTitle = streams.find((s) => /bir ankara polisiyesi/i.test(s.title));
+    const displayTitle = ankaraTitle
+      ? stripEpisodeNoise(ankaraTitle.title)
+      : stripEpisodeNoise(rep.title) || rep.title;
+
+    // Extract deduplicated real DB episodes when multiple records or explicit S/E numbers exist
+    const epMap = new Map<string, SeriesEpisode>();
+    streams.forEach((s, idx) => {
+      const parsed = parseSeasonEpisode(s);
+      if (parsed || streams.length > 1) {
+        const seasonNumber = parsed?.season ?? (typeof s.season === "number" && s.season > 0 ? s.season : 1);
+        const episodeNumber = parsed?.episode ?? idx + 1;
+        const epKey = `${seasonNumber}:${episodeNumber}`;
+        const existing = epMap.get(epKey);
+        if (existing) return;
+        epMap.set(epKey, {
+          id: `db-${s.id}`,
+          seriesId: rep.id,
+          seasonNumber,
+          episodeNumber,
+          title: `${seasonNumber}. Sezon ${episodeNumber}. Bölüm`,
+          description: s.description || `${displayTitle} ${seasonNumber}. sezon ${episodeNumber}. bölüm`,
+          videoUrl: s.sourceUrl,
+          thumbnailUrl: s.posterUrl || baseMedia.poster || "",
+          durationMinutes: 45,
+          airDate: baseMedia.year ? String(baseMedia.year) : undefined,
+        });
+      }
+    });
+
+    const realEpisodes = Array.from(epMap.values()).sort((a, b) =>
+      a.seasonNumber !== b.seasonNumber ? a.seasonNumber - b.seasonNumber : a.episodeNumber - b.episodeNumber
+    );
+
+    const media: Media = {
+      ...baseMedia,
+      title: displayTitle,
+      poster: baseMedia.poster || streams.find((x) => x.posterUrl)?.posterUrl || "",
+      backdrop: baseMedia.backdrop || streams.find((x) => x.backdropUrl || x.posterUrl)?.backdropUrl || streams.find((x) => x.posterUrl)?.posterUrl || "",
+    };
+
+    out.push({ key, media, streams, realEpisodes });
+  }
+  return out;
+}
+
 export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrichment, initialOrigin = "all", initialSubFilter = "Tümü" }: Props) {
   const [origin, setOrigin] = useState<OriginFilter>(initialOrigin);
   const [selectedSubFilter, setSelectedSubFilter] = useState<ChannelFilter>(initialSubFilter);
-  const [activeSeriesModal, setActiveSeriesModal] = useState<Media | null>(null);
+  const [activeSeriesModal, setActiveSeriesModal] = useState<GroupedSeries | null>(null);
+  const [selectedSeason, setSelectedSeason] = useState<number | "all">("all");
   const [episodePage, setEpisodePage] = useState(0);
   const [shown, setShown] = useState(60);
   const [episodesVersion, setEpisodesVersion] = useState(0);
@@ -99,51 +219,50 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
     });
   }, [seriesStreams, origin]);
 
-  // Sub-filter by specific channel / network / platform
-  const finalFiltered = useMemo(() => {
-    if (selectedSubFilter === "Tümü") {
-      return originFiltered.map(streamToMedia);
-    }
+  // Sub-filter by specific channel / network / platform and group loose episodes into 1 card per series
+  const finalFilteredGroups = useMemo(() => {
+    const filteredStreams =
+      selectedSubFilter === "Tümü"
+        ? originFiltered
+        : originFiltered.filter((s) => {
+            const grp = (s.channelGroup || "").toLowerCase();
+            const sub = (s.subCategory || "").toLowerCase();
+            const target = selectedSubFilter.toLowerCase();
 
-    return originFiltered
-      .filter((s) => {
-        const grp = (s.channelGroup || "").toLowerCase();
-        const sub = (s.subCategory || "").toLowerCase();
-        const target = selectedSubFilter.toLowerCase();
+            if (target === "now") {
+              return grp.includes("now") || grp.includes("fox") || sub.includes("now") || sub.includes("fox");
+            }
+            if (target === "efsaneler") {
+              return grp.includes("efsane") || sub.includes("efsane");
+            }
+            if (target === "yabancı dizi") {
+              return grp.includes("yabancı") || sub.includes("yabancı") || Boolean(s.isForeign && !/netflix|hbo|disney/i.test(`${grp} ${sub}`));
+            }
+            if (target === "netflix") {
+              return grp.includes("netflix") || sub.includes("netflix");
+            }
+            if (target === "hbo") {
+              return grp.includes("hbo") || sub.includes("hbo");
+            }
+            if (target === "tabii tv" || target === "tabii") {
+              return grp.includes("tabii") || sub.includes("tabii");
+            }
+            if (target === "blutv") {
+              return grp.includes("blutv") || sub.includes("blutv");
+            }
+            if (target === "disney+" || target === "disney") {
+              return grp.includes("disney") || sub.includes("disney");
+            }
+            if (target === "gain") {
+              return grp.includes("gain") || sub.includes("gain") || grp.includes("gaİn") || sub.includes("gaİn");
+            }
+            if (target === "tod") {
+              return /\btod\b/i.test(grp) || /\btod\b/i.test(sub);
+            }
+            return grp.includes(target) || sub.includes(target);
+          });
 
-        if (target === "now") {
-          return grp.includes("now") || grp.includes("fox") || sub.includes("now") || sub.includes("fox");
-        }
-        if (target === "efsaneler") {
-          return grp.includes("efsane") || sub.includes("efsane");
-        }
-        if (target === "yabancı dizi") {
-          return grp.includes("yabancı") || sub.includes("yabancı") || Boolean(s.isForeign && !/netflix|hbo|disney/i.test(`${grp} ${sub}`));
-        }
-        if (target === "netflix") {
-          return grp.includes("netflix") || sub.includes("netflix");
-        }
-        if (target === "hbo") {
-          return grp.includes("hbo") || sub.includes("hbo");
-        }
-        if (target === "tabii tv" || target === "tabii") {
-          return grp.includes("tabii") || sub.includes("tabii");
-        }
-        if (target === "blutv") {
-          return grp.includes("blutv") || sub.includes("blutv");
-        }
-        if (target === "disney+" || target === "disney") {
-          return grp.includes("disney") || sub.includes("disney");
-        }
-        if (target === "gain") {
-          return grp.includes("gain") || sub.includes("gain") || grp.includes("gaİn") || sub.includes("gaİn");
-        }
-        if (target === "tod") {
-          return /\btod\b/i.test(grp) || /\btod\b/i.test(sub);
-        }
-        return grp.includes(target) || sub.includes(target);
-      })
-      .map(streamToMedia);
+    return groupSeriesStreams(filteredStreams);
   }, [originFiltered, selectedSubFilter]);
 
   const groupedSections = useMemo(() => {
@@ -157,16 +276,17 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
         }
         return false;
       });
-      return { id: sec.id, subFilterTarget: sec.subFilterTarget, title: sec.title, items: matched.map(streamToMedia) };
+      return { id: sec.id, subFilterTarget: sec.subFilterTarget, title: sec.title, items: groupSeriesStreams(matched) };
     }).filter((sec) => sec.items.length > 0);
 
     return sections;
   }, [originFiltered]);
 
   // When a series card is clicked, open the episode selector modal
-  const handleSeriesCardClick = (m: Media) => {
+  const handleSeriesCardClick = (g: GroupedSeries) => {
     setEpisodePage(0);
-    setActiveSeriesModal(m);
+    setSelectedSeason("all");
+    setActiveSeriesModal(g);
   };
 
   const handlePlayEpisode = (series: Media, episode: SeriesEpisode) => {
@@ -220,7 +340,7 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
                   {origin === "local" ? "Yerli Türk Dizileri" : origin === "foreign" ? "Yabancı Diziler" : origin === "platform" ? "Dijital Platformlar" : "Dizi Dünyası"}
                 </h1>
                 <span className="rounded-full bg-blue-500/20 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-blue-300 border border-blue-500/40 shadow-[0_0_12px_rgba(59,130,246,0.3)]">
-                  {finalFiltered.length} Dizi
+                  {finalFilteredGroups.length} Dizi
                 </span>
               </div>
               <p className="mt-1 text-xs text-white/70 sm:text-sm">
@@ -296,8 +416,8 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
       {/* Series Sections (grouped when Tümü is selected, or filtered grid) */}
       <section>
         <div className="mb-4 flex items-center justify-between text-xs font-bold text-white/60">
-          <span>{finalFiltered.length} Dizi Listeleniyor</span>
-          <span>Bölüm seçmek için diziye tıklayın</span>
+          <span>{finalFilteredGroups.length} Dizi Listeleniyor</span>
+          <span>Sezon ve bölüm seçmek için diziye tıklayın</span>
         </div>
 
         {selectedSubFilter === "Tümü" ? (
@@ -327,20 +447,25 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                    {preview.map((media) => {
+                    {preview.map((group) => {
                       const fk = `series-card-${cardCounter++}`;
                       const isFocused = focusedKey === fk;
-                      const en = getEnrichment ? getEnrichment(media.title) : null;
+                      const en = getEnrichment ? getEnrichment(group.media.title) : null;
                       return (
-                        <div key={media.id} className="relative group">
+                        <div key={group.key} className="relative group">
                           <PosterCard
-                            media={media}
+                            media={group.media}
                             focused={isFocused}
                             registerRef={(el) => registerRef(fk, el)}
                             focusKey={fk}
-                            onPick={() => handleSeriesCardClick(media)}
+                            onPick={() => handleSeriesCardClick(group)}
                             posterOverride={en?.posterUrl}
                           />
+                          {group.realEpisodes.length > 1 && (
+                            <span className="pointer-events-none absolute top-2 right-2 rounded-lg border border-cyan-400/40 bg-black/80 px-2 py-0.5 text-[10px] font-black text-cyan-300 backdrop-blur-sm">
+                              {group.realEpisodes.length} Bölüm
+                            </span>
+                          )}
                         </div>
                       );
                     })}
@@ -352,44 +477,49 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
         ) : (
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {finalFiltered.slice(0, shown).map((media, idx) => {
+              {finalFilteredGroups.slice(0, shown).map((group, idx) => {
                 const fk = `series-card-${idx}`;
                 const isFocused = focusedKey === fk;
-                const en = getEnrichment ? getEnrichment(media.title) : null;
+                const en = getEnrichment ? getEnrichment(group.media.title) : null;
 
                 return (
-                  <div key={media.id} className="relative group">
+                  <div key={group.key} className="relative group">
                     <PosterCard
-                      media={media}
+                      media={group.media}
                       focused={isFocused}
                       registerRef={(el) => registerRef(fk, el)}
                       focusKey={fk}
-                      onPick={() => handleSeriesCardClick(media)}
+                      onPick={() => handleSeriesCardClick(group)}
                       posterOverride={en?.posterUrl}
                     />
+                    {group.realEpisodes.length > 1 && (
+                      <span className="pointer-events-none absolute top-2 right-2 rounded-lg border border-cyan-400/40 bg-black/80 px-2 py-0.5 text-[10px] font-black text-cyan-300 backdrop-blur-sm">
+                        {group.realEpisodes.length} Bölüm
+                      </span>
+                    )}
                   </div>
                 );
               })}
             </div>
-            {finalFiltered.length > shown && (
+            {finalFilteredGroups.length > shown && (
               <button
                 onClick={() => setShown((n) => n + 60)}
                 className="mt-6 w-full rounded-2xl bg-white/10 px-5 py-3.5 text-sm font-black text-white transition hover:bg-white/15"
               >
-                Daha fazla göster ({finalFiltered.length - shown} dizi daha)
+                Daha fazla göster ({finalFilteredGroups.length - shown} dizi daha)
               </button>
             )}
           </>
         )}
 
-        {finalFiltered.length === 0 && (
+        {finalFilteredGroups.length === 0 && (
           <div className="rounded-3xl border border-dashed border-white/15 bg-white/5 p-12 text-center text-white/60">
             Bu filtreye uygun dizi bulunamadı.
           </div>
         )}
       </section>
 
-      {/* EPISODE SELECTOR MODAL */}
+      {/* EPISODE & SEASON SELECTOR MODAL */}
       {activeSeriesModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md animate-in fade-in duration-200"
@@ -403,8 +533,8 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
             <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
               <div className="flex items-center gap-4">
                 <img
-                  src={activeSeriesModal.poster || "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png"}
-                  alt={activeSeriesModal.title}
+                  src={activeSeriesModal.media.poster || "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png"}
+                  alt={activeSeriesModal.media.title}
                   onError={(e) => {
                     if (!e.currentTarget.src.includes("/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png")) {
                       e.currentTarget.src = "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png";
@@ -415,16 +545,16 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-xl font-black text-white md:text-2xl">
-                      {activeSeriesModal.title}
+                      {activeSeriesModal.media.title}
                     </h2>
-                    {activeSeriesModal.rating && (
+                    {activeSeriesModal.media.rating && (
                       <span className="rounded-lg bg-yellow-500/20 px-2 py-0.5 text-xs font-black text-yellow-300 border border-yellow-500/30">
-                        ★ {activeSeriesModal.rating}
+                        ★ {activeSeriesModal.media.rating}
                       </span>
                     )}
                   </div>
                   <p className="mt-1 line-clamp-2 text-xs text-white/70 md:text-sm">
-                    {activeSeriesModal.description}
+                    {activeSeriesModal.media.description}
                   </p>
                 </div>
               </div>
@@ -437,32 +567,92 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
               </button>
             </div>
 
-            {/* Episode List */}
+            {/* Season Tabs & Episode List */}
             {(() => {
               void episodesVersion;
-              const allEpisodes = getEpisodesForSeries(
-                activeSeriesModal.id,
-                activeSeriesModal.title,
-                activeSeriesModal.video,
-                activeSeriesModal.poster
+              const catalogEpisodes = getEpisodesForSeries(
+                activeSeriesModal.media.id,
+                activeSeriesModal.media.title,
+                activeSeriesModal.media.video,
+                activeSeriesModal.media.poster
               );
+              const mergedMap = new Map<string, SeriesEpisode>();
+              for (const ep of activeSeriesModal.realEpisodes) {
+                mergedMap.set(`${ep.seasonNumber}:${ep.episodeNumber}`, ep);
+              }
+              // Only pull catalog episodes if real DB episodes are absent OR to enrich additional distinct episodes
+              if (activeSeriesModal.realEpisodes.length <= 1) {
+                for (const ep of catalogEpisodes) {
+                  const k = `${ep.seasonNumber || 1}:${ep.episodeNumber}`;
+                  if (!mergedMap.has(k)) mergedMap.set(k, ep);
+                }
+              }
+              const allEpisodes = Array.from(mergedMap.values()).sort((a, b) =>
+                (a.seasonNumber || 1) !== (b.seasonNumber || 1)
+                  ? (a.seasonNumber || 1) - (b.seasonNumber || 1)
+                  : a.episodeNumber - b.episodeNumber
+              );
+              const seasons = Array.from(new Set(allEpisodes.map((e) => e.seasonNumber || 1))).sort((a, b) => a - b);
+              const activeSeason =
+                selectedSeason === "all" || seasons.includes(selectedSeason) ? selectedSeason : seasons[0] ?? "all";
+              const seasonEpisodes =
+                activeSeason === "all"
+                  ? allEpisodes
+                  : allEpisodes.filter((e) => (e.seasonNumber || 1) === activeSeason);
+
               const pageSize = 30;
-              const totalPages = Math.max(1, Math.ceil(allEpisodes.length / pageSize));
+              const totalPages = Math.max(1, Math.ceil(seasonEpisodes.length / pageSize));
               const safePage = Math.min(episodePage, totalPages - 1);
-              const visibleEpisodes = allEpisodes.slice(safePage * pageSize, (safePage + 1) * pageSize);
+              const visibleEpisodes = seasonEpisodes.slice(safePage * pageSize, (safePage + 1) * pageSize);
 
               return (
                 <div className="mt-4">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-purple-300">
-                    <span>BÖLÜMLER ({allEpisodes.length} Bölüm)</span>
+                    <span>
+                      BÖLÜMLER ({seasonEpisodes.length} Bölüm{seasons.length > 1 ? ` · ${seasons.length} Sezon` : ""})
+                    </span>
                     <span>İzlemek istediğiniz bölüme tıklayın</span>
                   </div>
+
+                  {seasons.length > 1 && (
+                    <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                      <button
+                        onClick={() => {
+                          setSelectedSeason("all");
+                          setEpisodePage(0);
+                        }}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-black transition ${
+                          activeSeason === "all"
+                            ? "bg-cyan-500 text-black shadow"
+                            : "bg-white/10 text-white/75 hover:bg-white/20 hover:text-white"
+                        }`}
+                      >
+                        Tüm Sezonlar
+                      </button>
+                      {seasons.map((sn) => (
+                        <button
+                          key={sn}
+                          onClick={() => {
+                            setSelectedSeason(sn);
+                            setEpisodePage(0);
+                          }}
+                          className={`rounded-lg px-3 py-1.5 text-xs font-black transition ${
+                            activeSeason === sn
+                              ? "bg-cyan-500 text-black shadow"
+                              : "bg-white/10 text-white/75 hover:bg-white/20 hover:text-white"
+                          }`}
+                        >
+                          {sn}. Sezon
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   {totalPages > 1 && (
                     <div className="mb-3 flex flex-wrap items-center gap-1.5">
                       {Array.from({ length: totalPages }, (_, pageIdx) => {
                         const startEp = pageIdx * pageSize + 1;
-                        const endEp = Math.min((pageIdx + 1) * pageSize, allEpisodes.length);
+                        const endEp = Math.min((pageIdx + 1) * pageSize, seasonEpisodes.length);
                         const active = safePage === pageIdx;
                         return (
                           <button
@@ -485,12 +675,12 @@ export function SeriesView({ focusedKey, registerRef, onPick, streams, getEnrich
                     {visibleEpisodes.map((ep) => (
                       <button
                         key={ep.id}
-                        onClick={() => handlePlayEpisode(activeSeriesModal, ep)}
+                        onClick={() => handlePlayEpisode(activeSeriesModal.media, ep)}
                         className="group flex w-full items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-3 text-left transition hover:border-purple-500/50 hover:bg-purple-950/30 active:scale-[0.99]"
                       >
                         <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-xl bg-black border border-white/10">
                           <img
-                            src={ep.thumbnailUrl || activeSeriesModal.poster || "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png"}
+                            src={ep.thumbnailUrl || activeSeriesModal.media.poster || "/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png"}
                             alt={ep.title}
                             loading="lazy"
                             onError={(e) => {

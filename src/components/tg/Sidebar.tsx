@@ -25,24 +25,25 @@ type Item = {
   id: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  iconSrc: string;
   navIndex: number;
   href?: string;
   neonColor: string;
 };
 
 const ALL_ITEMS: Item[] = [
-  { id: "home", label: "Ana Sayfa", icon: Sparkles, navIndex: 0, neonColor: "text-purple-400 group-hover:text-purple-300 drop-shadow-[0_0_8px_rgba(168,85,247,0.8)]" },
-  { id: "live", label: "Canlı TV", icon: Tv2, navIndex: 1, neonColor: "text-rose-400 group-hover:text-rose-300 drop-shadow-[0_0_8px_rgba(244,63,94,0.8)]" },
-  { id: "radio", label: "Radyo", icon: RadioTower, navIndex: 2, neonColor: "text-amber-400 group-hover:text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.8)]" },
-  { id: "schedule", label: "Yayın Akışı", icon: Clock4, navIndex: 3, neonColor: "text-cyan-400 group-hover:text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)]" },
-  { id: "series", label: "Diziler", icon: Clapperboard, navIndex: 4, neonColor: "text-blue-400 group-hover:text-blue-300 drop-shadow-[0_0_8px_rgba(96,165,250,0.8)]" },
-  { id: "movies", label: "Filmler", icon: Film, navIndex: 5, neonColor: "text-amber-500 group-hover:text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]" },
-  { id: "tvprograms", label: "TV Programları", icon: MonitorPlay, navIndex: 6, neonColor: "text-emerald-400 group-hover:text-emerald-300 drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]" },
-  { id: "belgesel", label: "Belgesel", icon: Globe2, navIndex: 10, neonColor: "text-teal-400 group-hover:text-teal-300 drop-shadow-[0_0_8px_rgba(20,184,166,0.8)]" },
-  { id: "egitim", label: "Eğitim", icon: GraduationCap, navIndex: 11, neonColor: "text-cyan-400 group-hover:text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)]" },
-  { id: "tgtv", label: "TG TV", icon: Zap, navIndex: 7, neonColor: "text-fuchsia-400 group-hover:text-fuchsia-300 drop-shadow-[0_0_12px_rgba(217,70,239,0.9)]" },
-  { id: "search", label: "Ara", icon: Compass, navIndex: 8, neonColor: "text-emerald-400 group-hover:text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.8)]" },
-  { id: "settings", label: "Ayarlar", icon: Sliders, navIndex: 9, neonColor: "text-indigo-400 group-hover:text-indigo-300 drop-shadow-[0_0_8px_rgba(129,140,248,0.8)]" },
+  { id: "home", label: "Ana Sayfa", icon: Sparkles, iconSrc: "/assets/menu-icons/home.png", navIndex: 0, neonColor: "text-purple-400 group-hover:text-purple-300 drop-shadow-[0_0_8px_rgba(168,85,247,0.8)]" },
+  { id: "live", label: "Canlı TV", icon: Tv2, iconSrc: "/assets/menu-icons/live.png", navIndex: 1, neonColor: "text-rose-400 group-hover:text-rose-300 drop-shadow-[0_0_8px_rgba(244,63,94,0.8)]" },
+  { id: "radio", label: "Radyo", icon: RadioTower, iconSrc: "/assets/menu-icons/radio.png", navIndex: 2, neonColor: "text-amber-400 group-hover:text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.8)]" },
+  { id: "schedule", label: "Yayın Akışı", icon: Clock4, iconSrc: "/assets/menu-icons/schedule.png", navIndex: 3, neonColor: "text-cyan-400 group-hover:text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)]" },
+  { id: "series", label: "Diziler", icon: Clapperboard, iconSrc: "/assets/menu-icons/series.png", navIndex: 4, neonColor: "text-blue-400 group-hover:text-blue-300 drop-shadow-[0_0_8px_rgba(96,165,250,0.8)]" },
+  { id: "movies", label: "Filmler", icon: Film, iconSrc: "/assets/menu-icons/movies.png", navIndex: 5, neonColor: "text-amber-500 group-hover:text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]" },
+  { id: "tvprograms", label: "TV Programları", icon: MonitorPlay, iconSrc: "/assets/menu-icons/tvprograms.png", navIndex: 6, neonColor: "text-emerald-400 group-hover:text-emerald-300 drop-shadow-[0_0_8px_rgba(16,185,129,0.8)]" },
+  { id: "belgesel", label: "Belgesel", icon: Globe2, iconSrc: "/assets/menu-icons/belgesel.png", navIndex: 10, neonColor: "text-teal-400 group-hover:text-teal-300 drop-shadow-[0_0_8px_rgba(20,184,166,0.8)]" },
+  { id: "egitim", label: "Eğitim", icon: GraduationCap, iconSrc: "/assets/menu-icons/egitim.png", navIndex: 11, neonColor: "text-cyan-400 group-hover:text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)]" },
+  { id: "tgtv", label: "TG TV", icon: Zap, iconSrc: "/assets/menu-icons/tgtv.png", navIndex: 7, neonColor: "text-fuchsia-400 group-hover:text-fuchsia-300 drop-shadow-[0_0_12px_rgba(217,70,239,0.9)]" },
+  { id: "search", label: "Ara", icon: Compass, iconSrc: "/assets/menu-icons/search.png", navIndex: 8, neonColor: "text-emerald-400 group-hover:text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.8)]" },
+  { id: "settings", label: "Ayarlar", icon: Sliders, iconSrc: "/assets/menu-icons/settings.png", navIndex: 9, neonColor: "text-indigo-400 group-hover:text-indigo-300 drop-shadow-[0_0_8px_rgba(129,140,248,0.8)]" },
 ];
 
 type Props = {
@@ -103,31 +104,23 @@ export const Sidebar = forwardRef<HTMLElement, Props>(function Sidebar(
         data-testid="desktop-tv-sidebar"
         className={`relative z-20 h-screen flex-col justify-between border-r border-white/5 bg-[#0a0a0a] py-6 transition-all duration-300 ${
           desktopNav ? "flex" : "hidden"
-        } ${focused ? "w-64" : "w-20"}`}
+        } w-72 shrink-0`}
       >
         <div>
-          <div className={`mb-8 px-4 ${focused ? "" : "px-3"}`}>
-            {focused ? (
-              <div className="flex items-center gap-3">
-                <img
-                  src="/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png"
-                  alt="TG NexoRA TV Logo"
-                  className="h-12 w-12 shrink-0 rounded-xl object-cover border border-purple-500/40 shadow-[0_0_18px_rgba(168,85,247,0.55)]"
-                />
-                <div className="leading-none">
-                  <div className="neon-text text-lg font-black tracking-tight">TG NexoRA TV</div>
-                  <div className="mt-1 text-[10px] font-semibold tracking-[0.22em] text-purple-300/80">
-                    STREAMING TV
-                  </div>
-                </div>
-              </div>
-            ) : (
+          <div className="mb-7 px-5">
+            <div className="flex items-center gap-3">
               <img
                 src="/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png"
                 alt="TG NexoRA TV Logo"
-                className="mx-auto h-11 w-11 rounded-xl object-cover border border-purple-500/40 shadow-[0_0_18px_rgba(168,85,247,0.55)]"
+                className="h-12 w-12 shrink-0 rounded-xl border border-purple-500/40 object-cover shadow-[0_0_18px_rgba(168,85,247,0.55)]"
               />
-            )}
+              <div className="leading-none">
+                <div className="neon-text text-lg font-black tracking-tight">TG NexoRA TV</div>
+                <div className="mt-1 text-[10px] font-semibold tracking-[0.22em] text-purple-300/80">
+                  STREAMING TV
+                </div>
+              </div>
+            </div>
           </div>
 
           <nav className="flex flex-col gap-2 px-3">
@@ -135,7 +128,6 @@ export const Sidebar = forwardRef<HTMLElement, Props>(function Sidebar(
               const idx = it.navIndex;
               const isFocused = focused && focusIndex === idx;
               const isActive = activeIndex === idx;
-              const Icon = it.icon;
               return (
                 <button
                   key={it.id}
@@ -150,18 +142,31 @@ export const Sidebar = forwardRef<HTMLElement, Props>(function Sidebar(
                     if (it.href) window.location.assign(it.href);
                     else onSelect(idx);
                   }}
-                  className={`group flex items-center gap-4 rounded-xl px-4 py-3 text-left outline-none transition-all duration-200 ${
+                  className={`group flex items-center gap-3 rounded-full px-3.5 py-2.5 text-left outline-none transition-all duration-200 ${
                     isFocused
-                      ? "neon-ring scale-105 bg-purple-600/20 text-white"
+                      ? "scale-[1.03] border border-purple-400/90 bg-gradient-to-r from-[#1d0b36] via-[#2b1050] to-[#1a0a2e] text-white shadow-[0_0_24px_rgba(168,85,247,0.65),inset_0_0_14px_rgba(192,132,252,0.28)]"
                       : isActive
-                        ? "bg-white/10 text-white font-bold shadow-[0_0_15px_rgba(168,85,247,0.3)]"
-                        : "text-white/60 hover:text-white hover:bg-white/5"
+                        ? "border border-purple-400/75 bg-gradient-to-r from-[#180a2d] via-[#240e44] to-[#140824] text-white font-bold shadow-[0_0_18px_rgba(168,85,247,0.48),inset_0_0_12px_rgba(168,85,247,0.2)]"
+                        : "border border-transparent text-white/60 hover:border-purple-500/30 hover:bg-purple-950/25 hover:text-white"
                   }`}
                 >
-                  <Icon className={`h-6 w-6 shrink-0 transition-transform duration-200 group-hover:scale-110 ${isActive ? it.neonColor : "text-white/60 group-hover:text-white"}`} />
-                  {focused && (
-                    <span className="truncate text-base font-semibold">{it.label}</span>
-                  )}
+                  <img
+                    src={it.iconSrc}
+                    alt={it.label}
+                    draggable={false}
+                    className={`h-11 w-11 shrink-0 object-contain transition-transform duration-200 group-hover:scale-105 ${
+                      isActive || isFocused
+                        ? "opacity-100 drop-shadow-[0_0_12px_rgba(192,132,252,0.95)]"
+                        : "opacity-90 group-hover:opacity-100"
+                    }`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`h-6 w-px shrink-0 ${
+                      isActive || isFocused ? "bg-purple-300/75" : "bg-white/25"
+                    }`}
+                  />
+                  <span className="truncate text-[17px] font-semibold tracking-wide">{it.label}</span>
                 </button>
               );
             })}
@@ -185,7 +190,7 @@ export const Sidebar = forwardRef<HTMLElement, Props>(function Sidebar(
                 }`}
               >
                 <Bot className="h-5 w-5 shrink-0 text-fuchsia-300" />
-                {focused && <span className="truncate text-xs font-black uppercase tracking-wider">AI Asistan</span>}
+                <span className="truncate text-xs font-black uppercase tracking-wider">AI Asistan</span>
               </button>
             )}
             {onOpenCustomerModal && (
@@ -203,7 +208,7 @@ export const Sidebar = forwardRef<HTMLElement, Props>(function Sidebar(
                 }`}
               >
                 <UserCheck className="h-5 w-5 shrink-0 text-emerald-400" />
-                {focused && <span className="truncate text-xs font-bold uppercase tracking-wider">Üyelik</span>}
+                <span className="truncate text-xs font-bold uppercase tracking-wider">Üyelik</span>
               </button>
             )}
           </div>
@@ -220,7 +225,7 @@ export const Sidebar = forwardRef<HTMLElement, Props>(function Sidebar(
           <img
             src="/assets/aistudio/Neon_Krom_TG_NEXORA_Logosu_33dc864a.png"
             alt="TG NexoRA TV Logo"
-            className="h-7 w-7 rounded-lg object-cover border border-purple-500/40"
+            className="h-8 w-8 rounded-lg border border-purple-500/40 object-cover"
           />
           <div className="neon-text text-sm font-black tracking-wider">TG NexoRA TV</div>
         </div>
@@ -259,7 +264,6 @@ export const Sidebar = forwardRef<HTMLElement, Props>(function Sidebar(
       >
         {items.map((it) => {
           const idx = it.navIndex;
-          const Icon = it.icon;
           const isActive = activeIndex === idx;
           return (
             <button
@@ -281,8 +285,11 @@ export const Sidebar = forwardRef<HTMLElement, Props>(function Sidebar(
                   : "text-white/60"
               }`}
             >
-              <Icon
-                className={`h-5 w-5 ${isActive ? it.neonColor : ""}`}
+              <img
+                src={it.iconSrc}
+                alt={it.label}
+                draggable={false}
+                className={`h-8 w-8 object-contain ${isActive ? "opacity-100 drop-shadow-[0_0_8px_rgba(192,132,252,0.85)]" : "opacity-80"}`}
               />
               <span className="text-[10px] font-semibold">{it.label}</span>
             </button>

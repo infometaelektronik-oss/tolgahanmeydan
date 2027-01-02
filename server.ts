@@ -110,10 +110,12 @@ import {
 import {
   backfillMissingVodPosters,
   classifyMovieGenres,
+  getActiveSchedulerStatus,
   getAutonomousEngineStatus,
   getCoreEngineModuleInventory,
   getCoreEngineStats,
   getMasterEngineStatus,
+  getRawDb,
   getTvBroEngineStatus,
   getVodOverviewData,
   restoreQuarantineStream,
@@ -128,13 +130,21 @@ import {
   runTurkishMediaCrawler,
   runVodWorker,
   runWorkerCycle,
+  startAutonomousSchedulerBridge,
   startCoreStreamEngineBridge,
+  stopAutonomousSchedulerBridge,
   syncActiveCoreStreamsToNexoraStore,
   syncCinemetaTopCatalog,
   syncCoreEngineEpg,
   syncJustWatchTrCatalog,
   upgradeLowResVodStreamsInDb,
 } from "./src/lib/core-engine-bridge.server.ts";
+import { getMultiAiRoleDashboardState } from "./src/lib/scraper/ai-router.server.ts";
+import { runNvidiaNimSmokeCheck } from "./src/lib/scraper/nvidia-nim.server.ts";
+import { GET as browseCaptureGet, POST as browseCapturePost, DELETE as browseCaptureDelete } from "./src/app/api/browse/capture/route.ts";
+import { POST as browsePlaywrightPost } from "./src/app/api/browse/playwright/route.ts";
+import { GET as browseProxyGet } from "./src/app/api/browse/proxy/route.ts";
+import { NextRequest } from "./src/lib/next-server-shim.ts";
 import {
   buildCoreEngineHeaders,
   fetchCoreEngineManifest,
@@ -254,9 +264,15 @@ async function startServer() {
           ensureDefaultPackages(),
           ensureOwnerUnlimitedCustomer(),
         ]);
-        await startCoreStreamEngineBridge().catch((err) =>
-          console.warn("[Stream-Core-Engine-v2] Startup warning:", err?.message || err),
-        );
+        // Defer embedded SQLite getRawDb() and autonomous scheduler start slightly after HTTP bind
+        await new Promise<void>((resolve) => {
+          const t = setTimeout(() => {
+            void startCoreStreamEngineBridge()
+              .catch((err) => console.warn("[Stream-Core-Engine-v2] Startup warning:", err?.message || err))
+              .finally(resolve);
+          }, 250);
+          t.unref?.();
+        });
         const coreStats = getCoreEngineStats();
         warmupDone = true;
         console.log(
@@ -595,6 +611,319 @@ async function startServer() {
     }
   });
 
+  // --- Dual-Source Core Engine Admin Hub Endpoints (never expose API keys/tokens) ---
+  const readEngineToggleSettings = () => {
+    const store = loadStore();
+    const findVal = (key: string, defVal: boolean) => {
+      const row = (store.app_settings || []).find((s: any) => s.key === key);
+      if (row === undefined) return defVal;
+      return row.value === true || row.value === "true" || row.value === "1";
+    };
+    return {
+      hideUnknown: findVal("core_engine_hide_unknown", false),
+      proxyDirectFallback: findVal("core_engine_proxy_direct_fallback", true),
+    };
+  };
+
+  app.get("/api/core-engine/dual-status", requireAdminMiddleware, async (_req, res) => {
+    try {
+      const coreStats = getCoreEngineStats();
+      const scheduler = getActiveSchedulerStatus();
+      const aiState = getMultiAiRoleDashboardState();
+      const moduleInv = getCoreEngineModuleInventory();
+      const remoteCfg = getCoreEngineRemoteConfig();
+      const settings = readEngineToggleSettings();
+      const store = loadStore();
+      const allStreams = (store.user_streams || []).filter((s: any) => !s?.deleted_at);
+
+      let embeddedCount = 0;
+      let remoteCount = 0;
+      let curatedCount = 0;
+      let unknownCount = 0;
+      const byCategory: Record<string, number> = {};
+      for (const s of allStreams) {
+        const cat = String(s.category || "Diğer");
+        byCategory[cat] = (byCategory[cat] || 0) + 1;
+        const src = String(s.engine_source || s.source || "");
+        if (src === "remote_core" || src.includes("core-stream-engine-remote")) remoteCount++;
+        else if (src === "embedded_engine" || src.includes("stream-core-engine-v2")) embeddedCount++;
+        else curatedCount++;
+        if (String(s.title || "").trim().toLowerCase() === "bilinmeyen") unknownCount++;
+      }
+
+      let remoteStatus: {
+        configured: boolean;
+        hasApiKey: boolean;
+        connected: boolean;
+        latencyMs: number | null;
+        httpStatus: number | null;
+        lastSync: string | null;
+        manifestCounts: Record<string, number> | null;
+        error: string | null;
+      } = {
+        configured: remoteCfg.configured,
+        hasApiKey: Boolean(remoteCfg.apiKey),
+        connected: false,
+        latencyMs: null,
+        httpStatus: null,
+        lastSync: getLastCoreEngineServerTime(),
+        manifestCounts: null,
+        error: null,
+      };
+
+      if (remoteCfg.configured) {
+        const t0 = Date.now();
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 5000);
+          const pingRes = await fetch(`${remoteCfg.baseUrl}/api/public/v1/sync/manifest`, {
+            headers: buildCoreEngineHeaders(remoteCfg.apiKey),
+            signal: ctrl.signal,
+          });
+          clearTimeout(timer);
+          remoteStatus.latencyMs = Date.now() - t0;
+          remoteStatus.httpStatus = pingRes.status;
+          remoteStatus.connected = pingRes.ok;
+          if (pingRes.ok) {
+            const json: any = await pingRes.json().catch(() => null);
+            remoteStatus.manifestCounts = json?.counts || json?.byType || null;
+          } else {
+            remoteStatus.error = `HTTP ${pingRes.status}`;
+          }
+        } catch (err: any) {
+          remoteStatus.latencyMs = Date.now() - t0;
+          remoteStatus.error = err?.name === "AbortError" ? "Zaman aşımı (5sn)" : String(err?.message || "Bağlantı hatası");
+        }
+      }
+
+      res.json({
+        ok: true,
+        embedded: {
+          ...coreStats,
+          schedulerRunning: scheduler.daemonRunning,
+          startedAt: scheduler.startedAt,
+          activeTasks: scheduler.activeTasks,
+          lastRunAt: scheduler.lastRunAt,
+          cycleRunning: scheduler.cycleRunning,
+          modulesCount: moduleInv.scraperModulesCount,
+          aiSkillsCount: moduleInv.aiSkillsCount,
+          vodOverview: scheduler.vodOverview,
+        },
+        remote: remoteStatus,
+        sources: {
+          total: allStreams.length,
+          embedded_engine: embeddedCount,
+          remote_core: remoteCount,
+          curated: curatedCount,
+          unknownCount,
+          byCategory,
+        },
+        aiProviders: aiState.providers.map((p) => ({
+          provider: p.provider,
+          label: p.label,
+          configured: p.configured,
+          coolingDown: p.coolingDown,
+          cooldownRemainingSec: p.cooldownRemainingSec,
+          lastError: p.lastError,
+          rateLimitPerMin: p.rateLimitPerMin,
+          remainingThisMin: p.remainingThisMin,
+        })),
+        aiRoles: aiState.roles,
+        aiRoleStats: aiState.roleStats,
+        settings,
+      });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Dual status hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/settings", requireAdminMiddleware, (req, res) => {
+    try {
+      const body = (req.body || {}) as { hideUnknown?: boolean; proxyDirectFallback?: boolean };
+      const store = loadStore(true);
+      if (!Array.isArray(store.app_settings)) store.app_settings = [];
+      const nowIso = new Date().toISOString();
+      const setSetting = (key: string, val: boolean) => {
+        const existing = store.app_settings.find((s: any) => s.key === key);
+        if (existing) {
+          existing.value = val;
+          existing.updated_at = nowIso;
+        } else {
+          store.app_settings.push({ key, value: val, updated_at: nowIso });
+        }
+        try {
+          getRawDb()
+            .prepare(
+              `INSERT INTO engine_settings (key, value, updated_at) VALUES (?, ?, ?)
+               ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+            )
+            .run(key, val ? "true" : "false", nowIso);
+        } catch {}
+      };
+      if (typeof body.hideUnknown === "boolean") setSetting("core_engine_hide_unknown", body.hideUnknown);
+      if (typeof body.proxyDirectFallback === "boolean") setSetting("core_engine_proxy_direct_fallback", body.proxyDirectFallback);
+      saveStore(store);
+      invalidateBootstrapCache();
+      res.json({ ok: true, settings: readEngineToggleSettings() });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Ayarlar kaydedilemedi" });
+    }
+  });
+
+  app.post("/api/core-engine/scheduler", requireAdminMiddleware, async (req, res) => {
+    try {
+      const action = String(req.body?.action || "");
+      if (action === "stop") {
+        const stopped = await stopAutonomousSchedulerBridge();
+        return res.json({ ok: true, running: false, stopped });
+      }
+      if (action === "start") {
+        startAutonomousSchedulerBridge();
+        return res.json({ ok: true, running: true });
+      }
+      return res.status(400).json({ ok: false, error: "Geçersiz eylem (start|stop)" });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Zamanlayıcı kontrol hatası" });
+    }
+  });
+
+  app.post("/api/core-engine/nvidia/smoke-check", requireAdminMiddleware, async (req, res) => {
+    try {
+      const runChatProbe = req.body?.runChatProbe !== false;
+      const report = await runNvidiaNimSmokeCheck({ runChatProbe });
+      res.json({ ok: report.overallStatus === "pass", report });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "NVIDIA NIM testi başarısız" });
+    }
+  });
+
+  app.get("/api/core-engine/catalog-overview", requireAdminMiddleware, (req, res) => {
+    try {
+      const tab = String(req.query.tab || "overview_charts");
+      const q = String(req.query.q || "").trim().toLowerCase();
+      const hideUnknown = req.query.hideUnknown === "1" || req.query.hideUnknown === "true";
+      const limit = Math.min(200, Math.max(10, Number(req.query.limit) || 60));
+      const db = getRawDb();
+
+      const filterRows = (rows: any[]) =>
+        rows
+          .filter((r) => {
+            if (hideUnknown && String(r.title || "").trim().toLowerCase() === "bilinmeyen") return false;
+            if (q) {
+              const hay = `${r.title || ""} ${r.category || ""} ${r.source || ""} ${r.stream_url || ""}`.toLowerCase();
+              return hay.includes(q);
+            }
+            return true;
+          })
+          .slice(0, limit);
+
+      if (tab === "quarantine") {
+        const rows = db.prepare(`SELECT id, title, type, category, stream_url, source, quarantine_reason, failure_count, last_http_status, updated_at FROM autonomous_streams WHERE status = 'quarantined' ORDER BY updated_at DESC LIMIT 300`).all() as any[];
+        return res.json({ ok: true, items: filterRows(rows), total: rows.length });
+      }
+      if (tab === "passive") {
+        const rows = db.prepare(`SELECT id, title, type, category, stream_url, source, status, failure_count, retry_count, last_http_status, updated_at FROM autonomous_streams WHERE status IN ('inactive', 'dead', 'pending') ORDER BY failure_count DESC, updated_at DESC LIMIT 300`).all() as any[];
+        return res.json({ ok: true, items: filterRows(rows), total: rows.length });
+      }
+      if (tab === "jobs") {
+        const rows = db.prepare(`SELECT id, url, status, depth, attempts, last_error, updated_at FROM crawl_jobs ORDER BY updated_at DESC LIMIT 200`).all() as any[];
+        const counts = db.prepare(`SELECT status, count(*) as c FROM crawl_jobs GROUP BY status`).all() as any[];
+        return res.json({ ok: true, items: rows.slice(0, limit), counts, total: rows.length });
+      }
+      if (tab === "ai_processes") {
+        const aiState = getMultiAiRoleDashboardState();
+        const logs = db.prepare(`SELECT id, level, phase, message, created_at FROM scraper_logs ORDER BY id DESC LIMIT 60`).all() as any[];
+        return res.json({ ok: true, roles: aiState.roles, providers: aiState.providers.map(({ provider, label, configured, coolingDown, cooldownRemainingSec, lastError, rateLimitPerMin, remainingThisMin }) => ({ provider, label, configured, coolingDown, cooldownRemainingSec, lastError, rateLimitPerMin, remainingThisMin })), roleStats: aiState.roleStats, logs });
+      }
+      if (tab === "turkish_cinema") {
+        const rows = db.prepare(`SELECT id, title, type, category, stream_url, poster_image_url, quality_tier, resolution, release_year, source, status, updated_at FROM autonomous_streams WHERE type = 'movie' AND status = 'active' AND (lower(coalesce(category,'')) LIKE '%yeşilçam%' OR lower(coalesce(category,'')) LIKE '%yesilcam%' OR lower(coalesce(category,'')) LIKE '%türk%' OR lower(coalesce(category,'')) LIKE '%turk%' OR lower(coalesce(geo_country,'')) IN ('tr','tur','türkiye')) ORDER BY release_year DESC, updated_at DESC LIMIT 300`).all() as any[];
+        return res.json({ ok: true, items: filterRows(rows), total: rows.length });
+      }
+      if (tab === "foreign_series") {
+        const rows = db.prepare(`SELECT id, title, type, category, stream_url, poster_image_url, quality_tier, season_number, episode_number, platform_brand, source, status, updated_at FROM autonomous_streams WHERE type = 'series' AND status = 'active' AND lower(coalesce(geo_country,'')) NOT IN ('tr','tur','türkiye','') ORDER BY updated_at DESC LIMIT 300`).all() as any[];
+        return res.json({ ok: true, items: filterRows(rows), total: rows.length });
+      }
+      if (tab === "news") {
+        const rows = db.prepare(`SELECT id, title, type, category, stream_url, poster_image_url, broadcaster, source, status, updated_at FROM autonomous_streams WHERE status = 'active' AND (type = 'news' OR lower(coalesce(category,'')) LIKE '%haber%') ORDER BY priority DESC, updated_at DESC LIMIT 300`).all() as any[];
+        return res.json({ ok: true, items: filterRows(rows), total: rows.length });
+      }
+      if (tab === "tv_programs") {
+        const rows = db.prepare(`SELECT id, title, type, category, stream_url, poster_image_url, broadcaster, source, status, updated_at FROM autonomous_streams WHERE status = 'active' AND (type = 'program' OR lower(coalesce(category,'')) LIKE '%program%') ORDER BY updated_at DESC LIMIT 300`).all() as any[];
+        return res.json({ ok: true, items: filterRows(rows), total: rows.length });
+      }
+      if (tab === "vod") {
+        const rows = db.prepare(`SELECT id, title, type, category, stream_url, poster_image_url, quality_tier, resolution, release_year, platform_brand, source, status, updated_at FROM autonomous_streams WHERE type IN ('movie', 'series') AND status = 'active' ORDER BY updated_at DESC LIMIT 300`).all() as any[];
+        return res.json({ ok: true, items: filterRows(rows), total: rows.length });
+      }
+      const byType = db.prepare(`SELECT type, count(*) as c FROM autonomous_streams WHERE status = 'active' GROUP BY type ORDER BY c DESC`).all() as any[];
+      const byStatus = db.prepare(`SELECT status, count(*) as c FROM autonomous_streams GROUP BY status ORDER BY c DESC`).all() as any[];
+      const byQuality = db.prepare(`SELECT coalesce(nullif(upper(quality_tier),''), 'BELİRSİZ') as q, count(*) as c FROM autonomous_streams WHERE status = 'active' GROUP BY q ORDER BY c DESC LIMIT 8`).all() as any[];
+      const bySource = db.prepare(`SELECT coalesce(nullif(source,''), 'embedded_engine') as s, count(*) as c FROM autonomous_streams WHERE status = 'active' GROUP BY s ORDER BY c DESC LIMIT 8`).all() as any[];
+      res.json({ ok: true, byType, byStatus, byQuality, bySource });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Katalog verisi okunamadı" });
+    }
+  });
+
+  app.get("/api/core-engine/export.m3u", requireAdminMiddleware, (req, res) => {
+    try {
+      const hideUnknown = req.query.hideUnknown === "1" || req.query.hideUnknown === "true";
+      const categoryFilter = String(req.query.category || "").trim().toLowerCase();
+      const store = loadStore();
+      const rows = (store.user_streams || []).filter((s: any) => {
+        if (s?.deleted_at || s?.is_active === false) return false;
+        if (hideUnknown && String(s.title || "").trim().toLowerCase() === "bilinmeyen") return false;
+        if (categoryFilter && categoryFilter !== "all" && String(s.category || "").toLowerCase() !== categoryFilter) return false;
+        return Boolean(s.source_url);
+      });
+      const lines = ["#EXTM3U"];
+      for (const s of rows.slice(0, 15000)) {
+        const title = String(s.title || "Yayın").replace(/[\r\n,]+/g, " ");
+        const group = String(s.category || "Genel").replace(/"/g, "'");
+        const logo = s.logo_url || s.poster_url || "";
+        lines.push(`#EXTINF:-1 tvg-id="${s.id}" tvg-logo="${logo}" group-title="${group}",${title}`);
+        lines.push(String(s.source_url));
+      }
+      res.setHeader("Content-Type", "audio/x-mpegurl; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="tg-nexora-tv-export.m3u"`);
+      res.send(lines.join("\n"));
+    } catch (err: any) {
+      res.status(500).send(`#EXTM3U\n# ERROR: ${err?.message || "export error"}`);
+    }
+  });
+
+  // --- Embedded Stream-Core-Engine-v2 TV-Bro Browse API Routes (Admin Only) ---
+  const forwardToNextHandler = async (
+    handler: (req: NextRequest) => Promise<Response>,
+    req: express.Request,
+    res: express.Response
+  ) => {
+    try {
+      const url = `http://localhost:${PORT}${req.originalUrl}`;
+      const hasBody = req.method !== "GET" && req.method !== "HEAD" && req.body !== undefined;
+      const webReq = new NextRequest(url, {
+        method: req.method,
+        headers: { "Content-Type": String(req.headers["content-type"] || "application/json") },
+        body: hasBody ? JSON.stringify(req.body) : undefined,
+      });
+      const webRes = await handler(webReq);
+      res.status(webRes.status);
+      webRes.headers.forEach((value, key) => {
+        if (key.toLowerCase() === "transfer-encoding") return;
+        res.setHeader(key, value);
+      });
+      const buf = Buffer.from(await webRes.arrayBuffer());
+      res.send(buf);
+    } catch (err: any) {
+      res.status(500).json({ ok: false, error: err?.message || "Browse route hatası" });
+    }
+  };
+  app.get("/api/browse/capture", requireAdminMiddleware, (req, res) => void forwardToNextHandler(browseCaptureGet, req, res));
+  app.post("/api/browse/capture", requireAdminMiddleware, (req, res) => void forwardToNextHandler(browseCapturePost, req, res));
+  app.delete("/api/browse/capture", requireAdminMiddleware, (req, res) => void forwardToNextHandler(browseCaptureDelete, req, res));
+  app.post("/api/browse/playwright", requireAdminMiddleware, (req, res) => void forwardToNextHandler(browsePlaywrightPost, req, res));
+  app.get("/api/browse/proxy", requireAdminMiddleware, (req, res) => void forwardToNextHandler(browseProxyGet, req, res));
+
   // Proxy playback_url (/api/public/v1/stream/:id) attaching X-API-Key server-side (streaming, no RAM buffering)
   const pipeUpstreamStream = (req: express.Request, res: express.Response, upstream: Response) => {
     const ct = upstream.headers.get("content-type");
@@ -625,33 +954,76 @@ async function startServer() {
   app.get("/api/public/v1/stream/:id", async (req, res) => {
     const id = String(req.params.id || "").trim();
     if (!id) return res.status(400).json({ ok: false, error: "id gerekli" });
-    const { baseUrl, apiKey, configured } = getCoreEngineRemoteConfig();
+    const forceRemote = req.query.remote === "1";
+    const store = loadStore();
+    const hit = (store.user_streams || []).find((s: any) => String(s.id) === id);
+    const localUrl = hit?.source_url && /^https?:\/\//i.test(String(hit.source_url)) ? String(hit.source_url) : "";
+    const localRef = hit?.referer || hit?.source_website || "";
+    const remotePlaybackUrl =
+      hit?.remote_playback_url && /^https?:\/\//i.test(String(hit.remote_playback_url))
+        ? String(hit.remote_playback_url)
+        : "";
+    const preferRemoteForHost = Boolean(remotePlaybackUrl && /fastplay\.mom/i.test(localUrl));
+
+    const redirectLocal = () => {
+      const target = `/api/public/stream-proxy?url=${encodeURIComponent(localUrl)}${localRef ? `&referer=${encodeURIComponent(localRef)}` : ""}`;
+      return res.redirect(302, target);
+    };
+
+    const proxyRemoteUrl = async (targetRemote: string) => {
+      const { apiKey } = getCoreEngineRemoteConfig();
+      const headers = buildCoreEngineHeaders(apiKey);
+      if (typeof req.headers.range === "string" && req.headers.range) {
+        headers["Range"] = req.headers.range;
+      }
+      const upstream = await fetch(targetRemote, {
+        headers,
+        redirect: "follow",
+        signal: AbortSignal.timeout(18_000),
+      });
+      const upstreamCt = (upstream.headers.get("content-type") || "").toLowerCase();
+      if (upstream.ok && !upstreamCt.includes("text/html")) {
+        res.setHeader("Access-Control-Allow-Origin", "*");
+        return pipeUpstreamStream(req, res, upstream);
+      }
+      return null;
+    };
+
+    // Prefer Core Stream Engine remote proxy for hosts requiring fresh server-side tokens (e.g. fastplay.mom)
+    if ((forceRemote || preferRemoteForHost) && remotePlaybackUrl) {
+      try {
+        const handled = await proxyRemoteUrl(remotePlaybackUrl);
+        if (handled !== null) return handled;
+      } catch {
+        // fall through to local proxy fallback
+      }
+    }
+
+    // Prefer direct local stream-proxy when we already hold the real CDN URL (faster, avoids extra hop for live TV/radio)
+    if (localUrl && !forceRemote) {
+      return redirectLocal();
+    }
+
+    const { baseUrl, configured } = getCoreEngineRemoteConfig();
     if (configured) {
       try {
-        const headers = buildCoreEngineHeaders(apiKey);
-        if (typeof req.headers.range === "string" && req.headers.range) {
-          headers["Range"] = req.headers.range;
-        }
-        const upstream = await fetch(`${baseUrl}/api/public/v1/stream/${encodeURIComponent(id)}`, {
-          headers,
-          redirect: "follow",
+        const handled = await proxyRemoteUrl(`${baseUrl}/api/public/v1/stream/${encodeURIComponent(id)}`);
+        if (handled !== null) return handled;
+        if (localUrl) return redirectLocal();
+        return res.status(502).json({
+          ok: false,
+          error: "Uzak akış yanıt vermedi",
         });
-        if (!upstream.ok) return res.status(upstream.status).end();
-        return pipeUpstreamStream(req, res, upstream);
       } catch (err: any) {
+        if (localUrl) return redirectLocal();
         return res.status(502).json({ ok: false, error: err?.message || "Proxy bağlantı hatası" });
       }
     }
-    // Clean fallback when CORE_ENGINE_BASE_URL is not configured yet: resolve via local store
-    const store = loadStore();
-    const hit = (store.user_streams || []).find((s: any) => String(s.id) === id);
-    if (!hit?.source_url) return res.status(404).json({ ok: false, error: "Akış bulunamadı" });
-    const ref = hit.referer || hit.source_website || "";
-    const target = `/api/public/stream-proxy?url=${encodeURIComponent(hit.source_url)}${ref ? `&referer=${encodeURIComponent(ref)}` : ""}`;
-    return res.redirect(302, target);
+    if (!localUrl) return res.status(404).json({ ok: false, error: "Akış bulunamadı" });
+    return redirectLocal();
   });
 
-  // Proxy cors-proxy fallback validating target URL to prevent SSRF (streaming, no RAM buffering)
+  // Proxy cors-proxy fallback validating target URL to prevent SSRF (local keep-alive proxy first to avoid remote 403/HTML errors)
   app.get("/api/public/v1/cors-proxy", async (req, res) => {
     const rawUrl = String(req.query.url || "").trim();
     const rawRef = String(req.query.referer || "").trim();
@@ -660,32 +1032,13 @@ async function startServer() {
     } catch {
       return res.status(400).json({ ok: false, error: "Geçersiz veya izin verilmeyen URL" });
     }
-    const { baseUrl, apiKey, configured } = getCoreEngineRemoteConfig();
-    if (configured) {
-      try {
-        const sp = new URLSearchParams({ url: rawUrl });
-        if (rawRef) sp.set("referer", rawRef);
-        const headers = buildCoreEngineHeaders(apiKey);
-        if (typeof req.headers.range === "string" && req.headers.range) {
-          headers["Range"] = req.headers.range;
-        }
-        const upstream = await fetch(`${baseUrl}/api/public/v1/cors-proxy?${sp.toString()}`, {
-          headers,
-          redirect: "follow",
-        });
-        if (!upstream.ok) return res.status(upstream.status).end();
-        return pipeUpstreamStream(req, res, upstream);
-      } catch (err: any) {
-        return res.status(502).json({ ok: false, error: err?.message || "CORS proxy hatası" });
-      }
-    }
     const target = `/api/public/stream-proxy?url=${encodeURIComponent(rawUrl)}${rawRef ? `&referer=${encodeURIComponent(rawRef)}` : ""}`;
     return res.redirect(302, target);
   });
 
   app.get("/api/public/v1/epg.xml", async (_req, res) => {
     const { baseUrl, apiKey, configured } = getCoreEngineRemoteConfig();
-    if (!configured) return res.status(503).send("CORE_ENGINE_BASE_URL ayarlı değil");
+    if (!configured) return res.status(503).send("CORE_STREAM_BASE_URL / CORE_ENGINE_BASE_URL ayarlı değil");
     try {
       const upstream = await fetch(`${baseUrl}/api/public/v1/epg.xml`, { headers: buildCoreEngineHeaders(apiKey) });
       res.setHeader("Content-Type", upstream.headers.get("content-type") || "application/xml; charset=utf-8");
@@ -697,7 +1050,7 @@ async function startServer() {
 
   app.get("/api/public/v1/playlist.m3u", async (req, res) => {
     const { baseUrl, apiKey, configured } = getCoreEngineRemoteConfig();
-    if (!configured) return res.status(503).send("CORE_ENGINE_BASE_URL ayarlı değil");
+    if (!configured) return res.status(503).send("CORE_STREAM_BASE_URL / CORE_ENGINE_BASE_URL ayarlı değil");
     try {
       const sp = new URLSearchParams({ unlimited: String(req.query.unlimited || "true"), proxied: String(req.query.proxied || "1") });
       const upstream = await fetch(`${baseUrl}/api/public/v1/playlist.m3u?${sp.toString()}`, { headers: buildCoreEngineHeaders(apiKey) });
@@ -5187,7 +5540,7 @@ En fazla 5 öneri ver, markdown formatında yaz.`;
         onLog: (msg) => console.log(msg),
       });
     } else {
-      console.log("[CoreEngineSync] CORE_ENGINE_BASE_URL ayarlı değil; otomatik uzak senkronizasyon beklemede.");
+      console.log("[CoreEngineSync] CORE_STREAM_BASE_URL / CORE_ENGINE_BASE_URL ayarlı değil; otomatik uzak senkronizasyon beklemede.");
     }
     const st = await getGithubAutomationStatus(false).catch(() => null);
     if (st?.autoSync && st?.hasToken) {

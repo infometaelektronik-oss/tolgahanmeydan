@@ -868,11 +868,17 @@ export async function syncXmltvSources(limit = 10) {
   return { sources: (sources || []).length, imported, failed, timezone: ISTANBUL_TZ };
 }
 
-export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
+type EpgSchedulePayload = {
   channels: LiveEpgChannel[];
   syncedAt: string;
   timezone: string;
-}> {
+};
+
+let epgMemCache: { payload: EpgSchedulePayload; builtAt: number } | null = null;
+let epgInflight: Promise<EpgSchedulePayload> | null = null;
+const EPG_MEM_CACHE_TTL_MS = 5 * 60_000;
+
+async function buildLiveEpgScheduleData(forceRefresh: boolean): Promise<EpgSchedulePayload> {
   let store = loadStore();
   let sqliteEpg = loadSqliteEpgRows();
 
@@ -886,7 +892,7 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
     0;
 
   const isStale = effectiveProgs.length === 0 || Date.now() - latestSourceSync > 4 * 3600_000;
-  if (forceRefresh || isStale) {
+  if (forceRefresh) {
     try {
       await syncXmltvSources(10);
       sqliteEpg = loadSqliteEpgRows();
@@ -896,11 +902,19 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
     } catch (e) {
       console.warn("[EPG] Auto-sync fallback to cached EPG:", e);
     }
+  } else if (isStale) {
+    // Non-blocking background refresh so users get instant EPG response
+    void syncXmltvSources(10)
+      .then(() => {
+        epgMemCache = null;
+      })
+      .catch((e) => console.warn("[EPG] Background refresh warning:", e));
   }
 
-  const liveStreams = (store.user_streams || []).filter(
-    (s) => s.is_active && s.category === "Live TV"
-  );
+  // Pre-normalize Live TV streams ONCE instead of O(channels * 19,586)
+  const indexedLiveStreams = (store.user_streams || [])
+    .filter((s) => s.is_active && s.category === "Live TV")
+    .map((s) => ({ s, norm: normalize(s.title) }));
 
   const byKey = new Map<string, any[]>();
   const extraMeta = new Map<string, { name: string; rawKey: string }>();
@@ -936,12 +950,11 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
 
     if (rawList.length === 0) continue;
 
-    const matchedStream = liveStreams.find((s) => {
-      const t = normalize(s.title);
+    const matched = indexedLiveStreams.find(({ s, norm }) => {
       if (def.category === "local" && s.is_foreign) return false;
-      if (/drama|arabi|kurd|world/.test(t) && def.category === "local" && !def.key.includes("world")) return false;
-      return def.streamMatch.some((m) => t === m || t.startsWith(`${m} `));
-    });
+      if (/drama|arabi|kurd|world/.test(norm) && def.category === "local" && !def.key.includes("world")) return false;
+      return def.streamMatch.some((m) => norm === m || norm.startsWith(`${m} `));
+    })?.s;
 
     channels.push({
       id: def.key,
@@ -949,9 +962,9 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
       category: def.category,
       badge: def.badge,
       rank: def.rank,
-      streamUrl: matchedStream?.source_url || def.fallbackUrl,
-      streamId: matchedStream?.id,
-      logoUrl: matchedStream?.logo_url || matchedStream?.poster_url,
+      streamUrl: matched?.source_url || def.fallbackUrl,
+      streamId: matched?.id,
+      logoUrl: matched?.logo_url || matched?.poster_url,
       programs: rawList.map((p) => {
         const endIso = p.end_at || p.stop_at;
         return {
@@ -968,7 +981,6 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
     });
   }
 
-  // Also include remaining Turkish/international channels present in Core Engine SQLite EPG
   let extraRank = 100;
   for (const [key, list] of byKey.entries()) {
     if (usedKeys.has(key) || list.length === 0) continue;
@@ -981,21 +993,20 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
     if (rawList.length === 0) continue;
 
     const normName = normalize(meta.name);
-    const matchedStream = liveStreams.find((s) => {
-      const t = normalize(s.title);
-      return t === normName || (normName.length >= 4 && (t.startsWith(`${normName} `) || t.includes(normName)));
-    });
-    if (!matchedStream) continue;
+    const matched = indexedLiveStreams.find(
+      ({ norm }) => norm === normName || (normName.length >= 4 && (norm.startsWith(`${normName} `) || norm.includes(normName))),
+    )?.s;
+    if (!matched) continue;
 
     channels.push({
       id: key,
       name: meta.name,
-      category: matchedStream.is_foreign ? "foreign" : "local",
-      badge: matchedStream.sub_category?.toUpperCase() || "CANLI YAYIN",
+      category: matched.is_foreign ? "foreign" : "local",
+      badge: matched.sub_category?.toUpperCase() || "CANLI YAYIN",
       rank: extraRank++,
-      streamUrl: matchedStream.source_url,
-      streamId: matchedStream.id,
-      logoUrl: matchedStream.logo_url || matchedStream.poster_url,
+      streamUrl: matched.source_url,
+      streamId: matched.id,
+      logoUrl: matched.logo_url || matched.poster_url,
       programs: rawList.map((p) => {
         const endIso = p.end_at || p.stop_at;
         return {
@@ -1019,4 +1030,34 @@ export async function getLiveEpgScheduleData(forceRefresh = false): Promise<{
     syncedAt: new Date(latestSourceSync || Date.now()).toISOString(),
     timezone: ISTANBUL_TZ,
   };
+}
+
+export async function getLiveEpgScheduleData(forceRefresh = false): Promise<EpgSchedulePayload> {
+  if (!forceRefresh && epgMemCache && Date.now() - epgMemCache.builtAt < EPG_MEM_CACHE_TTL_MS) {
+    return epgMemCache.payload;
+  }
+  if (!forceRefresh && epgMemCache) {
+    if (!epgInflight) {
+      epgInflight = buildLiveEpgScheduleData(false)
+        .then((payload) => {
+          epgMemCache = { payload, builtAt: Date.now() };
+          return payload;
+        })
+        .finally(() => {
+          epgInflight = null;
+        });
+    }
+    return epgMemCache.payload;
+  }
+  if (epgInflight && !forceRefresh) return epgInflight;
+  const p = buildLiveEpgScheduleData(forceRefresh)
+    .then((payload) => {
+      epgMemCache = { payload, builtAt: Date.now() };
+      return payload;
+    })
+    .finally(() => {
+      epgInflight = null;
+    });
+  if (!forceRefresh) epgInflight = p;
+  return p;
 }

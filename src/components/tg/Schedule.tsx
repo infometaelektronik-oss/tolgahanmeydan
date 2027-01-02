@@ -18,11 +18,26 @@ type Props = {
   customer?: CustomerEntitlement | null;
 };
 
+let cachedEpgChannels: LiveEpgChannel[] | null = null;
+let cachedEpgSyncedAt = "";
+let cachedEpgAtMs = 0;
+const EPG_CLIENT_TTL_MS = 60_000;
+
+function getProgramProgress(prog: LiveEpgProgramme, nowMs: number) {
+  const startMs = new Date(prog.startAt).getTime();
+  const endMs = new Date(prog.endAt).getTime();
+  const total = Math.max(1, endMs - startMs);
+  const elapsed = Math.min(total, Math.max(0, nowMs - startMs));
+  const remainingMin = Math.max(0, Math.ceil((endMs - nowMs) / 60_000));
+  const pct = Math.min(100, Math.max(0, Math.round((elapsed / total) * 100)));
+  return { pct, remainingMin, isLive: nowMs >= startMs && nowMs < endMs };
+}
+
 export function ScheduleView({ registerRef, focusedKey, onPick, customer }: Props) {
   const canForeign = !customer || hasCustomerFeature(customer, "foreign-channels");
-  const [channels, setChannels] = useState<LiveEpgChannel[]>([]);
-  const [syncedAt, setSyncedAt] = useState<string>("");
-  const [loading, setLoading] = useState(true);
+  const [channels, setChannels] = useState<LiveEpgChannel[]>(() => cachedEpgChannels || []);
+  const [syncedAt, setSyncedAt] = useState<string>(() => cachedEpgSyncedAt);
+  const [loading, setLoading] = useState(() => !cachedEpgChannels);
   const [syncing, setSyncing] = useState(false);
 
   const [categoryTab, setCategoryTab] = useState<"local" | "foreign">("local");
@@ -36,13 +51,28 @@ export function ScheduleView({ registerRef, focusedKey, onPick, customer }: Prop
   } | null>(null);
 
   const loadSchedule = useCallback(async (force = false) => {
+    const hasFreshCache =
+      !force && cachedEpgChannels && cachedEpgChannels.length > 0 && Date.now() - cachedEpgAtMs < EPG_CLIENT_TTL_MS;
+    if (hasFreshCache) {
+      setChannels(cachedEpgChannels!);
+      setSyncedAt(cachedEpgSyncedAt);
+      setLoading(false);
+      return;
+    }
     try {
       if (force) setSyncing(true);
-      else setLoading(true);
+      else if (!cachedEpgChannels) setLoading(true);
       const r = await customerFetch(`/api/epg/schedule${force ? "?refresh=1" : ""}`);
       const res = await r.json().catch(() => ({}));
-      setChannels(Array.isArray(res?.channels) ? res.channels : []);
-      setSyncedAt(res?.syncedAt || new Date().toISOString());
+      const nextChannels = Array.isArray(res?.channels) ? res.channels : [];
+      const nextSynced = res?.syncedAt || new Date().toISOString();
+      if (nextChannels.length > 0 || !cachedEpgChannels) {
+        setChannels(nextChannels);
+        setSyncedAt(nextSynced);
+        cachedEpgChannels = nextChannels;
+        cachedEpgSyncedAt = nextSynced;
+        cachedEpgAtMs = Date.now();
+      }
     } catch (err) {
       console.warn("Canlı EPG yüklenemedi:", err);
     } finally {
@@ -248,6 +278,7 @@ export function ScheduleView({ registerRef, focusedKey, onPick, customer }: Prop
             const logo = getChannelLogo(ch.name, ch.logoUrl, ch.category === "foreign");
             const liveIdx = getLiveProgramIndex(ch.programs);
             const currentProgram = ch.programs[liveIdx] || ch.programs[0];
+            const currentProgress = currentProgram ? getProgramProgress(currentProgram, nowTick) : null;
             const fk = `epg-ch-${ch.id}`;
             const isFocus = focusedKey === fk;
 
@@ -261,7 +292,7 @@ export function ScheduleView({ registerRef, focusedKey, onPick, customer }: Prop
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-white/10">
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-4 min-w-0 flex-1">
                     <div className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-black/40 p-1.5">
                       {logo ? (
                         <img
@@ -284,19 +315,39 @@ export function ScheduleView({ registerRef, focusedKey, onPick, customer }: Prop
                       </div>
                     </div>
 
-                    <div>
-                      <div className="flex items-center gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         <h2 className="text-xl font-black text-white tracking-tight sm:text-2xl">{ch.name}</h2>
                         <span className="rounded-full bg-white/10 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-cyan-300 border border-white/15">
                           {ch.badge}
                         </span>
                       </div>
                       {currentProgram && (
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
-                          <span className="text-xs font-bold text-white/80">
-                            Şu An: <span className="text-white font-black">{currentProgram.title}</span> ({currentProgram.startTime} - {currentProgram.endTime})
-                          </span>
+                        <div className="mt-1 space-y-1.5 max-w-xl">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="flex h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+                            <span className="text-xs font-bold text-white/80">
+                              Şu An: <span className="text-white font-black">{currentProgram.title}</span> ({currentProgram.startTime} - {currentProgram.endTime})
+                            </span>
+                            {currentProgress?.isLive && (
+                              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-black text-emerald-300 border border-emerald-400/30">
+                                {currentProgress.remainingMin} dk kaldı
+                              </span>
+                            )}
+                          </div>
+                          {currentProgress?.isLive && (
+                            <div className="flex items-center gap-2">
+                              <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-blue-500 transition-all duration-500"
+                                  style={{ width: `${currentProgress.pct}%` }}
+                                />
+                              </div>
+                              <span className="font-mono text-[10px] font-bold text-cyan-300 shrink-0">
+                                %{currentProgress.pct}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -307,7 +358,7 @@ export function ScheduleView({ registerRef, focusedKey, onPick, customer }: Prop
                     data-focus-key={fk}
                     tabIndex={-1}
                     onClick={() => handlePlayChannel(ch, currentProgram, true)}
-                    className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-[0_0_20px_rgba(6,182,212,0.5)] transition hover:scale-105 active:scale-95 border border-cyan-300/40"
+                    className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-[0_0_20px_rgba(6,182,212,0.5)] transition hover:scale-105 active:scale-95 border border-cyan-300/40 shrink-0"
                   >
                     <Play className="h-4 w-4 fill-white" />
                     <span>Kanalı Canlı İzle</span>
@@ -317,11 +368,13 @@ export function ScheduleView({ registerRef, focusedKey, onPick, customer }: Prop
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6">
                   {ch.programs.slice(0, 12).map((prog, pIdx) => {
                     const pFk = `epg-prog-${ch.id}-${pIdx}`;
+                    const progInfo = getProgramProgress(prog, nowTick);
                     const startMs = new Date(prog.startAt).getTime();
                     const endMs = new Date(prog.endAt).getTime();
-                    const isLiveNow = nowTick >= startMs && nowTick < endMs;
+                    const isLiveNow = progInfo.isLive;
                     const isPast = endMs <= nowTick;
                     const isLocked = !isLiveNow;
+                    void startMs;
                     return (
                       <button
                         key={prog.id || pIdx}
@@ -366,13 +419,29 @@ export function ScheduleView({ registerRef, focusedKey, onPick, customer }: Prop
                           )}
                         </div>
 
-                        <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between text-[9px] text-white/40">
-                          <span>{prog.startTime} - {prog.endTime}</span>
-                          {isLiveNow ? (
-                            <Play className="h-3 w-3 text-emerald-400" />
-                          ) : (
-                            <Lock className="h-3 w-3 text-amber-400/70" />
+                        <div className="mt-3 pt-2 border-t border-white/5 space-y-1.5">
+                          {isLiveNow && (
+                            <div>
+                              <div className="flex items-center justify-between text-[9px] font-bold text-emerald-300 mb-1">
+                                <span>{progInfo.remainingMin} dk kaldı</span>
+                                <span>%{progInfo.pct}</span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-500"
+                                  style={{ width: `${progInfo.pct}%` }}
+                                />
+                              </div>
+                            </div>
                           )}
+                          <div className="flex items-center justify-between text-[9px] text-white/40">
+                            <span>{prog.startTime} - {prog.endTime}</span>
+                            {isLiveNow ? (
+                              <Play className="h-3 w-3 text-emerald-400" />
+                            ) : (
+                              <Lock className="h-3 w-3 text-amber-400/70" />
+                            )}
+                          </div>
                         </div>
                       </button>
                     );

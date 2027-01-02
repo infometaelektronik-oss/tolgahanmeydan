@@ -971,7 +971,7 @@ function readJsonArrayLength(filePath: string): number {
 }
 
 export function backupDatabase(opts: { keep?: number } = {}): { ok: boolean; file?: string; pruned: number; error?: string } {
-  const keep = Math.max(1, opts.keep ?? 2);
+  const keep = Math.max(1, opts.keep ?? 1);
   try {
     const db = getRawDb();
     const backupDir = getBackupDir();

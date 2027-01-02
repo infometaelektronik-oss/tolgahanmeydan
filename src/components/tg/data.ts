@@ -11,6 +11,7 @@ export type Media = {
   description: string;
   trailer?: string;
   video?: string;
+  playbackUrl?: string;
   // V2 fields
   publishedAt?: string;
   referer?: string;

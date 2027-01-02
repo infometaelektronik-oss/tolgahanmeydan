@@ -72,6 +72,7 @@ export function buildAdminOverview() {
     radio: 0,
     tvPrograms: 0,
     documentaries: 0,
+    education: 0,
     episodes: 0,
   };
 
@@ -98,6 +99,7 @@ export function buildAdminOverview() {
   for (const s of activeStreams) {
     const sub = String(s.sub_category || "");
     const isDoc = /belgesel/i.test(sub);
+    const isEdu = /eğitim|egitim|\beba\b/i.test(sub);
     if (s.category === "Live TV") {
       categoryCounts.liveTv++;
       if (s.is_foreign) liveForeign++;
@@ -106,6 +108,7 @@ export function buildAdminOverview() {
         categoryCounts.documentaries++;
         docLive++;
       }
+      if (isEdu) categoryCounts.education++;
     } else if (s.category === "Series") {
       categoryCounts.series++;
       categoryCounts.episodes++;
@@ -127,6 +130,7 @@ export function buildAdminOverview() {
         categoryCounts.documentaries++;
         docMovies++;
       }
+      if (isEdu) categoryCounts.education++;
     } else if (s.category === "Radio") {
       categoryCounts.radio++;
       if (s.is_foreign) radioForeign++;
@@ -147,6 +151,8 @@ export function buildAdminOverview() {
   // Pull real total / quarantined / broken counts from Core Stream Engine SQLite
   const coreByType: Record<string, { total: number; active: number; broken: number; quarantined: number }> = {};
   let coreQuarantinedTotal = 0;
+  let coreActiveTotal = 0;
+  let coreInactiveTotal = 0;
   let coreTotalAll = 0;
   let coreDb: any = null;
   try {
@@ -165,13 +171,16 @@ export function buildAdminOverview() {
       if (!coreByType[bucket]) coreByType[bucket] = { total: 0, active: 0, broken: 0, quarantined: 0 };
       coreByType[bucket].total += cnt;
       coreTotalAll += cnt;
-      if (status === "active" && isActive === 1) coreByType[bucket].active += cnt;
-      else if (status === "quarantined") {
+      if (status === "active" && isActive === 1) {
+        coreByType[bucket].active += cnt;
+        coreActiveTotal += cnt;
+      } else if (status === "quarantined") {
         coreByType[bucket].quarantined += cnt;
         coreByType[bucket].broken += cnt;
         coreQuarantinedTotal += cnt;
       } else {
         coreByType[bucket].broken += cnt;
+        coreInactiveTotal += cnt;
       }
     };
 
@@ -202,9 +211,9 @@ export function buildAdminOverview() {
     const row = coreByType[key];
     if (!row) return { total: activeFallback, active: activeFallback, broken: 0, quarantined: 0 };
     return {
-      total: activeFallback + row.broken,
+      total: row.total,
       active: activeFallback,
-      broken: row.broken,
+      broken: Math.max(0, row.broken - row.quarantined),
       quarantined: row.quarantined,
     };
   };
@@ -348,7 +357,7 @@ export function buildAdminOverview() {
 
   return {
     kpis: {
-      totalStreams: coreTotalAll > 0 ? coreTotalAll : allStreams.length,
+      totalStreams: allStreams.length,
       activeStreams: activeStreams.length,
       quarantinedStreams: Math.max(coreQuarantinedTotal, allStreams.length - activeStreams.length),
       missingLogosCount,
@@ -356,6 +365,14 @@ export function buildAdminOverview() {
       epgProgrammes: epgCount,
       epgChannels: coreEpg.channels,
       tgTvSlots: scheduleRows.length,
+    },
+    reconciliation: {
+      appActiveTotal: activeStreams.length,
+      appAllNonDeleted: allStreams.length,
+      coreDbTotal: coreTotalAll,
+      coreDbActive: coreActiveTotal,
+      coreDbInactive: coreInactiveTotal,
+      coreDbQuarantined: coreQuarantinedTotal,
     },
     categoryCounts,
     categoryBreakdown,

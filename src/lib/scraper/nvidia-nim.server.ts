@@ -42,7 +42,11 @@ const requestTimestamps: number[] = [];
 let lastDispatchMs = 0;
 
 export function getNvidiaApiKey(): string | null {
-  const k = process.env.NVIDIA_API_KEY?.trim() || process.env.NVIDIA_NIM_API_KEY?.trim() || "";
+  const k =
+    process.env.NVIDIA_API_KEY?.trim() ||
+    process.env.NVIDIA_NIM_API_KEY?.trim() ||
+    process.env.NvidiaNIM?.trim() ||
+    "";
   return k.length > 0 ? k : null;
 }
 

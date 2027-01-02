@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
-import { resolveFallbackProxyUrl, resolvePlayableUrl } from "../../lib/coreEnginePlayer";
+import { resolvePlayableUrl } from "../../lib/coreEnginePlayer";
 import {
   Play,
   Pause,
@@ -25,7 +25,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import type { Media } from "./data";
-import { computeLiveOffsetSeconds, proxiedStreamUrl, shouldShowTGTVWatermark } from "./v2-helpers";
+import { computeLiveOffsetSeconds, needsProxy, shouldShowTGTVWatermark } from "./v2-helpers";
 import { getTGTVLogo } from "@/lib/tg-tv.functions";
 import { FavoriteButton } from "./FavoriteButton";
 import { TGTVAnimatedLogo } from "./TGTVAnimatedLogo";
@@ -540,7 +540,7 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
             cc_load_policy: 0,
             enablejsapi: 1,
             origin: safeOrigin,
-            widget_referrer: safeOrigin,
+            ...(ytUseNocookie ? {} : { widget_referrer: safeOrigin }),
           },
           events: {
             onReady: (e: any) => {
@@ -745,28 +745,51 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
     for (let sIdx = 0; sIdx < sources.length; sIdx++) {
       const raw = sources[sIdx];
       const isLocalAsset = raw.startsWith("/assets/");
-      if (!isLocalAsset) {
-        const primaryProxy = resolvePlayableUrl(
-          {
-            id: sIdx === 0 ? streamId : "",
-            playback_url: sIdx === 0 ? ((media as any).playback_url || null) : null,
-            stream_url: raw,
-            source_website: media.referer || null,
-          },
-          ""
-        );
-        pushUnique(primaryProxy);
-        const fallbackCors = resolveFallbackProxyUrl(
-          { id: streamId, stream_url: raw, source_website: media.referer || null },
-          ""
-        );
-        pushUnique(fallbackCors);
+      if (isLocalAsset) {
+        pushUnique(raw);
+        continue;
       }
-      const viaProxy = `/api/public/stream-proxy?url=${encodeURIComponent(raw)}${
-        media.referer ? `&referer=${encodeURIComponent(media.referer)}` : ""
-      }`;
-      pushUnique(viaProxy);
-      pushUnique(proxiedStreamUrl(raw, media.referer));
+      const isAlreadyRelativeApi = raw.startsWith("/api/");
+      const viaProxy = isAlreadyRelativeApi
+        ? raw
+        : `/api/public/stream-proxy?url=${encodeURIComponent(raw)}${
+            media.referer ? `&referer=${encodeURIComponent(media.referer)}` : ""
+          }`;
+      const isFastplay = /fastplay\.mom/i.test(raw);
+      const remotePb = media.playbackUrl && /^https?:\/\//i.test(media.playbackUrl)
+        ? media.playbackUrl
+        : (media as any).playback_url && /^https?:\/\//i.test((media as any).playback_url)
+          ? String((media as any).playback_url)
+          : "";
+      const isDirectFriendlyVod = /^https:\/\/([^/]+\.)?(archive\.org|rumble\.com|rumble\.cloud)\//i.test(raw);
+      const directFirst = !isAlreadyRelativeApi && !isFastplay && (isDirectFriendlyVod || (!media.referer && !needsProxy(raw)));
+      // For fastplay.mom, Core Stream Engine's live proxy serves verified 200 HLS / 206 TS segments with CORS: *
+      if (sIdx === 0 && isFastplay && remotePb) {
+        pushUnique(remotePb);
+      }
+      if (directFirst) {
+        pushUnique(raw);
+        pushUnique(viaProxy);
+      } else {
+        pushUnique(viaProxy);
+        if (!isAlreadyRelativeApi && !/^http:\/\//i.test(raw)) {
+          pushUnique(raw);
+        }
+      }
+      // Keep remote playback_url / stream/:id as fallback if different
+      if (sIdx === 0 && !isAlreadyRelativeApi) {
+        if (remotePb && remotePb !== raw) {
+          pushUnique(remotePb);
+        } else if (streamId) {
+          const idProxy = resolvePlayableUrl(
+            { id: streamId, stream_url: raw, source_website: media.referer || null },
+            ""
+          );
+          if (idProxy && idProxy !== viaProxy && idProxy !== raw) {
+            pushUnique(idProxy);
+          }
+        }
+      }
     }
     let idx = 0;
     let stallTimer: number | undefined;
@@ -801,11 +824,22 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
     const setup = () => {
       const source = attempts[idx];
       if (!source) return advance();
-      const isHls = /\.m3u8(?:\?|$)/i.test(decodeURIComponent(source));
+      let decodedSrc = source;
+      try {
+        decodedSrc = decodeURIComponent(source);
+      } catch {}
+      const rawHint = String(primaryUrl || media.video || "").toLowerCase();
+      const nonHlsExt = /\.(mp4|webm|ogg|ogv|mp3|aac|m4a|wav|flac)(?:\?|$|&)/i;
+      const isHls =
+        /\.m3u8(?:\?|$|&)/i.test(decodedSrc) ||
+        /\.m3u8(?:\?|$|&)/i.test(rawHint) ||
+        /\/api\/public\/v1\/stream\//i.test(source) ||
+        (Boolean(media.isLive) && !nonHlsExt.test(decodedSrc) && !nonHlsExt.test(rawHint));
       hls?.destroy();
       hls = null;
       if (isHls && Hls.isSupported()) {
         const isDirectAttempt = !source.startsWith("/api/");
+        const isVodProxyAttempt = !isDirectAttempt && !isLinearLive;
         hls = new Hls({
           enableWorker: true,
           lowLatencyMode: false,
@@ -814,15 +848,15 @@ export function VideoPlayer({ media, onClose, playlist = [], onAutoNext }: Props
           abrEwmaDefaultEstimate: 10_000_000,
           abrEwmaFastLive: 3.0,
           abrEwmaSlowLive: 9.0,
-          fragLoadingMaxRetry: isDirectAttempt ? 1 : 4,
+          fragLoadingMaxRetry: isDirectAttempt ? 1 : isVodProxyAttempt ? 2 : 4,
           fragLoadingRetryDelay: 350,
-          fragLoadingTimeOut: isDirectAttempt ? 4_500 : 12_000,
-          manifestLoadingMaxRetry: isDirectAttempt ? 1 : 3,
+          fragLoadingTimeOut: isDirectAttempt ? 4_500 : isVodProxyAttempt ? 18_000 : 12_000,
+          manifestLoadingMaxRetry: isDirectAttempt ? 1 : isVodProxyAttempt ? 2 : 3,
           manifestLoadingRetryDelay: 350,
-          manifestLoadingTimeOut: isDirectAttempt ? 3_500 : 8_000,
+          manifestLoadingTimeOut: isDirectAttempt ? 3_500 : isVodProxyAttempt ? 18_000 : 8_000,
           levelLoadingMaxRetry: isDirectAttempt ? 1 : 3,
           levelLoadingRetryDelay: 350,
-          levelLoadingTimeOut: 8_000,
+          levelLoadingTimeOut: isVodProxyAttempt ? 15_000 : 8_000,
           maxBufferLength: isLinearLive ? 24 : 30,
           maxMaxBufferLength: isLinearLive ? 45 : 60,
           backBufferLength: isLinearLive ? 10 : 20,

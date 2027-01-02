@@ -25,12 +25,15 @@ const MAIN_CATEGORIES = [
 const PLATFORM_SUBCATEGORIES = [
   "Tümü",
   "Netflix",
+  "Disney+",
+  "Prime Video",
   "HBO",
   "Tabii TV",
   "BluTV",
-  "Disney+",
   "Gain",
   "TOD",
+  "Exxen",
+  "PuhuTV",
 ] as const;
 
 const FOREIGN_SUBCATEGORIES = [
@@ -61,6 +64,12 @@ const YERLI_SUBCATEGORIES = [
   "Bilim Kurgu",
 ] as const;
 
+function isPlatformMovie(m: Media): boolean {
+  return /netflix|hbo|tabii|blutv|disney|gain|gaİn|\btod\b|prime\s*video|exxen|puhu\s*tv/i.test(
+    `${m.subCategory || ""} ${m.channelGroup || ""}`,
+  );
+}
+
 function isForeignMovie(m: Media): boolean {
   if (m.isForeign) return true;
   const sub = (m.subCategory || "").toLowerCase();
@@ -68,7 +77,7 @@ function isForeignMovie(m: Media): boolean {
   if (/^baba(\s*2|\s*\(1972\))?$/i.test(m.title.trim()) && (m.year === 1972 || m.year === 1974 || /fastplay\.mom/i.test(m.video || ""))) {
     return true;
   }
-  return /interstellar|inception|dark knight|gladiator|matrix|shawshank|godfather|pulp fiction|fight club|general|nosferatu|sherlock|stranger|detour|carnival|scarlet|cyrano|bunny|sintel|metropolis|night of the living dead|charade|his girl friday|39 steps|haunted hill|little shop|my man godfrey|plan 9|last man on earth|doa|tears of steel|gulliver|popeye|ingress|attraction|drinkwater|cemetery junction|soldiers of fortune|point of entry|ten inch hero|5th passenger|tara road|lower learning|expat|transmission/i.test(
+  return /interstellar|inception|dark knight|gladiator|matrix|shawshank|godfather|pulp fiction|fight club|general|nosferatu|sherlock|stranger|detour|carnival|scarlet|cyrano|bunny|sintel|metropolis|night of the living dead|charade|his girl friday|39 steps|haunted hill|little shop|my man godfrey|plan 9|last man on earth|doa|tears of steel|gulliver|popeye|ingress|attraction|drinkwater|cemetery junction|soldiers of fortune|point of entry|ten inch hero|5th passenger|tara road|lower learning|expat|transmission|lost bus|kayıp otobüs|takip 2|şeytan marka giyer 2|humint|elizabeth smart|mortal kombat|heartstopper|elize:|kâinatın hâkimleri|is god is|korkunç bir film|toksik bir aşk|nasil katil olunur|kış ortası tatili|bir mil: ikinci/i.test(
     m.title,
   );
 }
@@ -113,6 +122,28 @@ function isEducationMovie(m: Media): boolean {
   return false;
 }
 
+function moviePlayabilityRank(m: Media): number {
+  const u = (m.video || "").toLowerCase();
+  if (/archive\.org|rumble\.com|rumble\.cloud/.test(u)) return 0;
+  if (/fastplay\.mom/.test(u) && m.playbackUrl && /^https?:\/\//i.test(m.playbackUrl)) return 0;
+  if (/youtube\.com|youtu\.be/.test(u)) return 1;
+  if (/fastplay\.mom|pilavyerplay\.top|puhu-p3\.mncdn\.com|hotstream\.club/.test(u)) return 3;
+  return 2;
+}
+
+const PLATFORM_ROW_DEFS = [
+  { id: "netflix", label: "Netflix Filmleri", target: "Netflix" as const, re: /netflix/i, badge: "text-red-300 border-red-500/30 bg-red-500/15" },
+  { id: "hbo", label: "Max / HBO Filmleri", target: "HBO" as const, re: /hbo|max\s*\/\s*hbo/i, badge: "text-indigo-300 border-indigo-500/30 bg-indigo-500/15" },
+  { id: "disney", label: "Disney+ Filmleri", target: "Disney+" as const, re: /disney/i, badge: "text-sky-300 border-sky-500/30 bg-sky-500/15" },
+  { id: "prime", label: "Prime Video Filmleri", target: "Prime Video" as const, re: /prime\s*video|amazon/i, badge: "text-cyan-300 border-cyan-500/30 bg-cyan-500/15" },
+  { id: "tabii", label: "Tabii TV Filmleri", target: "Tabii TV" as const, re: /tabii/i, badge: "text-emerald-300 border-emerald-500/30 bg-emerald-500/15" },
+  { id: "blutv", label: "BluTV Filmleri", target: "BluTV" as const, re: /blutv/i, badge: "text-blue-300 border-blue-500/30 bg-blue-500/15" },
+  { id: "gain", label: "Gain Filmleri", target: "Gain" as const, re: /gain|gaİn/i, badge: "text-fuchsia-300 border-fuchsia-500/30 bg-fuchsia-500/15" },
+  { id: "tod", label: "TOD / beIN Filmleri", target: "TOD" as const, re: /\btod\b/i, badge: "text-violet-300 border-violet-500/30 bg-violet-500/15" },
+  { id: "exxen", label: "Exxen Filmleri", target: "Exxen" as const, re: /exxen/i, badge: "text-amber-300 border-amber-500/30 bg-amber-500/15" },
+  { id: "puhu", label: "PuhuTV Filmleri", target: "PuhuTV" as const, re: /puhu\s*tv/i, badge: "text-pink-300 border-pink-500/30 bg-pink-500/15" },
+];
+
 export function MovieView({ focusedKey, registerRef, onPick, streams, getEnrichment }: Props) {
   const [mainCat, setMainCat] = useState<(typeof MAIN_CATEGORIES)[number]>("Tüm Filmler");
   const [yerliSubCat, setYerliSubCat] = useState<(typeof YERLI_SUBCATEGORIES)[number]>("Tümü");
@@ -124,54 +155,91 @@ export function MovieView({ focusedKey, registerRef, onPick, streams, getEnrichm
     setShown(60);
   }, [mainCat, yerliSubCat, foreignSubCat, platformSubCat]);
 
-  // Filter movies: strictly VOD movies (exclude live .m3u8 channels, trailers/snippets, TGTV, and Education content)
+  // Filter movies: strictly VOD movies (exclude live .m3u8 channels, trailers/snippets, TGTV, and Education/Doc content) + deduplicate identical titles
   const movies = useMemo(() => {
-    const snippetRe = /fragman|trailer|teaser|\bkesit\b|\bklip\b/i;
-    return streams
-      .filter((s) => {
-        if (s.category !== "Movies") return false;
-        if (s.id === "tgtv-official-channel") return false;
-        if (/\.m3u8(\?|$)/i.test(s.sourceUrl || "")) return false;
-        if (snippetRe.test(s.title)) return false;
-        const m = streamToMedia(s);
-        if (isEducationMovie(m)) return false;
-        return true;
-      })
-      .map(streamToMedia);
+    const snippetRe = /fragman|trailer|teaser|\bkesit\b|\bklip\b|özel videosu/i;
+    const dedup = new Map<string, Media>();
+    for (const s of streams) {
+      if (s.category !== "Movies") continue;
+      if (s.id === "tgtv-official-channel") continue;
+      if (/^tg\s*nexora\s*tv$/i.test((s.title || "").trim())) continue;
+      if (/\.m3u8(\?|$)/i.test(s.sourceUrl || "")) continue;
+      if (snippetRe.test(s.title)) continue;
+      const m = streamToMedia(s);
+      if (isEducationMovie(m)) continue;
+      const normTitle = m.title
+        .toLowerCase()
+        .replace(/ı/g, "i")
+        .replace(/ğ/g, "g")
+        .replace(/ü/g, "u")
+        .replace(/ş/g, "s")
+        .replace(/ö/g, "o")
+        .replace(/ç/g, "c")
+        .replace(/[^a-z0-9]+/g, "")
+        .trim();
+      const key = `${normTitle}:${m.year || ""}`;
+      const existing = dedup.get(key);
+      if (!existing) {
+        dedup.set(key, m);
+      } else {
+        const existingScore = (isPlatformMovie(existing) ? 2 : 0) + (existing.poster ? 1 : 0);
+        const curScore = (isPlatformMovie(m) ? 2 : 0) + (m.poster ? 1 : 0);
+        if (curScore > existingScore) dedup.set(key, m);
+      }
+    }
+    return Array.from(dedup.values());
   }, [streams]);
 
   const categorizedSections = useMemo(() => {
-    const yerli = movies.filter((m) => !isForeignMovie(m) && !isYesilcamMovie(m));
-    const yesilcam = movies
+    const sortByPlayable = (list: Media[]) =>
+      list.slice().sort((a, b) => moviePlayabilityRank(a) - moviePlayabilityRank(b));
+
+    const platform = sortByPlayable(movies.filter((m) => isPlatformMovie(m)));
+    const nonPlatform = movies.filter((m) => !isPlatformMovie(m));
+    const yerli = sortByPlayable(nonPlatform.filter((m) => !isForeignMovie(m) && !isYesilcamMovie(m)));
+    const yesilcam = nonPlatform
       .filter((m) => isYesilcamMovie(m))
-      .sort((a, b) => (a.year || 1975) - (b.year || 1975));
-    const modernForeign = movies
+      .sort((a, b) => moviePlayabilityRank(a) - moviePlayabilityRank(b) || (a.year || 1975) - (b.year || 1975));
+    const modernForeign = nonPlatform
       .filter((m) => isForeignMovie(m) && !isClassicForeignMovie(m))
-      .sort((a, b) => (b.year || 2020) - (a.year || 2020));
-    const classicForeign = movies
+      .sort((a, b) => moviePlayabilityRank(a) - moviePlayabilityRank(b) || (b.year || 2020) - (a.year || 2020));
+    const classicForeign = nonPlatform
       .filter((m) => isClassicForeignMovie(m))
-      .sort((a, b) => (a.year || 1950) - (b.year || 1950));
+      .sort((a, b) => moviePlayabilityRank(a) - moviePlayabilityRank(b) || (a.year || 1950) - (b.year || 1950));
+
+    const platformRows = PLATFORM_ROW_DEFS.map((p) => ({
+      id: `plat-${p.id}`,
+      mainCatTarget: "Dijital Platformlar" as const,
+      platformSubTarget: p.target,
+      title: p.label,
+      badgeColor: p.badge,
+      items: platform.filter((m) => p.re.test(`${m.subCategory || ""} ${m.channelGroup || ""} ${m.genre || ""}`)),
+    })).filter((row) => row.items.length > 0);
+
     return [
-      { id: "yerli", mainCatTarget: "Yerli Sinema" as const, title: "Yerli Sinema", badgeColor: "text-amber-300 border-amber-500/30 bg-amber-500/15", items: yerli },
-      { id: "yesilcam", mainCatTarget: "Yeşilçam Klasikleri" as const, title: "Yeşilçam Klasikleri", badgeColor: "text-emerald-300 border-emerald-500/30 bg-emerald-500/15", items: yesilcam },
-      { id: "yabanci", mainCatTarget: "Yabancı Sinema" as const, title: "Yabancı Sinema", badgeColor: "text-rose-300 border-rose-500/30 bg-rose-500/15", items: modernForeign },
-      { id: "klasik-yabanci", mainCatTarget: "Klasik Yabancı Filmler" as const, title: "Klasik Yabancı Filmler", badgeColor: "text-sky-300 border-sky-500/30 bg-sky-500/15", items: classicForeign },
+      { id: "yerli", mainCatTarget: "Yerli Sinema" as const, platformSubTarget: undefined, title: "Yerli Sinema", badgeColor: "text-amber-300 border-amber-500/30 bg-amber-500/15", items: yerli },
+      { id: "yesilcam", mainCatTarget: "Yeşilçam Klasikleri" as const, platformSubTarget: undefined, title: "Yeşilçam Klasikleri", badgeColor: "text-emerald-300 border-emerald-500/30 bg-emerald-500/15", items: yesilcam },
+      ...platformRows,
+      { id: "yabanci", mainCatTarget: "Yabancı Sinema" as const, platformSubTarget: undefined, title: "Yabancı Sinema", badgeColor: "text-rose-300 border-rose-500/30 bg-rose-500/15", items: modernForeign },
+      { id: "klasik-yabanci", mainCatTarget: "Klasik Yabancı Filmler" as const, platformSubTarget: undefined, title: "Klasik Yabancı Filmler", badgeColor: "text-sky-300 border-sky-500/30 bg-sky-500/15", items: classicForeign },
     ];
   }, [movies]);
+
+  const sectionById = (id: string) => categorizedSections.find((s) => s.id === id)?.items || [];
 
   const filteredMovies = useMemo(() => {
     if (mainCat === "Tüm Filmler") return movies;
 
     if (mainCat === "Yeşilçam Klasikleri") {
-      return categorizedSections[1].items;
+      return sectionById("yesilcam");
     }
 
     if (mainCat === "Klasik Yabancı Filmler") {
-      return categorizedSections[3].items;
+      return sectionById("klasik-yabanci");
     }
 
     if (mainCat === "Yerli Sinema") {
-      const yerliList = categorizedSections[0].items;
+      const yerliList = sectionById("yerli");
       if (yerliSubCat === "Tümü") return yerliList;
 
       return yerliList.filter((m) => {
@@ -189,7 +257,7 @@ export function MovieView({ focusedKey, registerRef, onPick, streams, getEnrichm
     }
 
     if (mainCat === "Yabancı Sinema") {
-      const foreignList = categorizedSections[2].items;
+      const foreignList = sectionById("yabanci");
       if (foreignSubCat === "Tümü") return foreignList;
 
       return foreignList.filter((m) => {
@@ -211,15 +279,18 @@ export function MovieView({ focusedKey, registerRef, onPick, streams, getEnrichm
     }
 
     if (mainCat === "Dijital Platformlar") {
-      const platMovies = movies.filter((m) =>
-        /netflix|hbo|tabii|blutv|disney|gain|gaİn|\btod\b/i.test(`${m.subCategory || ""} ${m.genre || ""}`)
-      );
+      const platMovies = movies
+        .filter((m) => isPlatformMovie(m))
+        .sort((a, b) => moviePlayabilityRank(a) - moviePlayabilityRank(b));
       if (platformSubCat === "Tümü") return platMovies;
       const target = platformSubCat.toLowerCase();
       return platMovies.filter((m) => {
-        const sub = `${m.subCategory || ""} ${m.genre || ""}`.toLowerCase();
+        const sub = `${m.subCategory || ""} ${m.channelGroup || ""} ${m.genre || ""}`.toLowerCase();
         if (target === "tod") return /\btod\b/i.test(sub);
         if (target === "tabii tv") return sub.includes("tabii");
+        if (target === "prime video") return /prime\s*video|amazon/i.test(sub);
+        if (target === "hbo") return /hbo|max\s*\/\s*hbo/i.test(sub);
+        if (target === "puhutv") return /puhu\s*tv/i.test(sub);
         return sub.includes(target);
       });
     }
@@ -365,7 +436,12 @@ export function MovieView({ focusedKey, registerRef, onPick, streams, getEnrichm
                   {sec.items.length > preview.length && (
                     <button
                       type="button"
-                      onClick={() => setMainCat(sec.mainCatTarget)}
+                      onClick={() => {
+                        if (sec.platformSubTarget) {
+                          setPlatformSubCat(sec.platformSubTarget);
+                        }
+                        setMainCat(sec.mainCatTarget);
+                      }}
                       className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-amber-300 transition hover:bg-white/10"
                     >
                       Tümünü Gör ({sec.items.length}) →

@@ -30,10 +30,15 @@ export function HeroSlider({ items, onPlay, getPosterOverride, getBackdropOverri
     const video = videoRef.current;
     if (!preview || !video) return;
     const m = items[idx];
-    const src = m?.video ? proxiedStreamUrl(m.video, m.referer) : undefined;
+    const useRemoteCse = Boolean(m?.playbackUrl && /^https?:\/\//i.test(m.playbackUrl) && /fastplay\.mom/i.test(m.video || ""));
+    const src = useRemoteCse
+      ? m!.playbackUrl
+      : m?.video
+        ? proxiedStreamUrl(m.video, m.referer)
+        : undefined;
     if (!src) return;
     let hls: Hls | null = null;
-    if (/\.m3u8(\?|$)/i.test(src) && Hls.isSupported()) {
+    if ((/\.m3u8(\?|$)/i.test(src) || /\/api\/public\/v1\/stream\//i.test(src)) && Hls.isSupported()) {
       hls = new Hls({ maxBufferLength: 8, lowLatencyMode: true });
       hls.loadSource(src);
       hls.attachMedia(video);

@@ -74,6 +74,7 @@ import { BackupPanel } from "./admin/BackupPanel";
 import { HomeEditorPanel } from "./admin/HomeEditorPanel";
 import { ReleaseDistributionPanel } from "./admin/ReleaseDistributionPanel";
 import { GpuCenterPanel } from "./admin/GpuCenterPanel";
+import { CoreEngineHubPanel } from "./admin/CoreEngineHubPanel";
 import type { Media } from "./data";
 
 export { streamToMedia, useAllStreams, useUserStreams };
@@ -107,6 +108,7 @@ type NavTabId =
   | "wall"
   | "trash"
   | "agents"
+  | "core-engine"
   | "autonomous"
   | "smart"
   | "backup"
@@ -154,6 +156,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     group: "7/24 Yapay Zeka Ajanları",
     items: [
+      { id: "core-engine", label: "Core Engine (Gömülü Motor)", icon: Cpu },
       { id: "agents", label: "Gemini 4-Ajan", icon: Bot },
       { id: "autonomous", label: "Otonom Kazıyıcı", icon: Sparkles },
       { id: "smart", label: "Akıllı Araçlar", icon: Wrench },
@@ -338,6 +341,13 @@ export function AdminSources({
     }
   };
 
+  const userInitials = useMemo(() => {
+    const raw = (adminUser || "TY").trim();
+    const parts = raw.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return raw.slice(0, 2).toUpperCase() || "TY";
+  }, [adminUser]);
+
   if (!hasSession) {
     return (
       <AdminAuthGate
@@ -350,13 +360,6 @@ export function AdminSources({
       />
     );
   }
-
-  const userInitials = useMemo(() => {
-    const raw = (adminUser || "TY").trim();
-    const parts = raw.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    return raw.slice(0, 2).toUpperCase() || "TY";
-  }, [adminUser]);
 
   const quarantinedCount = overview?.kpis.quarantinedStreams ?? 0;
   const brokenCount = overview?.kpis.brokenMarkedCount ?? 0;
@@ -672,6 +675,7 @@ export function AdminSources({
           )}
 
           {tab === "trash" && <TrashPanel onChanged={onChanged} />}
+          {tab === "core-engine" && <CoreEngineHubPanel onPick={onPick} onChanged={onChanged} />}
           {tab === "agents" && <GeminiAgentsPanel />}
           {tab === "autonomous" && <AutonomousPanel onChanged={onChanged} />}
           {tab === "smart" && <SmartToolsPanel onChanged={onChanged} />}
